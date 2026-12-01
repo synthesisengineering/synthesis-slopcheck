@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
+import { privateAdmissions } from "./private-usage.mjs";
 import { sponsoredReview, providerSettings, maxCharacters, json } from "./sponsored-review.mjs";
 
 // Serve only public UI assets. Configuration, source records and host files are private.
@@ -23,18 +24,22 @@ const settings = localModel ? {label:"the local model", generate:async(job, sign
 if (!localModel && (process.env.SLOPCHECK_HOST_ACCESS !== "private" || !settings?.key)) {
   throw new Error("Configure a private authenticated ingress, SLOPCHECK_HOST_ACCESS=private and a server provider key. For a local model, set SLOPCHECK_LOCAL_MODEL.");
 }
+const admissions = await privateAdmissions(process.env);
 const server=createServer(async (req,res)=>{
   try {
     const path = new URL(req.url, "http://localhost").pathname;
     let response;
-    if (path === "/healthz") response = json({ready:true});
+    if (path === "/healthz") {
+      const ready = await admissions.ready().catch(() => false);
+      response = json({ready}, ready ? 200 : 503);
+    }
     else if (path === "/api/review" && req.method === "GET") response = json({provider:settings.label,siteKey:null,maxCharacters});
     else if (path === "/api/review" && req.method === "POST") {
       const controller = new AbortController();
       res.once("close",()=>{ if (!res.writableEnded) controller.abort(); });
       const request = new Request("http://localhost/api/review",{method:"POST",headers:req.headers,
         body:Readable.toWeb(req),duplex:"half",signal:controller.signal});
-      response=await sponsoredReview(request,{...settings,reserve:async()=>true});
+      response=await sponsoredReview(request,{...settings,reserve:admissions.reserve});
     } else {
       const file = path === "/" ? "index.html" : path.slice(1);
       if (!assets.has(file)) response=json({error:"Page not found."},404);

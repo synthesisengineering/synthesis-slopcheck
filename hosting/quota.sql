@@ -1,5 +1,6 @@
 CREATE TABLE IF NOT EXISTS review_quota (
-  bucket TEXT PRIMARY KEY,
+  scope TEXT NOT NULL,
   day TEXT NOT NULL,
-  used INTEGER NOT NULL CHECK (used > 0)
+  used BIGINT NOT NULL CHECK (used > 0),
+  PRIMARY KEY (scope, day)
 );

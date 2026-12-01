@@ -11,13 +11,15 @@ PUBLIC = ("index.html", "faq.html", "style.css", "_headers", "LICENSE", "app.js"
           "article-review.mjs", "model-api.mjs")
 
 
-def prepare(out, database_id, daily_limit, site_key, provider="", model=""):
+def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public"):
     if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", database_id):
         raise ValueError("Set the public installation's SLOPCHECK_REVIEW_DATABASE_ID.")
     if not daily_limit.isascii() or not daily_limit.isdecimal() or not 0 < int(daily_limit) <= 2**53 - 1:
         raise ValueError("Set SLOPCHECK_DAILY_LIMIT to the approved positive daily request count.")
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", site_key):
         raise ValueError("Set SLOPCHECK_SITE_KEY to the public Turnstile site key.")
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", scope):
+        raise ValueError("Choose a lowercase SLOPCHECK_USAGE_SCOPE.")
     for value in (provider, model):
         if value and not re.fullmatch(r"[a-zA-Z0-9._-]+", value):
             raise ValueError("Invalid model or provider setting.")
@@ -31,9 +33,10 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model=""):
         shutil.copyfile(ROOT / name, out / name)
     shutil.copytree(ROOT / "functions", out / "functions")
     (out / "hosting").mkdir()
-    shutil.copyfile(ROOT / "hosting/sponsored-review.mjs", out / "hosting/sponsored-review.mjs")
+    for name in ("sponsored-review.mjs", "usage.mjs"):
+        shutil.copyfile(ROOT / "hosting" / name, out / "hosting" / name)
     config = (ROOT / "wrangler.toml").read_text().replace('pages_build_output_dir = "."','pages_build_output_dir = "public"')
-    settings = {"SLOPCHECK_DAILY_LIMIT":daily_limit, "SLOPCHECK_SITE_KEY":site_key}
+    settings = {"SLOPCHECK_DAILY_LIMIT":daily_limit, "SLOPCHECK_SITE_KEY":site_key, "SLOPCHECK_USAGE_SCOPE":scope}
     if provider:
         settings["SLOPCHECK_REVIEW_PROVIDER"] = provider
     if model:
@@ -51,6 +54,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         prepare(args.output, *(os.environ.get(k,"") for k in ("SLOPCHECK_REVIEW_DATABASE_ID", "SLOPCHECK_DAILY_LIMIT",
-                "SLOPCHECK_SITE_KEY", "SLOPCHECK_REVIEW_PROVIDER", "SLOPCHECK_REVIEW_MODEL")))
+                "SLOPCHECK_SITE_KEY", "SLOPCHECK_REVIEW_PROVIDER", "SLOPCHECK_REVIEW_MODEL")), scope=os.environ.get("SLOPCHECK_USAGE_SCOPE","public"))
     except ValueError as error:
         parser.error(str(error))

@@ -1,3 +1,4 @@
+import { quotaStatement } from "./usage.mjs";
 import { articleInput, articleRequest } from "../article-review.mjs";
 import { callModel, modelCatalog } from "../model-api.mjs";
 
@@ -11,22 +12,10 @@ export function providerSettings(env) {
   if (!catalog || !catalog.models.some(m => m.id === model)) return null;
   return {provider, model, key:env.SLOPCHECK_REVIEW_KEY, label:catalog.name};
 }
-export function dailyLimit(value) {
-  if (!value || !/^[1-9]\d*$/u.test(value)) return 0;
-  const n = Number(value);
-  return Number.isSafeInteger(n) ? n : 0;
-}
-
-// A single conditional write serializes admission across all public instances.
-// One row rolls over at midnight UTC. No article, client identifier or IP is recorded.
-export async function reserveDailyReview(database, day, limit) {
+// Admission is shared across all instances of each public site. No article or visitor identifier is stored.
+export async function reserveDailyReview(database, day, limit, scope = "public") {
   if (!database || !Number.isSafeInteger(limit) || limit < 1) return false;
-  const row = await database.prepare(
-    "INSERT INTO review_quota (bucket, day, used) VALUES ('reviews', ?, 1) " +
-    "ON CONFLICT(bucket) DO UPDATE SET day = excluded.day, " +
-    "used = CASE WHEN review_quota.day < excluded.day THEN 1 ELSE review_quota.used + 1 END " +
-    "WHERE review_quota.day < excluded.day OR (review_quota.day = excluded.day AND review_quota.used < ?) RETURNING used"
-  ).bind(day,limit).first();
+  const row = await database.prepare(quotaStatement("sqlite")).bind(scope,day,limit).first();
   return !!row;
 }
 

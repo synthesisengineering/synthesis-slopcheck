@@ -8,5 +8,7 @@
 !*.js
 !*.mjs
 !hosting/
-!hosting/server.mjs
-!hosting/sponsored-review.mjs
+!hosting/*.mjs
+!hosting/quota.sql
+!hosting/package.json
+!hosting/package-lock.json

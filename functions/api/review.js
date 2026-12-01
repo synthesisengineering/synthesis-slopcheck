@@ -1,15 +1,17 @@
-import { providerSettings, dailyLimit, maxCharacters, json, reserveDailyReview, sponsoredReview } from "../../hosting/sponsored-review.mjs";
+import { providerSettings, maxCharacters, json, reserveDailyReview, sponsoredReview } from "../../hosting/sponsored-review.mjs";
+import { dailyLimit, validScope } from "../../hosting/usage.mjs";
 import { verifyTurnstile } from "./hosted/_lib/turnstile.js";
 
 export async function onRequest({request, env}) {
   const settings = providerSettings(env);
   const limit = dailyLimit(env.SLOPCHECK_DAILY_LIMIT);
-  if (!settings?.key || !limit || !env.SLOPCHECK_REVIEW_DB || !env.TURNSTILE_SECRET_KEY || !env.SLOPCHECK_SITE_KEY) {
+  const scope = env.SLOPCHECK_USAGE_SCOPE ?? "public";
+  if (!settings?.key || !validScope(scope) || !limit || !env.SLOPCHECK_REVIEW_DB || !env.TURNSTILE_SECRET_KEY || !env.SLOPCHECK_SITE_KEY) {
     return json({error:"The public review service is not configured."},503);
   }
   if (request.method === "GET") return json({provider:settings.label, siteKey:env.SLOPCHECK_SITE_KEY, maxCharacters});
   return sponsoredReview(request, {...settings,
     verify:async request => (await verifyTurnstile(request.headers.get("X-Turnstile-Token"), env.TURNSTILE_SECRET_KEY, request.headers.get("CF-Connecting-IP"))).ok,
-    reserve:() => reserveDailyReview(env.SLOPCHECK_REVIEW_DB, new Date().toISOString().slice(0,10), limit),
+    reserve:() => reserveDailyReview(env.SLOPCHECK_REVIEW_DB, new Date().toISOString().slice(0,10), limit, scope),
   });
 }

@@ -80,7 +80,7 @@ function quality(profile, textarea, genre) {
   }
   text.addEventListener("click",()=>select(false)); chart.addEventListener("click",()=>select(true));
   formats.append(text,chart);
-  box.append(el("p","Reading as " + genre.toLowerCase() + ".","profile-genre"), formats, rows, shape);
+  box.append(el("p","Article type · " + genre,"profile-genre"), formats, rows, shape);
   select(false);
   return box;
 }

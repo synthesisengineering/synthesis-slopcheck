@@ -5,6 +5,7 @@ import { onRequest } from "../functions/api/review.js";
 import { readArticle, axes } from "../article-review.mjs";
 import { modelCatalog, callModel } from "../model-api.mjs";
 import { sponsoredReview, reserveDailyReview } from "../hosting/sponsored-review.mjs";
+import { privateUsagePolicy, quotaStatement } from "../hosting/usage.mjs";
 import { runInNewContext } from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
@@ -65,6 +66,9 @@ test("public admission reserves one shared daily slot before a paid call, even a
   const results=await Promise.all(Array.from({length:9},()=>reserveDailyReview(binding,"2026-12-01",3)));
   assert.equal(results.filter(Boolean).length,3);
   assert.equal(await reserveDailyReview(binding,"2026-12-02",3),true);
+  assert.equal(await reserveDailyReview(binding,"2026-12-01",1,"partners"),true);
+  assert.equal(await reserveDailyReview(binding,"2026-12-01",1,"partners"),false);
+  assert.equal(db.prepare("SELECT used FROM review_quota WHERE scope = 'public' AND day = '2026-12-01'").get().used,3);
   db.close();
 });
 
@@ -131,4 +135,22 @@ test("the Google Docs sidebar offers only the same models and defaults as the we
   for (const [provider, entry] of Object.entries(modelCatalog)) {
     assert.deepEqual(docs[provider], {defaultModel:entry.defaultModel, models:entry.models.map(m => m.id)});
   }
+});
+
+
+test("a private cap requires persistent accounting and an explicit scope; uncapped accounting is available", () => {
+  assert.equal(privateUsagePolicy({}),null);
+  for (const env of [{SLOPCHECK_DAILY_LIMIT:"2"}, {SLOPCHECK_USAGE_SCOPE:"staff"},
+    {SLOPCHECK_USAGE_DATABASE_URL:"db"}, {SLOPCHECK_USAGE_DATABASE_URL:"db",SLOPCHECK_USAGE_SCOPE:"staff",SLOPCHECK_DAILY_LIMIT:"0"}]) {
+    assert.throws(()=>privateUsagePolicy(env));
+  }
+  const env={SLOPCHECK_USAGE_DATABASE_URL:"db",SLOPCHECK_USAGE_SCOPE:"staff"};
+  assert.deepEqual(privateUsagePolicy(env),{url:"db",scope:"staff",limit:null});
+  assert.equal(privateUsagePolicy({...env,SLOPCHECK_DAILY_LIMIT:"5"}).limit,5);
+  const ledger = new DatabaseSync(":memory:");
+  ledger.exec(readFileSync(new URL("../hosting/quota.sql",import.meta.url),"utf8"));
+  const record = ledger.prepare(quotaStatement("sqlite"));
+  for (let i=0; i<4; i++) assert.ok(record.get("staff","2026-12-01",null));
+  assert.equal(ledger.prepare("SELECT used FROM review_quota").get().used,4);
+  ledger.close();
 });
