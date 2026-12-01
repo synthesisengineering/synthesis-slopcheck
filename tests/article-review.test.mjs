@@ -154,3 +154,13 @@ test("a private cap requires persistent accounting and an explicit scope; uncapp
   assert.equal(ledger.prepare("SELECT used FROM review_quota").get().used,4);
   ledger.close();
 });
+
+test("the lead quotes the draft when the reader takeaway rests on a material factual question", async () => {
+  const result = reply();
+  Object.assign(result.profile[0], {paragraph:1, quote:"On Monday the ferry logged 24 crossings.", reason:"Readers learn the exact number."});
+  const reading = await readArticle({draft,source},async()=>JSON.stringify(result));
+  assert.ok(reading.takeaway.includes("On Monday the ferry logged 24 crossings."));
+  assert.ok(!reading.takeaway.includes("exact number"));
+  assert.equal(reading.profile[0].relatedFact,reading.facts[0]);
+  assert.equal(reading.profile[1].relatedFact,undefined);
+});

@@ -56,7 +56,7 @@ function radar(profile) {
   return figure;
 }
 
-function quality(profile, textarea, genre) {
+function quality(profile, textarea, genre, openFact) {
   const box=el("details",null,"review-profile review-section"); box.open=true;
   box.append(el("summary","Quality profile"));
   const formats=el("div",null,"review-formats");
@@ -71,6 +71,11 @@ function quality(profile, textarea, genre) {
     const jump=button("Find in draft","link-button");
     jump.addEventListener("click",()=>{textarea.focus(); textarea.setSelectionRange(row.start,row.end);});
     detail.append(heading,quote,el("p",row.reason),jump);
+    if (row.relatedFact) {
+      const verification = button("Review this claim in Fact check","link-button");
+      verification.addEventListener("click",()=>openFact(row.relatedFact));
+      detail.append(verification);
+    }
     rows.append(detail);
   }
   const shape=radar(profile);
@@ -90,7 +95,7 @@ const factLabels={"fact-to-check":"Needs a source","source-match":"Check source 
 
 export function showArticle(container, reading, textarea, onEdit) {
   container.replaceChildren();
-  const profile=quality(reading.profile,textarea,reading.genre);
+  const profile=quality(reading.profile,textarea,reading.genre,openFact);
   const facts=el("details",null,"review-section fact-panel");
   const summary=el("summary"), status=el("span",null,"fact-status");
   summary.append(el("span","Fact check")," ",status);
@@ -100,6 +105,11 @@ export function showArticle(container, reading, textarea, onEdit) {
   const notes=el("div",null,"article-passages"); notes.id="article-passages";
   const title=el("h3","Passages to review"); title.tabIndex=-1;
   let selectNote;
+  function openFact(note) {
+    facts.open=true;
+    selectNote?.(note);
+    title.focus();
+  }
   function updateFacts() {
     list.replaceChildren();
     let conflicts=0, pending=0;
@@ -111,7 +121,7 @@ export function showArticle(container, reading, textarea, onEdit) {
       const state=el("span",factLabels[kind] || "Needs review","fact-state");
       state.classList.toggle("contradicted",kind === "contradicted");
       open.append(el("span",note.quote || "Removed passage"),state);
-      open.addEventListener("click",()=>{selectNote?.(note); title.focus();});
+      open.addEventListener("click",()=>openFact(note));
       item.append(open); list.append(item);
     }
     const count=reading.facts.length;

@@ -73,10 +73,17 @@ export async function readArticle(input, analyze) {
     ? await recordFindings(article.draft, article.source, {findings:reply.facts, takeaway:""}, lines)
     : draftFindings(lines, {findings:questions});
   const facts = factual.findings.filter(note => note.kind && note.kind !== "strength");
-  const overlapsFact = note => facts.some(f => note.start < f.end && f.start < note.end);
-  const notes = craft.findings.filter(note => !note.kind && !overlapsFact(note))
+  const overlappingFact = passage => facts.find(f => passage.start < f.end && f.start < passage.end);
+  for (const row of profile) {
+    const fact = overlappingFact(row);
+    if (fact && fact.kind !== "viewpoint") row.relatedFact = fact;
+  }
+  const notes = craft.findings.filter(note => !note.kind && !overlappingFact(note))
     .map(note => ({...note, original:note.quote, kind:"editorial", title:"Editorial note", decision:"open"}));
   const inferred = genres.includes(reply.genre) && reply.genre !== "Auto" ? reply.genre : "Other";
+  // Attribute an unresolved claim to the draft even if the model writes an overconfident summary.
+  const lead = profile[0];
+  const takeaway = lead.relatedFact ? "The draft tells readers, “" + lead.quote + "” See Fact check for this passage." : lead.reason;
   return {...factual, profile, facts, genre:article.genre === "Auto" ? inferred : article.genre,
-    takeaway:profile[0].reason, findings:[...facts,...notes], omitted:craft.omitted + factual.omitted};
+    takeaway, findings:[...facts,...notes], omitted:craft.omitted + factual.omitted};
 }
