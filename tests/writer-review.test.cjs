@@ -11,6 +11,104 @@ const vague = "On Tuesday, rain came through the library roof. Our response made
 const note = { paragraph: 1, quote: "meaningful results", reason: "Readers cannot see the result.", action: "show-outcome" };
 const response = (...findings) => JSON.stringify({ findings });
 
+const sourceDraft = "The door closes at nine. There were 42 entries. Count each return twice. There are 20 chairs.";
+const sourceRecord = { name: "Desk log", text: "The door closes at nine.\nMay 14: 24 entries." };
+const sourceRun = (items) => async () => JSON.stringify({ takeaway: "When to arrive and what the gate counts.", findings: items });
+const countFinding = { paragraph: 1, quote: "42 entries", kind: "contradicted", reason: "The log gives a different count.", evidence: { paragraph: 2, quote: "May 14: 24 entries." } };
+
+test("a sourced reading ties an exact draft passage to a separate record and retains an open question", async () => {
+  const result = await review.readWithRecord(sourceDraft, sourceRecord, sourceRun([
+    countFinding, { paragraph: 1, quote: "20 chairs", kind: "unconfirmed", reason: "Who counted the seats?" },
+    { paragraph: 1, quote: "Count each return twice.", kind: "strength", reason: "Readers understand why entries differ from people." }
+  ]));
+  assert.equal(result.findings[0].evidence.quote, "May 14: 24 entries.");
+  assert.equal(result.findings[0].evidence.name, "Desk log");
+  assert.equal(result.findings[1].kind, "unconfirmed");
+  assert.equal(result.findings[2].kind, "strength");
+  assert.ok(result.findings.every(n => sourceDraft.slice(n.start, n.end) === n.quote));
+  assert.ok(result.takeaway);
+});
+
+test("an invented or ambiguous citation cannot support a verdict and a draft cannot corroborate itself", async () => {
+  for (const text of ["The unrelated source says nothing about entries.", "A line\nMay 14: 24 entries. May 14: 24 entries."]) {
+    const result = await review.readWithRecord(sourceDraft, { ...sourceRecord, text }, sourceRun([countFinding]));
+    assert.equal(result.findings[0].kind, "unconfirmed");
+    assert.equal(result.findings[0].evidence, undefined);
+    assert.equal(result.unmatchedEvidence, 1);
+    assert.doesNotMatch(result.findings[0].reason, /log gives a different count/i);
+  }
+  await assert.rejects(() => review.readWithRecord(sourceDraft, { name: "Copy", text: sourceDraft }, sourceRun([countFinding])), /independent/i);
+});
+
+test("a sourced review records proposed findings, human decisions and revisions independently", async () => {
+  const result = await review.readWithRecord(sourceDraft, sourceRecord, sourceRun([countFinding]));
+  const note = result.findings[0];
+  review.setSourceMatch(note, "confirmed");
+  note.decision = "kept";
+  note.editorReason = "Waiting for a signed correction.";
+  const kept = review.editorialRecord(result);
+  assert.equal(kept.findings[0].original, "42 entries");
+  assert.equal(kept.findings[0].decision, "kept");
+  assert.equal(kept.findings[0].kind, "contradicted");
+  assert.equal(kept.findings[0].editorReason, note.editorReason);
+  review.editPassage(sourceDraft, result.findings, note, "24 entries");
+  const edited = review.editorialRecord(result);
+  assert.equal(edited.findings[0].current, "24 entries");
+  assert.equal(edited.findings[0].original, "42 entries");
+  assert.equal(edited.findings[0].decision, "edited");
+  assert.equal(edited.findings[0].needsRecheck, true);
+});
+
+test("an exact line from the wrong venue cannot become a contradiction without the editor confirming the match", async () => {
+  const copy = "Use the Reed Street library until 9 p.m.";
+  const source = { name: "Quay Road hours", text: "The Quay Road library closes at 8 p.m." };
+  const result = await review.readWithRecord(copy, source, sourceRun([{
+    paragraph: 1, quote: "until 9 p.m.", kind: "contradicted", reason: "Change the time to 8.",
+    evidence: { paragraph: 1, quote: "closes at 8 p.m." }
+  }]));
+  const note = result.findings[0];
+  assert.equal(note.kind, "source-match");
+  assert.doesNotMatch(result.takeaway, /When to arrive and what the gate counts/);
+  assert.doesNotMatch(note.reason, /Change the time/);
+  assert.equal(review.editorialRecord(result).findings[0].kind, "source-match");
+  review.setSourceMatch(note, "uncertain");
+  const [decision] = review.editorialRecord(result).findings;
+  assert.equal(decision.kind, "unconfirmed");
+  assert.equal(decision.sourceMatch, "uncertain");
+  assert.equal(decision.proposal.kind, "contradicted");
+  assert.equal(decision.current, "until 9 p.m.");
+  review.setSourceMatch(note, "pending");
+  assert.equal(note.kind, "source-match");
+});
+
+test("the desk reads each eligible original and keeps a writer's rationale tied to that version", async () => {
+  const { reviewOriginals } = await import("../scripts/review-originals.mjs");
+  const prior = await review.readWithRecord(sourceDraft, sourceRecord, sourceRun([countFinding]));
+  prior.findings[0].decision = "kept";
+  prior.findings[0].editorReason = "Second signed log requested.";
+  prior.reportedMiss = "The chair count needs a source.";
+  const receipt = review.editorialRecord(prior);
+  const file = { record: sourceRecord, drafts: [
+    { id: "a", eligible: true, text: sourceDraft },
+    { id: "b", eligible: false, text: sourceDraft },
+    { id: "c", eligible: true, text: sourceDraft + " Revised." },
+    { id: "d", eligible: true, text: sourceDraft, record: null },
+  ] };
+  let calls = 0;
+  const results = await reviewOriginals(file, async req => {
+    calls++;
+    if (req.userContent.includes("Revised.")) throw new Error("Provider unavailable.");
+    return req.systemPrompt.includes("separate reporting record") ? sourceRun([countFinding])() : response();
+  }, [receipt]);
+  assert.equal(calls, 3);
+  assert.deepEqual(results.map(r => r.status), ["reviewed", "ineligible", "failed", "reviewed"]);
+  assert.equal(results[0].editorialDecision.findings[0].editorReason, "Second signed log requested.");
+  assert.equal(results[0].editorialDecision.reportedMiss, prior.reportedMiss);
+  assert.equal(results[2].editorialDecision, undefined);
+  assert.equal(results[3].sourceCheck, "No record supplied");
+  await assert.rejects(() => reviewOriginals({ drafts: [file.drafts[0], file.drafts[0]] }, sourceRun([])), /unique/);
+});
+
 test("the first screen offers a draft and hosted review before optional settings", () => {
   const html = readFileSync(resolve(__dirname, "../index.html"), "utf8");
   assert.ok(html.indexOf('id="content"') < html.indexOf('id="provider"'));

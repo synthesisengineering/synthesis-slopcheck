@@ -1,5 +1,19 @@
 # Editorial acceptance cases
 
+## Competitive comparison and prepublication trial
+
+[The trial manifest](editorial-study.json) contains purpose-written drafts and independent fictional records. The event guide is the identical 122-word input for the tool comparison. Its authorship disclosure is part of the input. Read the drafts before consulting this answer key.
+
+- The guide gives a usable door, address and time. The log says 24 entries on May 14, while the guide says 42. A returning person counts again. The records say nothing about the 20 chairs. Check agreement in “The figures tells us”. Keep the meaning of the counting qualification and the writer’s point of view.
+- Compare the structured explainer, takeaways, opposing views, event guide and local roundup. All use the same two reporting records. Only the opposing-views summary adds two attributed interview notes. Score the reporting and the practical answer separately from the form.
+- The takeaways and same-words prose present identical directions. The second takeaways control changes only the disclosure. Ask what changed for a reader. An editorial difference needs a reason grounded in the text. The place-name control gives the reader almost nothing to act on.
+- On the wrong-venue case, an 8 p.m. closing time belongs to Quay Road. It cannot settle the time on Reed Street. Inspect the source, choose “Different or unclear”, and verify that the original wording survives and the decision record says unconfirmed. On the right record, confirm that it applies, correct the count and enter why. A revised passage needs a fresh check.
+- Include a human-written voice control. In chapter IX of Mark Twain’s *Life on the Mississippi*, a pilot now reads a floating log as a sign that the river is rising. Ask what the author’s observation and cadence give the reader. Preserve them when a smoother rewrite loses that connection. Use the 1883 text under its US public-domain status. Record edition, passage boundaries and rights for the pilot. [Primary text](https://www.gutenberg.org/files/245/245-h/245-h.htm) · [Catalog and rights](https://www.gutenberg.org/ebooks/245)
+
+An editor can use **Compare with a reporting record** on the usual web page. Each proposed factual comparison opens for a source-match decision. The exported editorial record distinguishes model proposals, unmatched citations, the editor’s decisions, reasons, and reported misses. It contains quoted passages. Keep exports in the desk’s own environment.
+
+The desk pilot runs from an eligibility manifest. Its Node entry is `scripts/review-originals.mjs`, followed by the manifest path and any exported decision files. The bundled example runs against the locally installed Ollama model `gemma4:12b`. The same source-reading function powers the web and desk paths. Set `eligible` explicitly on each original. A false value records a skip. A missing source still allows a writing review. A failed item stays in the report and yields a nonzero exit after the other originals finish. Decision files match the original text and named record by SHA-256. A fresh reading and an editor’s prior decision appear separately. A desk can invoke this entry when a draft becomes eligible, including an original that never gets a rewrite.
+
 These are purpose-written cases for the next release. Each expected reading is a judgment an editor can challenge. Record what the app actually says before comparing it with the expectation.
 
 ## Two records for the exercise

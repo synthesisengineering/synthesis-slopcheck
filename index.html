@@ -21,6 +21,14 @@
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
       <textarea id="content" name="content" rows="7" placeholder="Paste your story or a passage here."></textarea>
       <div class="char-count"><span id="char-count">0</span> characters</div>
+      <details class="review-options" id="source-options">
+        <summary id="source-summary">Compare with a reporting record</summary>
+        <label for="source-name">Name of the record</label>
+        <input id="source-name" type="text" maxlength="180" placeholder="For example, Thursday’s gate log">
+        <label for="source-text">Passage from the record</label>
+        <textarea id="source-text" rows="3"></textarea>
+        <p class="form-help">Review my draft sends this record and your article to the selected provider. Include the place, date and qualifications the editor needs.</p>
+      </details>
       <p class="form-help"><span id="review-route">The free review sends your draft to Anthropic. No account or API key required.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
       <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route">Review my draft</button>
@@ -44,6 +52,13 @@
       <p id="review-summary"></p>
       <ol id="progress-list" class="progress-list" hidden></ol>
       <div id="result"></div>
+      <details class="review-options" id="reading-record" hidden>
+        <summary>Review record</summary>
+        <p id="record-scope"></p>
+        <label for="record-miss">Anything the review missed? <small>(optional)</small></label>
+        <textarea id="record-miss" rows="2"></textarea>
+        <button type="button" id="download-record" class="note-button">Download editorial record</button>
+      </details>
       <button type="button" id="retry-review" class="note-button" hidden>Try review again</button>
       <div class="result-actions" id="report-actions" hidden>
         <button type="button" id="copy-result" class="link-button">Copy report as Markdown</button>

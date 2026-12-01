@@ -1,4 +1,4 @@
-import { readDraft, checkWording, libraryExample, UnreadableReview } from "./writer-review.mjs";
+import { readDraft, readWithRecord, editorialRecord, checkWording, libraryExample, UnreadableReview } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
 
 const MANIFEST_URL =
@@ -21,6 +21,7 @@ let el = {};
 let skillContentCache = null; // { manifestText, skillContent: { [relativePath]: text }, timestamp }
 let currentTier = "hosted";
 let activeRun = null;
+let sourcedReading = null;
 
 function $(id) {
   return document.getElementById(id);
@@ -66,6 +67,12 @@ function init() {
   setupModelSelect();
   setupKeyPersistence();
   setupCharCount();
+  for (const id of ["source-name", "source-text"]) {
+    $(id).addEventListener("input", () => {
+      if (activeRun || !el.resultSection.hidden) abandonReview();
+      $("source-summary").textContent = $("source-text").value.trim() ? "Reporting record attached" : "Compare with a reporting record";
+    });
+  }
   setupAnalyze();
   setupResultActions();
 }
@@ -373,6 +380,10 @@ function setupAnalyze() {
 }
 
 function abandonReview() {
+  sourcedReading = null;
+  $("reading-record").hidden = true;
+  $("reading-record").open = false;
+  $("record-miss").value = "";
   activeRun?.abort();
   activeRun = null;
   el.analyzeButton.disabled = el.detailedButton.disabled = false;
@@ -385,7 +396,7 @@ function abandonReview() {
   setStatus("");
 }
 
-function showNotes(findings, { wording = false, message = "" } = {}) {
+function showNotes(findings, { wording = false, message = "", reading = null } = {}) {
   el.resultSection.hidden = false;
   el.resultHeading.textContent = wording ? "On-device wording check" : "Your passage notes";
   const count = findings.length;
@@ -393,10 +404,18 @@ function showNotes(findings, { wording = false, message = "" } = {}) {
     ? count + (count === 1 ? " passage to consider." : " passages to consider.")
     : wording ? "No matching wording patterns in this draft." : "This reading found no passage that needs a change.";
   const scope = wording ? "This check looks for common English phrases." : "";
-  el.summary.textContent = [message, scope, summary].filter(Boolean).join(" ");
+  el.summary.textContent = [reading?.takeaway, message, scope, reading ? "" : summary].filter(Boolean).join(" ");
+  if (reading) {
+    sourcedReading = reading;
+    $("reading-record").hidden = false;
+    $("record-scope").textContent = "Checked against “" + reading.sourceName + "” only. " +
+      findings.length + " passage notes. " + reading.omitted + " unmatched or omitted notes. " +
+      reading.unmatchedEvidence + " proposed citations could not be matched. Other claims may still need reporting.";
+  }
   el.result.className = "writing-notes";
   showWritingNotes(el.result, el.content.value, findings, {
     textarea: el.content,
+    recordText: reading?.recordText,
     onEdit: () => {
       el.charCount.textContent = el.content.value.length.toLocaleString();
       setStatus("Edit saved to your draft.");
@@ -420,6 +439,14 @@ async function runAnalysis(kind) {
   }
 
   const tier = currentTier;
+  const sourceText = kind === "writing" ? $("source-text").value.trim() : "";
+  const sourceName = $("source-name").value.trim();
+  if (sourceText && !sourceName) {
+    $("source-options").open = true;
+    setStatus("Give the record a name so the writer can trace the evidence.", true);
+    $("source-name").focus();
+    return;
+  }
   const providerId = el.provider.value;
   const provider = window.SLOPCHECK_PROVIDERS[providerId];
   const model = el.model.value;
@@ -433,8 +460,9 @@ async function runAnalysis(kind) {
   }
 
   const hosted = window.SLOPCHECK_HOSTED_TIER;
-  if (tier === "hosted" && draft.length > hosted.limits.maxInputChars) {
-    const notice = "The free service takes up to " + hosted.limits.maxInputChars.toLocaleString() + " characters. You can review a shorter excerpt.";
+  const inputLength = sourceText ? [draft, sourceName, sourceText].join("\n").length : draft.length;
+  if (tier === "hosted" && inputLength > hosted.limits.maxInputChars) {
+    const notice = "The free service takes up to " + hosted.limits.maxInputChars.toLocaleString() + " characters across the draft and any reporting record. You can review a shorter excerpt.";
     setStatus(notice, true);
     el.content.focus();
     return;
@@ -455,9 +483,12 @@ async function runAnalysis(kind) {
   try {
     if (kind === "writing") {
       setStatus("Reading your draft…");
-      const { findings, omitted } = await readDraft(draft, analyze);
+      const reading = sourceText ? await readWithRecord(draft, {name: sourceName, text: sourceText}, analyze) : await readDraft(draft, analyze);
       if (activeRun !== run) return;
-      showNotes(findings, { message: omitted ? "Some suggestions could not be matched to an exact passage." : "" });
+      showNotes(reading.findings, {
+        reading: sourceText ? reading : null,
+        message: reading.omitted ? "Some suggestions could not be matched to an exact passage." : "",
+      });
     } else {
       setStatus("Loading the writing and fact-checking guides…");
       el.resultSection.hidden = el.progressList.hidden = false;
@@ -629,6 +660,12 @@ function setStatus(text, isError = false) {
 // ---------- Result actions ----------
 
 function setupResultActions() {
+  $("record-miss").addEventListener("input", () => {
+    if (sourcedReading) sourcedReading.reportedMiss = $("record-miss").value;
+  });
+  $("download-record").addEventListener("click", () => {
+    if (sourcedReading) downloadReport(JSON.stringify(editorialRecord(sourcedReading), null, 2), "application/json", "json");
+  });
   el.copyResult.addEventListener("click", () => {
     const md = el.result.dataset.rawMarkdown || "";
     if (!md) return;
@@ -640,18 +677,20 @@ function setupResultActions() {
 
   el.downloadResult.addEventListener("click", () => {
     const md = el.result.dataset.rawMarkdown || "";
-    if (!md) return;
-    const blob = new Blob([md], { type: "text/markdown" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-    a.href = url;
-    a.download = `slopcheck-${timestamp}.md`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    if (md) downloadReport(md, "text/markdown", "md");
   });
+}
+
+function downloadReport(text, type, extension) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  a.href = url;
+  a.download = `slopcheck-${timestamp}.${extension}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------- Boot ----------

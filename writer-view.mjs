@@ -1,4 +1,4 @@
-import { editPassage } from "./writer-review.mjs";
+import { editPassage, setSourceMatch } from "./writer-review.mjs";
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -37,7 +37,7 @@ function excerpt(draft, { start, end, quote }, wholeDraft) {
   return block;
 }
 
-export function showWritingNotes(container, draft, findings, { textarea, onEdit, wholeDraft = false } = {}) {
+export function showWritingNotes(container, draft, findings, { textarea, onEdit, wholeDraft = false, recordText = "" } = {}) {
   container.replaceChildren();
   const refreshCards = [];
   for (const item of findings) {
@@ -62,16 +62,62 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     const cancel = button("Cancel");
     editor.append(label, save, cancel);
     card.append(heading, passage, reason, revision, controls, editor);
+    let sourceActions, reconsider;
+    if (item.kind) {
+      const detail = element("details", "", "review-options");
+      detail.append(element("summary", item.evidence ? "Full record and editor’s note" : "Editor’s note"));
+      if (item.evidence) {
+        const source = element("div", "", "note-passage");
+        source.append(element("strong", item.evidence.name + " · Paragraph " + item.evidence.paragraph));
+        const citation = element("blockquote", "", "excerpt");
+        const at = item.evidence.context.indexOf(item.evidence.quote);
+        citation.append(item.evidence.context.slice(0, at), element("mark", item.evidence.quote),
+          item.evidence.context.slice(at + item.evidence.quote.length));
+        source.append(citation);
+        sourceActions = element("div", "", "note-actions");
+        const matches = button("This source applies");
+        const uncertain = button("Different or unclear");
+        reconsider = button("Reconsider source match");
+        sourceActions.append(matches, uncertain);
+        source.append(sourceActions, reconsider);
+        card.insertBefore(source, controls);
+        detail.append(element("p", recordText, "excerpt"));
+        for (const [control, match] of [[matches, "confirmed"], [uncertain, "uncertain"], [reconsider, "pending"]]) {
+          control.addEventListener("click", () => {
+            setSourceMatch(item, match);
+            refresh();
+            (match === "pending" ? matches : reconsider).focus();
+          });
+        }
+      }
+      const decisionLabel = element("label", "Why make or keep this choice? (optional)");
+      const explanation = element("textarea");
+      explanation.rows = 2;
+      explanation.value = item.editorReason || "";
+      explanation.addEventListener("input", () => { item.editorReason = explanation.value; });
+      decisionLabel.append(explanation);
+      detail.append(decisionLabel);
+      card.append(detail);
+    }
     container.append(card);
 
     const refresh = () => {
       const before = draft.slice(0, item.start);
       const previousLines = before.slice(0, before.lastIndexOf("\n") + 1);
       heading.textContent = item.title || "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
+      reason.textContent = item.reason;
+      if (sourceActions) {
+        const pending = item.sourceMatch === "pending";
+        sourceActions.hidden = !pending;
+        reconsider.hidden = pending;
+        controls.hidden = pending || !editor.hidden;
+      }
       passage.replaceChildren(excerpt(draft, item, wholeDraft));
       const edited = item.decision === "edited";
-      if (edited) heading.textContent += " · Edited in draft";
-      reason.hidden = revision.hidden = keep.hidden = edited;
+      if (edited) heading.textContent += item.kind ? " · Edited, needs recheck" : " · Edited in draft";
+      reason.hidden = edited && !item.kind;
+      revision.hidden = edited || !item.revision;
+      keep.hidden = edited;
       keep.setAttribute("aria-pressed", String(item.decision === "kept"));
       keep.textContent = item.decision === "kept" ? "Kept as written" : "Keep as written";
     };
@@ -83,7 +129,9 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     const finishEditing = () => {
       editor.hidden = true;
       controls.hidden = false;
-      edit.focus();
+      refresh();
+      if (controls.hidden) sourceActions?.querySelector("button")?.focus();
+      else edit.focus();
     };
     edit.addEventListener("click", () => {
       input.value = item.quote;
@@ -106,5 +154,27 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
       finishEditing();
     });
     refresh();
+  }
+  if (recordText && findings.length > 1) {
+    const cards = Array.from(container.children);
+    const nav = element("nav", "", "note-actions");
+    nav.setAttribute("aria-label", "Passage notes");
+    const back = button("Previous passage");
+    const next = button("Next passage");
+    const position = element("span");
+    position.setAttribute("role", "status");
+    let index = 0;
+    const select = at => {
+      index = at;
+      cards.forEach((card, i) => { card.hidden = i !== index; });
+      back.disabled = index === 0;
+      next.disabled = index === cards.length - 1;
+      position.textContent = "Passage " + (index + 1) + " of " + cards.length;
+    };
+    back.addEventListener("click", () => select(index - 1));
+    next.addEventListener("click", () => select(index + 1));
+    nav.append(position, back, next);
+    container.prepend(nav);
+    select(0);
   }
 }
