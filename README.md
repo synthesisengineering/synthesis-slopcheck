@@ -23,6 +23,8 @@ When a provider cannot complete your review, the page explains what happened, ke
 
 Plus fact-check items where the content has citations or quotes, top revision recommendations, and an overall verdict.
 
+The [editorial acceptance cases](tests/editorial-acceptance.md) show the readings the next release should produce, the evidence for each, and how an editor can test them.
+
 ## Three ways to use it
 
 1. **Free hosted review (default).** No installation or key needed. Each IP shares five successful provider requests per UTC day, subject to the community budget. A writing review uses one request. A detailed analysis may use several. Drafts can contain up to 200,000 characters.
