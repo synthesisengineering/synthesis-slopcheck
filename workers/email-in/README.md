@@ -70,14 +70,14 @@ was used for this check; the setup uses Node's `registerHooks` API.
 
 - 10 messages per sender per UTC day (configurable via `PER_SENDER_DAILY_LIMIT` in the source).
 - Body capped at 200,000 characters (same as the hosted-tier web cap).
-- Always uses Claude Haiku 4.5 on this channel (lowest-cost model).
+- The email channel uses Claude Haiku 5.5.
 - Inherits the global daily community-budget kill switch from the hosted-tier Function.
 
 ## What's intentionally NOT supported
 
 - Attachments (no parsing of PDFs, Word docs, etc.). Users paste content in the body.
 - Reply-all / cc handling. The Worker replies only to the original sender.
-- Subject-line directives (e.g. `subject: --model gpt-5.4-mini`). Email channel uses a single fixed model for simplicity.
+- Subject-line directives (e.g. `subject: --model gpt-6-luna`). Email channel uses a single fixed model for simplicity.
 - HTML-rich replies. Plain-text only to maximize compatibility.
 
 These are explicit scope decisions, not bugs. Future enhancements only if user demand justifies.

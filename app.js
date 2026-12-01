@@ -1,4 +1,7 @@
-import { readDraft, readWithRecord, editorialRecord, checkWording, libraryExample, UnreadableReview } from "./writer-review.mjs";
+import { readArticle } from "./article-review.mjs";
+import { showArticle } from "./article-view.mjs";
+import "./providers.js";
+import { editorialRecord, checkWording, libraryExample, UnreadableReview } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
 
 const MANIFEST_URL =
@@ -22,6 +25,18 @@ let skillContentCache = null; // { manifestText, skillContent: { [relativePath]:
 let currentTier = "hosted";
 let activeRun = null;
 let sourcedReading = null;
+let sponsor = null;
+const reviewUrl = new URL("api/review", import.meta.url);
+async function sponsorSettings(signal) {
+  if (sponsor) return sponsor;
+  const response = await fetch(reviewUrl, {signal, cache:"no-store"});
+  if (!response.ok) throw new Error("Hosted review is unavailable.");
+  const config = await response.json();
+  if (typeof config.provider !== "string" || !Number.isSafeInteger(config.maxCharacters)) throw new Error("Invalid review configuration.");
+  sponsor = config;
+  populateModelOptions();
+  return sponsor;
+}
 
 function $(id) {
   return document.getElementById(id);
@@ -66,6 +81,8 @@ function init() {
   setupProviderSelect();
   setupModelSelect();
   setupKeyPersistence();
+  sponsorSettings().catch(() => {});
+  $("article-genre").addEventListener("change", abandonReview);
   setupCharCount();
   for (const id of ["source-name", "source-text"]) {
     $(id).addEventListener("input", () => {
@@ -106,20 +123,8 @@ function applyTierUi() {
     if (currentTier === "hosted") node.hidden = false;
   });
 
-  if (currentTier === "hosted") {
-    const baseUrl = window.SLOPCHECK_HOSTED_TIER && window.SLOPCHECK_HOSTED_TIER.baseUrl;
-    if (!baseUrl) {
-      el.hostedStatusText.textContent =
-        "The free service is unavailable. You can check wording on this device.";
-      el.hostedStatus.classList.add("warning");
-    } else {
-      const limits = window.SLOPCHECK_HOSTED_TIER.limits;
-      el.hostedStatusText.textContent =
-        `Each network shares ${limits.perIpDailyLimit} free provider requests per UTC day. ` +
-        `Draft limit: ${limits.maxInputChars.toLocaleString()} characters.`;
-      el.hostedStatus.classList.remove("warning");
-    }
-  }
+  if (currentTier === "hosted") el.hostedStatusText.textContent =
+    "Your site provides the review. You can use your own provider key here if you prefer.";
 }
 
 // ---------- Provider and model selects ----------
@@ -134,7 +139,7 @@ function setupProviderSelect() {
   });
 
   const stored = localStorage.getItem(STORAGE.provider);
-  const savedProvider = Object.hasOwn(window.SLOPCHECK_PROVIDERS, stored) ? stored : "anthropic";
+  const savedProvider = Object.hasOwn(window.SLOPCHECK_PROVIDERS, stored) ? stored : "openai";
   el.provider.value = savedProvider;
 
   el.provider.addEventListener("change", () => {
@@ -150,29 +155,12 @@ function populateModelOptions() {
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
-    ? `The free review sends your draft to ${provider.name}. No account or API key required.`
+    ? (sponsor ? "This review sends your draft to " + sponsor.provider + ". No personal API key required." : "The hosted review needs no personal API key.")
     : `This review sends your draft directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
   el.model.innerHTML = "";
 
-  // Filter models based on tier. Hosted tier restricts to cost-efficient models.
-  const eligibleModels =
-    currentTier === "hosted"
-      ? provider.models.filter((m) => m.hostedTier)
-      : provider.models;
-
-  if (eligibleModels.length === 0) {
-    const opt = document.createElement("option");
-    opt.value = "";
-    opt.textContent = "No hosted-tier models for this provider";
-    opt.disabled = true;
-    el.model.appendChild(opt);
-    if (el.modelHelp) {
-      el.modelHelp.textContent =
-        "Pick a different provider, or switch to BYOK for frontier models.";
-    }
-    return;
-  }
-
+  // The operator selects the sponsored model. This selector is for personal keys.
+  const eligibleModels = provider.models;
   eligibleModels.forEach((m) => {
     const opt = document.createElement("option");
     opt.value = m.id;
@@ -186,7 +174,7 @@ function populateModelOptions() {
   if (validModel) {
     el.model.value = savedModel;
   } else {
-    el.model.value = eligibleModels[0].id;
+    el.model.value = eligibleModels.find(m => m.id === provider.defaultModel)?.id || eligibleModels[0].id;
   }
 
   if (el.modelHelp) el.modelHelp.textContent = "";
@@ -396,28 +384,16 @@ function abandonReview() {
   setStatus("");
 }
 
-function showNotes(findings, { wording = false, message = "", reading = null } = {}) {
+function showWordingNotes(findings) {
   el.resultSection.hidden = false;
-  el.resultHeading.textContent = wording ? "On-device wording check" : "Your passage notes";
+  el.resultHeading.textContent = "On-device wording check";
   const count = findings.length;
-  const summary = count
-    ? count + (count === 1 ? " passage to consider." : " passages to consider.")
-    : wording ? "No matching wording patterns in this draft." : "This reading found no passage that needs a change.";
-  const scope = wording ? "This check looks for common English phrases." : "";
-  el.summary.textContent = [reading?.takeaway, message, scope, reading ? "" : summary].filter(Boolean).join(" ");
-  if (reading) {
-    sourcedReading = reading;
-    $("reading-record").hidden = false;
-    $("record-scope").textContent = "Checked against “" + reading.sourceName + "” only. " +
-      findings.length + (findings.length === 1 ? " passage note. " : " passage notes. ") +
-      reading.omitted + (reading.omitted === 1 ? " unmatched or omitted note. " : " unmatched or omitted notes. ") +
-      reading.unmatchedEvidence + (reading.unmatchedEvidence === 1 ? " proposed citation" : " proposed citations") +
-      " could not be matched. Other claims may still need reporting.";
-  }
+  const summary = count ? count + (count === 1 ? " passage to consider." : " passages to consider.")
+    : "No matching wording patterns in this draft.";
+  el.summary.textContent = "This check looks for common English phrases. " + summary;
   el.result.className = "writing-notes";
   showWritingNotes(el.result, el.content.value, findings, {
     textarea: el.content,
-    recordText: reading?.recordText,
     onEdit: () => {
       el.charCount.textContent = el.content.value.length.toLocaleString();
       setStatus("Edit saved to your draft.");
@@ -436,11 +412,16 @@ async function runAnalysis(kind) {
     return;
   }
   if (kind === "wording") {
-    showNotes(checkWording(draft), { wording: true });
+    showWordingNotes(checkWording(draft));
     return;
   }
 
   const tier = currentTier;
+  if (kind === "detailed" && tier !== "byok") {
+    el.settings.open = true;
+    setStatus("Choose your own provider key for the detailed multi-pass report.", true);
+    return;
+  }
   const sourceText = kind === "writing" ? $("source-text").value.trim() : "";
   const sourceName = $("source-name").value.trim();
   if (sourceText && !sourceName) {
@@ -449,8 +430,7 @@ async function runAnalysis(kind) {
     $("source-name").focus();
     return;
   }
-  const providerId = el.provider.value;
-  const provider = window.SLOPCHECK_PROVIDERS[providerId];
+  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   const model = el.model.value;
   const apiKey = tier === "byok" ? el.apiKey.value.trim() : "";
   const mode = document.querySelector('input[name="mode"]:checked').value;
@@ -461,10 +441,9 @@ async function runAnalysis(kind) {
     return;
   }
 
-  const hosted = window.SLOPCHECK_HOSTED_TIER;
-  const inputLength = sourceText ? [draft, sourceName, sourceText].join("\n").length : draft.length;
-  if (tier === "hosted" && inputLength > hosted.limits.maxInputChars) {
-    const notice = "The free service takes up to " + hosted.limits.maxInputChars.toLocaleString() + " characters across the draft and any reporting record. You can review a shorter excerpt.";
+  const inputLength = draft.length + sourceText.length + (sourceText ? sourceName.length : 0);
+  if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
+    const notice = "The free service takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft and any reporting record. You can review a shorter excerpt.";
     setStatus(notice, true);
     el.content.focus();
     return;
@@ -476,23 +455,54 @@ async function runAnalysis(kind) {
   const deadline = kind === "writing" ? setTimeout(() => run.abort(), 90000) : null;
   const analyze = async request => {
     run.signal.throwIfAborted();
-    if (tier === "byok") return provider.analyze({ ...request, model, apiKey, signal: run.signal });
-    const turnstileToken = await getTurnstileToken(run.signal);
-    run.signal.throwIfAborted();
-    return hosted.analyze({ ...request, providerId, model, turnstileToken, signal: run.signal });
+    return provider.analyze({ ...request, model, apiKey, signal:run.signal });
   };
 
   try {
     if (kind === "writing") {
       setStatus("Reading your draft…");
-      const reading = sourceText ? await readWithRecord(draft, {name: sourceName, text: sourceText}, analyze) : await readDraft(draft, analyze);
-      if (activeRun !== run) return;
-      showNotes(reading.findings, {
-        reading: sourceText ? reading : null,
-        message: reading.omitted ? "Some suggestions could not be matched to an exact passage." : "",
+      const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
+      const review = await readArticle(input, async request => {
+        if (tier === "byok") return analyze(request);
+        const config = await sponsorSettings(run.signal);
+        const token = await getTurnstileToken(run.signal, config.siteKey);
+        const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,
+          headers:{"Content-Type":"application/json","X-Turnstile-Token":token},body:JSON.stringify(input)});
+        if (!response.ok) {
+          const failure = new Error("The sponsored review could not finish.");
+          failure.status = response.status;
+          throw failure;
+        }
+        return (await response.json()).text;
       });
+      if (activeRun !== run) return;
+      el.resultSection.hidden = false;
+      el.resultHeading.textContent = "Your article review";
+      el.summary.textContent = review.takeaway;
+      el.result.className = "writing-notes";
+      if (review.sourceName) {
+        sourcedReading = review;
+        $("reading-record").hidden = false;
+        const scope = ["Compared with “" + review.sourceName + "”. Other claims may still need reporting."];
+        if (review.unmatchedEvidence) scope.push("Unmatched source citations: " + review.unmatchedEvidence + ".");
+        if (review.omitted) scope.push("Omitted passage notes: " + review.omitted + ".");
+        $("record-scope").textContent = scope.join(" ");
+      }
+      showArticle(el.result,review,el.content,()=>{
+        el.charCount.textContent = el.content.value.length.toLocaleString();
+        el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
+        setStatus("Edit saved to your draft.");
+      });
+      setStatus("");
+      el.resultHeading.focus();
     } else {
       setStatus("Loading the writing and fact-checking guides…");
+      if (!document.getElementById("report-markdown-renderer")) {
+        const script = document.createElement("script");
+        script.id = "report-markdown-renderer";
+        script.src = "https://cdn.jsdelivr.net/npm/marked/marked.min.js";
+        document.head.append(script);
+      }
       el.resultSection.hidden = el.progressList.hidden = false;
       el.resultHeading.textContent = "Detailed analysis";
       const skills = await loadAllSkillFiles();
@@ -537,7 +547,7 @@ async function runAnalysis(kind) {
   }
 }
 
-// Each hosted request needs a fresh token, including each pass of a detailed report.
+// Each sponsored public review needs a fresh browser token.
 let turnstileWidgetId = null;
 let turnstileLoading;
 
@@ -567,17 +577,9 @@ function loadTurnstile() {
   return turnstileLoading;
 }
 
-async function getTurnstileToken(signal) {
+async function getTurnstileToken(signal, siteKey) {
+  if (!siteKey) return ""; // Private installations and the local model use their own access boundary.
   const widgetContainer = document.getElementById("turnstile-widget");
-  if (!widgetContainer) return "";
-
-  const siteKey = widgetContainer.getAttribute("data-sitekey");
-  if (!siteKey || siteKey === "REPLACE_WITH_TURNSTILE_SITE_KEY") {
-    // Turnstile site key isn't configured. Skip — the Function will accept
-    // when TURNSTILE_SECRET_KEY is also unset, useful for local dev.
-    return "";
-  }
-
   await loadTurnstile();
   signal.throwIfAborted();
   if (turnstileWidgetId !== null) window.turnstile.remove(turnstileWidgetId);

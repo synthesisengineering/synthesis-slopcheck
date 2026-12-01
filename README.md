@@ -1,6 +1,6 @@
 # slopcheck
 
-Synthesis SlopCheck is an open-source editorial review for journalists, editors and writers. Paste a draft to see what a reader can learn from it, inspect the passage behind a finding and choose what to change or keep. The website offers a free review without an account or a personal API key.
+Synthesis SlopCheck is an open-source editorial review for journalists, editors and writers. Paste a draft to see what a reader can learn from it, inspect the passage behind a finding and choose what to change or keep. A site operator can sponsor reviews with a server-side credential. Each installation serves the same MIT-licensed code.
 
 The quality judgment applies the same editorial questions whether you wrote alone or used AI. The FAQ explains those questions, how a reporter can check a finding and when other writing tools can help. [Try the website](https://tools.synthesiswriting.org/slopcheck/) · [Read the FAQ](faq.html) · [Inspect the synthesis skills](https://github.com/synthesisengineering/synthesis-skills)
 
@@ -10,11 +10,13 @@ The quality judgment applies the same editorial questions whether you wrote alon
 
 Paste your writing and select **Review my draft**. The free review takes one provider request. Each note highlights words from your draft, explains their effect on a reader, and offers a specific edit or a question only you can answer. **Edit passage** changes those words when you save. **Keep as written** records your choice for the current review. An exact quote must match once in its numbered paragraph to become a note.
 
+The quality profile shows five word ratings with the exact passage and reason behind each. Open **Radar chart** for an overview. Open **Fact check** to inspect a claim and its source or see what still needs verification. An optional named reporting record supports direct comparisons.
+
 **Try an example** opens a prewritten editorial note without sending your draft. Compare the library’s gate counts with the claim in its lead. Edit or keep the highlighted words, then return to your own draft.
 
 When a provider cannot complete your review, the page explains what happened, keeps your draft in the tab and offers a retry. Under **Review options** you can separately choose **Check wording on this device**, which looks for a limited set of English phrases.
 
-**Detailed analysis**, under Review options, fetches the open source skill files and runs the original report covering two axes:
+**Detailed analysis**, under Review options with your own key, fetches the open source skill files and runs the original report covering two axes:
 
 1. **AI-provenance signals.** Which model-family patterns triggered (Claude, GPT, Gemini, Llama, Grok, DeepSeek, Mistral, Qwen). With short quoted examples. With ESL safe-harbor calibration. Family attribution where discernible.
 2. **Slop-independence.** Whether the content carries substance and depth, regardless of how it was authored. Good AI-collaborated content passes; empty content fails regardless of provenance.
@@ -25,9 +27,9 @@ The [editorial acceptance cases](tests/editorial-acceptance.md) show the reading
 
 ## Three ways to use it
 
-1. **Free hosted review (default).** No installation or key needed. Each IP shares five successful provider requests per UTC day, subject to the community budget. A writing review uses one request. A detailed analysis may use several. Drafts can contain up to 200,000 characters.
+1. **Sponsored website review (default).** Paste an article and select **Review my draft**. A full review takes one provider request. The public installation has a site-wide daily limit and accepts up to 48,000 characters across the draft and source.
 2. **Your own provider key.** Choose this under Review options. The browser sends your key and draft directly to your provider. Your provider's rates and limits apply.
-3. **Use the source locally.** Review the Python CLI or use the synthesis skills in your agent. The CLI requires Python 3.9 or newer, an internet connection and your own provider API key. Provider charges apply.
+3. **Use it locally or host it for your organization.** The [hosting guide](hosting/README.md) covers the browser app with a local model, the private server image and public hosting. You can also use the Python CLI or synthesis skills in your agent. The CLI requires Python 3.9 or newer, an internet connection and your own provider API key. Provider charges apply.
 
 ## Install the CLI
 
@@ -51,48 +53,25 @@ For direct source use, review the [CLI source](cli/slopcheck.py) and [manual set
 
 ## Privacy
 
-- **Free hosted review.** SlopCheck forwards the draft to the selected provider. It keeps daily usage counters, including one derived from your IP address, and discards the draft and response after the request. The selected provider's data policies apply. See the [hosted service specification](workers/hosted-tier-spec.md).
+- **Sponsored article review.** The host sends the draft and any reporting record to the named provider. The public endpoint stores a single daily usage count. The product does not persist articles or answers on the server. The provider’s own data policy applies.
 - **Your own key.** The browser sends your draft and key directly to your provider. It stores the key for the browser session unless you select the option to remember it.
 - **On-device wording check.** Choose this in Review options before submitting if you want the draft to stay in the browser. If a hosted review has already been attempted, the service may already have received the draft.
 
 Detailed analysis fetches its skill files from GitHub. The draft and key are excluded from those requests. The writing review uses the substance and specificity questions built into the page.
 
-## Architecture
+## Hosting
 
-```
-BYOK path (optional):
-  Browser (your machine)
-  ├── index.html, style.css, app.js, providers.js  ← static, hosted at tools.synthesiswriting.org/slopcheck
-  ├── BYOK API key  ← stored in the browser, sent to the chosen provider
-  ├── User's content  ← stays in browser, then sent only to chosen provider
-  ├── Detailed report skill files  ← fetched from GitHub raw URLs
-  └── Direct API call  ← browser → provider (OpenAI, Anthropic, or Google) using user's key
-
-Hosted-tier path (default, free, limited):
-  Browser → Cloudflare Worker → Provider
-            ├── Turnstile (bot resistance)
-            ├── Per-IP daily rate limit via KV (hashed IP, TTL)
-            ├── Global daily community budget kill switch
-            ├── User content size cap (200K chars)
-            ├── Model allowlist (cost-efficient tier only)
-            └── Dedicated slopcheck keys (isolated from Ragbot)
-
-slopcheck Pages server (Cloudflare Pages)
-└── Serves static files only. No backend logic. No keys. No content. No logs beyond CDN-level abuse prevention.
-
-slopcheck Worker (Cloudflare Workers)
-└── Hosted-tier proxy only. No content storage. Only hashed-IP counters with TTL expiry.
-```
-
-The BYOK browser path uses each provider's documented browser-direct API (Anthropic `anthropic-dangerous-direct-browser-access: true`, OpenAI direct fetch, Google generativelanguage.googleapis.com). All three primary providers support CORS for browser calls under the BYOK pattern.
+The same web client works at the site root or beneath a path prefix. It sends a sponsored request to the same origin. The server chooses the provider and model, builds the editorial prompt, and reads its key from its own environment. Private installations belong behind the operator’s authenticated ingress. Public installations reserve a daily slot before contacting the provider. The optional personal-key path calls the selected provider directly from the browser. [Installation and runtime settings](hosting/README.md)
 
 ## Providers supported
 
-- **Anthropic (Claude):** Opus 4.7, Sonnet 4.6, Haiku 4.5. Get a key at https://console.anthropic.com/settings/keys.
-- **OpenAI (ChatGPT):** GPT-5.5 Pro, GPT-5.5, GPT-5.4 Mini. Get a key at https://platform.openai.com/api-keys.
-- **Google (Gemini):** Gemini 3.1 Pro, Gemini 3 Flash, Gemini 3.1 Flash Lite. Get a key at https://aistudio.google.com/apikey.
+The [model catalog](model-api.mjs) follows [Ragbot’s cloud engines](https://github.com/synthesisengineering/ragbot/blob/2dddff3edb06d00f54920cdd726c0261d12148e6/engines.yaml). The installed CLI reports the same IDs with `slopcheck --list-models`.
 
-Hosted tier supports only the cost-efficient model of each provider (Haiku 4.5, GPT-5.4 Mini, Gemini 3 Flash Lite). For frontier models, BYOK.
+- **OpenAI** — GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna.
+- **Anthropic** — Claude Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5.
+- **Google** — Gemini 4 Carbon, Neon, Hydrogen and Gemini 3.5 Flash Lite.
+
+The site starts with the operator’s model. Personal-key users choose their provider and model in Review options.
 
 ## Files
 

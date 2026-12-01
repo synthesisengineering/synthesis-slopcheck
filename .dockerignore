@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!LICENSE
+!_headers
+!index.html
+!faq.html
+!style.css
+!*.js
+!*.mjs
+!hosting/
+!hosting/server.mjs
+!hosting/sponsored-review.mjs

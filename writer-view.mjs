@@ -37,7 +37,7 @@ function excerpt(draft, { start, end, quote }, wholeDraft) {
   return block;
 }
 
-export function showWritingNotes(container, draft, findings, { textarea, onEdit, wholeDraft = false, recordText = "" } = {}) {
+export function showWritingNotes(container, draft, findings, { textarea, onEdit, onDecision, paginate = false, wholeDraft = false, recordText = "" } = {}) {
   container.replaceChildren();
   const refreshCards = [];
   for (const item of findings) {
@@ -87,6 +87,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
           control.addEventListener("click", () => {
             setSourceMatch(item, match);
             refresh();
+            onDecision?.();
             (match === "pending" ? matches : reconsider).focus();
           });
         }
@@ -127,6 +128,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     keep.addEventListener("click", () => {
       item.decision = item.decision === "kept" ? "open" : "kept";
       refresh();
+      onDecision?.();
     });
     const finishEditing = () => {
       editor.hidden = true;
@@ -151,7 +153,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
       }
       draft = editPassage(draft, findings, item, input.value);
       if (textarea) textarea.value = draft;
-      onEdit?.();
+      onEdit?.(item);
       refreshCards.forEach(update => update());
       finishEditing();
     });
@@ -159,7 +161,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
   }
   const pairedView = findings.length === 2 && findings.filter(n => n.kind === "viewpoint").length === 1 &&
     findings.some(n => ["fact-to-check", "source-match", "supported", "contradicted", "unconfirmed"].includes(n.kind));
-  if ((recordText || pairedView) && findings.length > 1) {
+  if ((paginate || recordText || pairedView) && findings.length > 1) {
     const cards = Array.from(container.children);
     const nav = element("nav", "", "note-actions");
     nav.setAttribute("aria-label", "Passage notes");
@@ -180,7 +182,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
       nav.append(...choices);
       container.prepend(nav);
       select(findings.findIndex(n => n.kind !== "viewpoint"));
-      return;
+      return item => { const at = findings.indexOf(item); if (at >= 0) select(at); };
     }
     const back = button("Previous passage");
     const next = button("Next passage");
@@ -199,5 +201,6 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     nav.append(position, back, next);
     container.prepend(nav);
     select(0);
+    return item => { const at = findings.indexOf(item); if (at >= 0) select(at); };
   }
 }

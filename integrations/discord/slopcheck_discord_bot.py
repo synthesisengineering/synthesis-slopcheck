@@ -25,6 +25,12 @@ import os
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+# The deployed repository includes the same standard-library adapters as the CLI.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cli"))
+from slopcheck import PROVIDERS, PROVIDER_CALL
+
 
 try:
     import discord
@@ -42,7 +48,7 @@ SLOPCHECK_HOSTED_URL = os.environ.get(
 INTERNAL_KEY = os.environ.get("SLOPCHECK_INTERNAL_KEY", "")
 BYOK_PROVIDER = os.environ.get("SLOPCHECK_BYOK_PROVIDER", "")
 BYOK_KEY = os.environ.get("SLOPCHECK_BYOK_KEY", "")
-DEFAULT_MODEL = "claude-haiku-4-5-20251001"
+DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_INPUT_CHARS = 200000
 
 
@@ -139,32 +145,13 @@ def call_hosted(text: str) -> str:
 
 
 def call_byok(text: str) -> str:
-    if BYOK_PROVIDER != "anthropic":
-        raise RuntimeError(f"BYOK provider '{BYOK_PROVIDER}' not supported in this scaffold; only 'anthropic'.")
-    if not BYOK_KEY:
-        raise RuntimeError("SLOPCHECK_BYOK_KEY is required when SLOPCHECK_BYOK_PROVIDER is set.")
-    payload = {
-        "model": DEFAULT_MODEL,
-        "max_tokens": 6000,
-        "system": build_system_prompt(),
-        "messages": [{"role": "user", "content": build_user_prompt(text)}],
-    }
-    req = urllib.request.Request(
-        "https://api.anthropic.com/v1/messages",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json",
-            "x-api-key": BYOK_KEY,
-            "anthropic-version": "2023-06-01",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
-        content = data.get("content", [])
-        if content and content[0].get("text"):
-            return content[0]["text"]
-        return "(empty response)"
+    if BYOK_PROVIDER not in PROVIDERS or not BYOK_KEY:
+        raise RuntimeError("Set a supported SLOPCHECK_BYOK_PROVIDER and its SLOPCHECK_BYOK_KEY.")
+    catalog = PROVIDERS[BYOK_PROVIDER]
+    model = os.environ.get("SLOPCHECK_BYOK_MODEL") or catalog["default_model"]
+    if model not in {entry["id"] for entry in catalog["models"]}:
+        raise RuntimeError("Choose a model in the provider catalog.")
+    return PROVIDER_CALL[BYOK_PROVIDER](BYOK_KEY, model, build_system_prompt(), build_user_prompt(text), 6000)
 
 
 def build_system_prompt() -> str:

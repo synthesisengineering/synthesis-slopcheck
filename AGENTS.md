@@ -43,7 +43,7 @@ repository root:
 python3 -m unittest discover -s tests -v
 sh -n packages/curl/install.sh
 node --check packages/npm/bin/slopcheck.js
-node --test tests/writer-review.test.cjs
+node --test tests/writer-review.test.cjs tests/article-review.test.mjs
 python3 -m compileall -q cli scripts
 ```
 
@@ -101,7 +101,7 @@ repository's settings.
   tests the tool with every git, gh and build call faked; never tag, publish or
   release by hand.
 - `bash scripts/publish-site.sh` runs the page's build check and publishes the
-  repository root to the `slopcheck` Pages project's production branch. The email
+  prepared public assets and Functions to the `slopcheck` Pages project's production branch. The email
   Worker deploys with `npm run deploy` in `workers/email-in`. Both are production
   deploys, run only with the owner's approval for that deploy. The release tool
   names both and runs neither.

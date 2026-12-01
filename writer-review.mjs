@@ -24,7 +24,7 @@ const instructions = [
 
 // Textareas normalize line endings. Keep source offsets in JS string units,
 // including leading spaces and multi-unit characters, so setRangeText is exact.
-function paragraphs(draft) {
+export function paragraphs(draft) {
   const result = [];
   for (const match of draft.matchAll(/[^\r\n]+/g)) {
     const text = match[0].trim();
@@ -35,7 +35,7 @@ function paragraphs(draft) {
 
 export class UnreadableReview extends Error {}
 
-function parsedReview(raw) {
+export function parsedReview(raw) {
   const body = typeof raw === "string" ? raw.trim() : "";
   const fence = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(body);
   let reply;
@@ -48,7 +48,7 @@ function parsedReview(raw) {
   return reply;
 }
 
-function locate(source, citation) {
+export function locate(source, citation) {
   const p = Number.isInteger(citation?.paragraph) && source[citation.paragraph - 1];
   const quote = citation?.quote;
   if (!p || typeof quote !== "string" || !quote.trim()) return null;
@@ -96,6 +96,11 @@ function namesSpeaker(text, speaker) {
   return !!who && (" " + words(text) + " ").includes(" " + who + " ");
 }
 
+function singleCitation(value) {
+  if (!Array.isArray(value)) return value;
+  return value.length === 1 ? value[0] : null;
+}
+
 function attributionEvidence(note, citation, lines, name) {
   if (!lines || !note.speaker) return;
   const cited = locate(lines, citation);
@@ -135,7 +140,7 @@ function viewpointNotes(draftLines, suggestions, recordLines, sourceName) {
       view = { ...passage, speaker: raw.speaker.trim() };
       views.push(view);
     }
-    view.citation = raw.evidence;
+    view.citation = singleCitation(raw.evidence);
   }
   return views.map(({ citation, ...view }) => {
     const evidence = attributionEvidence(view, citation, recordLines, sourceName);
@@ -213,8 +218,10 @@ export async function readDraft(draft, analyze) {
     userContent: draft,
     maxTokens: 3000,
   });
-  const reply = parsedReview(raw);
+  return draftFindings(source, parsedReview(raw));
+}
 
+export function draftFindings(source, reply) {
   const views = viewpointNotes(source, reply.findings);
   const questions = adjacentTimeClaims(source, views, false);
   const findings = [];
@@ -308,6 +315,11 @@ export async function readWithRecord(draft, record, analyze) {
     userPrompt: JSON.stringify({ draft: number(draftLines), source: { name: sourceName, paragraphs: number(recordLines) } }),
     userContent: [draft, sourceName, record.text].join("\n"),
   }));
+  return recordFindings(draft, record, reply, draftLines, recordLines);
+}
+
+export async function recordFindings(draft, record, reply, draftLines = paragraphs(draft), recordLines = paragraphs(record.text)) {
+  const sourceName = record.name.trim();
   const views = viewpointNotes(draftLines, reply.findings, recordLines, sourceName);
   const questions = adjacentTimeClaims(draftLines, views, true);
   const findings = [];
@@ -323,12 +335,13 @@ export async function readWithRecord(draft, record, analyze) {
     }
     const note = { ...passage, original: passage.quote, kind: raw.kind, reason: raw.reason.trim(), decision: "open" };
     if (raw.kind === "supported" || raw.kind === "contradicted") {
-      const cited = locate(recordLines, raw.evidence);
+      const evidence = singleCitation(raw.evidence);
+      const cited = locate(recordLines, evidence);
       if (cited && givesTime(passage.quote) && !givesTime(cited.quote) && !scheduleTerms.test(cited.quote)) {
         note.kind = "unconfirmed";
         note.reason = "The cited words do not establish a time. Which part of the record gives the hours?";
       } else if (cited) {
-        note.evidence = { name: sourceName, paragraph: raw.evidence.paragraph, quote: cited.quote, context: recordLines[raw.evidence.paragraph - 1].text };
+        note.evidence = { name: sourceName, paragraph: evidence.paragraph, quote: cited.quote, context: recordLines[evidence.paragraph - 1].text };
         note.proposal = { kind: raw.kind, reason: note.reason };
         setSourceMatch(note, "pending");
       } else {

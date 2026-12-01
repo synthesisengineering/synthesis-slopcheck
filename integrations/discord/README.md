@@ -15,7 +15,7 @@ pip install -r requirements.txt
 
 export DISCORD_BOT_TOKEN=...
 
-# Optional — BYOK instead of hosted tier:
+# Optional — direct provider access from the bot: openai, anthropic or google.
 # export SLOPCHECK_BYOK_PROVIDER=anthropic
 # export SLOPCHECK_BYOK_KEY=sk-ant-...
 

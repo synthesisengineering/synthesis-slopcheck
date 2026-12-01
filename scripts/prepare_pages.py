@@ -1,0 +1,56 @@
+"""Assemble a deployable Pages project with operator-owned, non-secret settings."""
+import argparse
+import os
+import re
+import shutil
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PUBLIC = ("index.html", "faq.html", "style.css", "_headers", "LICENSE", "app.js", "providers.js",
+          "passes.js", "orchestrator.js", "writer-view.mjs", "writer-review.mjs", "article-view.mjs",
+          "article-review.mjs", "model-api.mjs")
+
+
+def prepare(out, database_id, daily_limit, site_key, provider="", model=""):
+    if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", database_id):
+        raise ValueError("Set the public installation's SLOPCHECK_REVIEW_DATABASE_ID.")
+    if not daily_limit.isascii() or not daily_limit.isdecimal() or not 0 < int(daily_limit) <= 2**53 - 1:
+        raise ValueError("Set SLOPCHECK_DAILY_LIMIT to the approved positive daily request count.")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", site_key):
+        raise ValueError("Set SLOPCHECK_SITE_KEY to the public Turnstile site key.")
+    for value in (provider, model):
+        if value and not re.fullmatch(r"[a-zA-Z0-9._-]+", value):
+            raise ValueError("Invalid model or provider setting.")
+    if out.exists() and any(out.iterdir()):
+        raise ValueError("Choose an empty output directory.")
+    public = out / "public"
+    public.mkdir(parents=True)
+    for name in PUBLIC:
+        shutil.copyfile(ROOT / name, public / name)
+    for name in ("writer-review.mjs", "article-review.mjs", "model-api.mjs"):
+        shutil.copyfile(ROOT / name, out / name)
+    shutil.copytree(ROOT / "functions", out / "functions")
+    (out / "hosting").mkdir()
+    shutil.copyfile(ROOT / "hosting/sponsored-review.mjs", out / "hosting/sponsored-review.mjs")
+    config = (ROOT / "wrangler.toml").read_text().replace('pages_build_output_dir = "."','pages_build_output_dir = "public"')
+    settings = {"SLOPCHECK_DAILY_LIMIT":daily_limit, "SLOPCHECK_SITE_KEY":site_key}
+    if provider:
+        settings["SLOPCHECK_REVIEW_PROVIDER"] = provider
+    if model:
+        settings["SLOPCHECK_REVIEW_MODEL"] = model
+    entries = "\n".join(f'{k} = "{v}"' for k,v in settings.items())
+    config = config.replace("[vars]", "[vars]\n"+entries)
+    config += ('\n[[d1_databases]]\nbinding = "SLOPCHECK_REVIEW_DB"\n'
+               f'database_name = "slopcheck-reviews"\ndatabase_id = "{database_id}"\n')
+    (out / "wrangler.toml").write_text(config)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    try:
+        prepare(args.output, *(os.environ.get(k,"") for k in ("SLOPCHECK_REVIEW_DATABASE_ID", "SLOPCHECK_DAILY_LIMIT",
+                "SLOPCHECK_SITE_KEY", "SLOPCHECK_REVIEW_PROVIDER", "SLOPCHECK_REVIEW_MODEL")))
+    except ValueError as error:
+        parser.error(str(error))

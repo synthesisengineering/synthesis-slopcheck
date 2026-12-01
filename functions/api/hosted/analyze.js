@@ -1,6 +1,6 @@
 // Hosted-tier entry point — Cloudflare Pages Function at /api/hosted/analyze.
 //
-// This is the ONLY hosted-tier endpoint. BYOK requests bypass this function
+// This is the integrations proxy. Sponsored article reviews use /api/review. BYOK requests bypass this function
 // entirely and go directly from the browser to the LLM provider.
 //
 // Seven safety layers (matched to workers/hosted-tier-spec.md):

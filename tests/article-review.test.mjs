@@ -1,0 +1,134 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { editorialRecord } from "../writer-review.mjs";
+import { onRequest } from "../functions/api/review.js";
+import { readArticle, axes } from "../article-review.mjs";
+import { modelCatalog, callModel } from "../model-api.mjs";
+import { sponsoredReview, reserveDailyReview } from "../hosting/sponsored-review.mjs";
+import { runInNewContext } from "node:vm";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+
+const draft = "On Monday the ferry logged 24 crossings.\n\nThe second boat carried the mail.";
+const source = { name: "Monday ledger", text: "Monday: 21 crossings." };
+const ids = ["reader-value", "contribution", "specificity", "clarity", "engagement"];
+function reply() {
+  return { genre: "Report", profile: ids.map((id, i) => ({id, rating: ["Strong","Mixed","Strong","Strong","Limited"][i], paragraph: 2, quote: "carried the mail", reason: "The mail explains why there was a second boat."})), findings: [], facts: [{kind:"contradicted", paragraph:1, quote:"24 crossings", reason:"The ledger gives 21 crossings.", evidence:{paragraph:1, quote:"21 crossings"}}] };
+}
+
+test("a single contextual call generates five exact word ratings and independent sourced findings", async () => {
+  let calls = 0;
+  const article = await readArticle({draft, source}, async request => {
+    calls++;
+    assert.ok(request.userPrompt.includes(source.text));
+    return JSON.stringify(reply());
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(article.profile.map(r=>r.id), ids);
+  for (const row of article.profile) assert.equal(draft.slice(row.start,row.end),row.quote);
+  assert.deepEqual(axes.map(a=>a.id), ids);
+  assert.equal(article.facts[0].kind,"source-match");
+  assert.equal(article.facts[0].evidence.quote,"21 crossings");
+  assert.equal(article.facts[0].proposal.kind,"contradicted");
+  assert.ok(!("score" in article));
+});
+
+test("a rating with invented, missing, duplicated or ambiguous evidence never becomes a displayed grade", async () => {
+  for (const change of [r=>r.profile.pop(),r=>{r.profile[0].id="clarity";},r=>{r.profile[1].quote="invented";},r=>{r.profile[1].rating=99;},r=>{r.profile[1].quote="boat";}]) {
+    const result=reply(); change(result);
+    await assert.rejects(readArticle({draft:draft+" Another boat waited.",source}, async ()=>JSON.stringify(result)));
+  }
+});
+
+test("a single exact citation in a list is usable while competing citations stay open", async () => {
+  for (const total of [1,2]) {
+    const result = reply();
+    result.facts[0].evidence = Array.from({length:total},()=>({paragraph:1,quote:"21 crossings"}));
+    const article = await readArticle({draft,source},async()=>JSON.stringify(result));
+    assert.equal(article.facts[0].kind,total === 1 ? "source-match" : "unconfirmed");
+  }
+});
+
+test("pasting an unsourced article leaves factual questions open and a genre exception unscored", async () => {
+  const result=reply(); result.profile[4].rating="Not applicable";
+  const article=await readArticle({draft,genre:"Service notice"},async ()=>JSON.stringify(result));
+  assert.equal(article.profile[4].rating,"Not applicable");
+  assert.equal(article.facts[0].kind,"fact-to-check");
+  assert.equal(article.facts[0].evidence,undefined);
+  assert.ok(!article.sourceName);
+});
+
+test("public admission reserves one shared daily slot before a paid call, even across simultaneous visits", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../hosting/quota.sql", import.meta.url),"utf8"));
+  const binding={prepare(sql){return {bind(...args){return {async first(){return db.prepare(sql).get(...args);}};}};}};
+  const results=await Promise.all(Array.from({length:9},()=>reserveDailyReview(binding,"2026-12-01",3)));
+  assert.equal(results.filter(Boolean).length,3);
+  assert.equal(await reserveDailyReview(binding,"2026-12-02",3),true);
+  db.close();
+});
+
+test("sponsored transport selects its own model and sends only a server key upstream", async () => {
+  let calls=0;
+  const options={provider:"openai",model:"gpt-6.2-sol",key:"fixture-server-only", reserve:async()=>true,
+    fetcher:async (url,options)=>{calls++; const body=JSON.parse(options.body);
+      assert.equal(body.model,"gpt-6.2-sol"); assert.equal(new Headers(options.headers).get("authorization"),"Bearer fixture-server-only");
+      return Response.json({choices:[{message:{content:JSON.stringify(reply())}}]});}};
+  const request=()=>new Request("https://example.org/api/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft})});
+  const response=await sponsoredReview(request(),options);
+  assert.equal(response.status,200); assert.equal(calls,1);
+  assert.ok(!(await response.text()).includes("fixture-server-only"));
+  assert.equal((await sponsoredReview(request(),{...options,reserve:async()=>false})).status,429);
+  assert.equal((await sponsoredReview(request(),{...options,key:""})).status,503);
+  assert.equal(calls,1);
+});
+
+test("the current Ragbot cloud catalog and visible-text extraction agree across all three providers", async () => {
+  assert.deepEqual(Object.keys(modelCatalog),["openai","anthropic","google"]);
+  assert.deepEqual(modelCatalog.openai.models.map(x=>x.id),["gpt-6.2-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-6-luna"]);
+  assert.deepEqual(modelCatalog.anthropic.models.map(x=>x.id),["claude-fable-5-2","claude-opus-5-5","claude-sonnet-5-5","claude-haiku-5-5"]);
+  assert.deepEqual(modelCatalog.google.models.map(x=>x.id),["gemini-4-carbon","gemini-4-neon","gemini-4-hydrogen","gemini-3.5-flash-lite"]);
+  for(const [provider, entry] of Object.entries(modelCatalog)) {
+    const data={openai:{choices:[{message:{content:"visible"}}]},anthropic:{content:[{type:"thinking",thinking:"internal"},{type:"text",text:"visible"}]},google:{candidates:[{content:{parts:[{thought:true,text:"internal"},{text:"visible"}]}}]}}[provider];
+    for(const model of entry.models){
+      const text=await callModel({provider,model:model.id,apiKey:"test",systemPrompt:"Read",userPrompt:"Sample",maxTokens:6000,fetcher:async(url,init)=>{
+        const body=JSON.parse(init.body); assert.ok(!("temperature" in (body.generationConfig||body)));
+        assert.ok(!url.includes("test")); return Response.json(data);
+      }});
+      assert.equal(text,"visible");
+    }
+  }
+});
+
+test("a craft note retains the author's original words in a sourced editorial record", async () => {
+  const modelReply = reply();
+  modelReply.findings.push({paragraph:2, quote:"The second boat", reason:"Identify which boat carried the mail.", action:"identify-actor"});
+  const reading = await readArticle({draft,source},async()=>JSON.stringify(modelReply));
+  const note = editorialRecord(reading).findings.find(note=>note.original === "The second boat");
+  assert.equal(note?.kind,"editorial");
+  assert.equal(note.decision,"open");
+});
+
+test("the public endpoint exposes its provider, closes when its budget is missing, and checks the browser before reserving", async () => {
+  const env = {
+    SLOPCHECK_REVIEW_KEY:"fixture-host-credential", SLOPCHECK_DAILY_LIMIT:"3",
+    SLOPCHECK_SITE_KEY:"test-public", TURNSTILE_SECRET_KEY:"fixture-browser-verification",
+    SLOPCHECK_REVIEW_DB:{prepare(){throw new Error("A browser check must come before spending a slot.");}},
+  };
+  const url = "https://example.org/api/review";
+  const get = () => new Request(url);
+  const config = await onRequest({request:get(),env});
+  assert.equal(config.status,200);
+  assert.deepEqual(await config.json(),{provider:"OpenAI",siteKey:"test-public",maxCharacters:48000});
+  assert.equal((await onRequest({request:get(),env:{...env,SLOPCHECK_DAILY_LIMIT:""}})).status,503);
+  const request = new Request(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft})});
+  assert.equal((await onRequest({request,env})).status,403);
+});
+
+test("the Google Docs sidebar offers only the same models and defaults as the web app", () => {
+  const script = readFileSync(new URL("../integrations/google-docs/Code.gs", import.meta.url),"utf8");
+  const docs = JSON.parse(runInNewContext(script + "\nJSON.stringify(getProviderModels())"));
+  for (const [provider, entry] of Object.entries(modelCatalog)) {
+    assert.deepEqual(docs[provider], {defaultModel:entry.defaultModel, models:entry.models.map(m => m.id)});
+  }
+});

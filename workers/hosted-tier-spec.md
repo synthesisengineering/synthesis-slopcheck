@@ -2,20 +2,20 @@
 
 **Status:** Live in production at `tools.synthesiswriting.org/slopcheck/api/hosted/analyze`.
 **Implementation:** [`/functions/api/hosted/analyze.js`](../functions/api/hosted/analyze.js) — a Cloudflare Pages Function (the original spec called for a standalone Worker; the deployed implementation chose a Pages Function for simpler co-location with the static frontend).
-**Last revised:** 2026-05-21
+This document describes the integrations proxy. The browser’s sponsored article review has a separate credential and an atomic daily quota. See the [installation guide](../hosting/README.md).
 
 ## Purpose
 
-Provide a zero-friction "try it now" hosted tier for users without an API key, using dedicated slopcheck API keys (isolated from other products) behind seven layers of cost protection. This Function is the ONLY hosted-tier entry point; BYOK bypasses it entirely.
+Provide a zero-friction "try it now" hosted tier for users without an API key, using dedicated slopcheck API keys (isolated from other products) behind seven layers of cost protection. Integrations use this endpoint; BYOK bypasses it entirely.
 
 ## Architecture summary
 
 ```
-BYOK path (default):
+Optional BYOK path:
   Browser  ─── direct ──→  LLM provider
   (user's key, no Cloudflare involvement, no rate limits, no input cap)
 
-Hosted-tier path (opt-in):
+Integrations proxy:
   Browser  ──→  Pages Function  ──→  LLM provider
                       ↓
                       Turnstile check (bot resistance)
@@ -48,11 +48,11 @@ Hosted-tier path (opt-in):
 
 **Default model allowlist** (cost-efficient tier only):
 
-- `claude-haiku-4-5`
-- `gpt-5-4-mini`
-- `gemini-3-flash-lite`
+- `claude-haiku-5-5`
+- `gpt-6-luna`
+- `gemini-3.5-flash-lite`
 
-Frontier models (Opus 4.7, GPT-5.5 Pro, Gemini 3.1 Pro) are deliberately NOT on the hosted tier. They are BYOK-only — a real upgrade incentive.
+The integrations proxy has its own model allowlist. The sponsored site operator selects its model independently.
 
 ## Cloudflare KV namespaces
 
@@ -131,7 +131,7 @@ If the Worker's daily kill switch ever fails for any reason, the provider-level 
 
 ## Estimated cost ceiling
 
-Worst case: 100 analyses/day × $0.45/analysis (max cost for largest doc on Haiku 4.5 with full methodology) ≈ $45/day. Daily kill switch at $25/day prevents this. Provider-level monthly caps prevent any cumulative escape.
+The legacy KV counter estimates spending. The sponsored article endpoint enforces its own pre-request daily count in a shared database.
 
 Realistic case: 30 analyses/day average × $0.10/analysis avg ≈ $3/day, ~$90/month.
 
