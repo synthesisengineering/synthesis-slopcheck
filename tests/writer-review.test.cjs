@@ -57,6 +57,11 @@ test("a sourced review records proposed findings, human decisions and revisions 
   assert.equal(edited.findings[0].original, "42 entries");
   assert.equal(edited.findings[0].decision, "edited");
   assert.equal(edited.findings[0].needsRecheck, true);
+  assert.equal(edited.findings[0].kind, "needs-recheck");
+  assert.equal(edited.findings[0].previousFinding.kind, "contradicted");
+  assert.equal(edited.findings[0].previousFinding.reason, countFinding.reason);
+  assert.equal(review.currentFinding(note).title, "Edited passage needs a fresh review");
+  assert.doesNotMatch(edited.findings[0].reason, /different count/);
 });
 
 test("an exact line from the wrong venue cannot become a contradiction without the editor confirming the match", async () => {

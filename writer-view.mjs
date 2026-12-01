@@ -1,4 +1,4 @@
-import { editPassage, setSourceMatch } from "./writer-review.mjs";
+import { currentFinding, editPassage, setSourceMatch } from "./writer-review.mjs";
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -104,17 +104,18 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     const refresh = () => {
       const before = draft.slice(0, item.start);
       const previousLines = before.slice(0, before.lastIndexOf("\n") + 1);
-      heading.textContent = item.title || "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
-      reason.textContent = item.reason;
+      const current = currentFinding(item);
+      const edited = item.decision === "edited";
+      heading.textContent = current.title || "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
+      reason.textContent = current.reason;
       if (sourceActions) {
-        const pending = item.sourceMatch === "pending";
+        const pending = !edited && item.sourceMatch === "pending";
         sourceActions.hidden = !pending;
-        reconsider.hidden = pending;
+        reconsider.hidden = edited || pending;
         controls.hidden = pending || !editor.hidden;
       }
       passage.replaceChildren(excerpt(draft, item, wholeDraft));
-      const edited = item.decision === "edited";
-      if (edited) heading.textContent += item.kind ? " · Edited, needs recheck" : " · Edited in draft";
+      if (edited && !item.kind) heading.textContent += " · Edited in draft";
       reason.hidden = edited && !item.kind;
       revision.hidden = edited || !item.revision;
       keep.hidden = edited;

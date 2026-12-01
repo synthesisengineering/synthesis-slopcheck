@@ -185,17 +185,31 @@ export async function readWithRecord(draft, record, analyze) {
   return { version: await versionOfOriginal(draft, record), takeaway, sourceName, recordText: record.text, findings, omitted, unmatchedEvidence };
 }
 
+// A finding about the original wording no longer describes an edited passage.
+export function currentFinding(note) {
+  if (!note.kind || note.decision !== "edited") return note;
+  return {
+    kind: "needs-recheck", title: "Edited passage needs a fresh review",
+    reason: "Your change is in the draft. Choose Review my draft to check the new wording against the record.",
+  };
+}
+
 export function editorialRecord(reading) {
   return {
     format: "slopcheck-editorial-record-1", version: reading.version,
     scope: "Compared only with the named reporting record. The editor decides whether it applies.",
     sourceName: reading.sourceName, takeaway: reading.takeaway, omitted: reading.omitted,
     unmatchedEvidence: reading.unmatchedEvidence, reportedMiss: reading.reportedMiss || "",
-    findings: reading.findings.map(n => ({
-      original: n.original, current: n.quote, kind: n.kind, reason: n.reason, evidence: n.evidence,
-      proposal: n.proposal, sourceMatch: n.sourceMatch,
-      decision: n.decision, editorReason: n.editorReason || "", needsRecheck: n.decision === "edited",
-    })),
+    findings: reading.findings.map(note => {
+      const current = currentFinding(note);
+      const edited = note.decision === "edited";
+      return {
+        original: note.original, current: note.quote, kind: current.kind, reason: current.reason,
+        previousFinding: edited ? { kind: note.kind, reason: note.reason } : undefined,
+        evidence: note.evidence, proposal: note.proposal, sourceMatch: note.sourceMatch,
+        decision: note.decision, editorReason: note.editorReason || "", needsRecheck: edited,
+      };
+    }),
   };
 }
 
