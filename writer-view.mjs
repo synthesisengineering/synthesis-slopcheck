@@ -65,7 +65,8 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     let sourceActions, reconsider;
     if (item.kind) {
       const detail = element("details", "", "review-options");
-      detail.append(element("summary", item.evidence ? "Full record and editor’s note" : "Editor’s note"));
+      detail.append(element("summary", recordText ? "Full record and editor’s note" : "Editor’s note"));
+      if (recordText) detail.append(element("p", recordText, "excerpt"));
       if (item.evidence) {
         const source = element("div", "", "note-passage");
         source.append(element("strong", item.evidence.name + " · Paragraph " + item.evidence.paragraph));
@@ -75,13 +76,13 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
           item.evidence.context.slice(at + item.evidence.quote.length));
         source.append(citation);
         sourceActions = element("div", "", "note-actions");
-        const matches = button("This source applies");
+        const isView = item.kind === "viewpoint";
+        const matches = button(isView ? "Attribution matches" : "This source applies");
         const uncertain = button("Different or unclear");
-        reconsider = button("Reconsider source match");
+        reconsider = button(isView ? "Reconsider attribution" : "Reconsider source match");
         sourceActions.append(matches, uncertain);
         source.append(sourceActions, reconsider);
         card.insertBefore(source, controls);
-        detail.append(element("p", recordText, "excerpt"));
         for (const [control, match] of [[matches, "confirmed"], [uncertain, "uncertain"], [reconsider, "pending"]]) {
           control.addEventListener("click", () => {
             setSourceMatch(item, match);
@@ -112,7 +113,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
         const pending = !edited && item.sourceMatch === "pending";
         sourceActions.hidden = !pending;
         reconsider.hidden = edited || pending;
-        controls.hidden = pending || !editor.hidden;
+        controls.hidden = (pending && item.kind !== "viewpoint") || !editor.hidden;
       }
       passage.replaceChildren(excerpt(draft, item, wholeDraft));
       if (edited && !item.kind) heading.textContent += " · Edited in draft";
@@ -156,10 +157,31 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     });
     refresh();
   }
-  if (recordText && findings.length > 1) {
+  const pairedView = findings.length === 2 && findings.filter(n => n.kind === "viewpoint").length === 1 &&
+    findings.some(n => ["fact-to-check", "source-match", "supported", "contradicted", "unconfirmed"].includes(n.kind));
+  if ((recordText || pairedView) && findings.length > 1) {
     const cards = Array.from(container.children);
     const nav = element("nav", "", "note-actions");
     nav.setAttribute("aria-label", "Passage notes");
+    if (pairedView) {
+      const choices = findings.map((note, i) => {
+        const choice = button(note.kind === "viewpoint" ? "Attributed view" : "Fact check");
+        if (container.id) {
+          cards[i].id = container.id + "-passage-" + (i + 1);
+          choice.setAttribute("aria-controls", cards[i].id);
+        }
+        choice.addEventListener("click", () => select(i));
+        return choice;
+      });
+      const select = active => choices.forEach((choice, i) => {
+        cards[i].hidden = i !== active;
+        choice.setAttribute("aria-pressed", String(i === active));
+      });
+      nav.append(...choices);
+      container.prepend(nav);
+      select(findings.findIndex(n => n.kind !== "viewpoint"));
+      return;
+    }
     const back = button("Previous passage");
     const next = button("Next passage");
     const position = element("span");

@@ -11,10 +11,130 @@ const vague = "On Tuesday, rain came through the library roof. Our response made
 const note = { paragraph: 1, quote: "meaningful results", reason: "Readers cannot see the result.", action: "show-outcome" };
 const response = (...findings) => JSON.stringify({ findings });
 
+test("a writer can open the FAQ from a draft and find the review, methodology and other tools", () => {
+  const home = readFileSync(resolve(__dirname, "../index.html"), "utf8");
+  const faq = readFileSync(resolve(__dirname, "../faq.html"), "utf8");
+  // Opening a reference page must preserve the open draft in its original tab.
+  assert.match(home, /<a\b(?=[^>]*href="faq\.html")(?=[^>]*target="_blank")(?=[^>]*rel="noopener")[^>]*>/);
+  assert.match(faq, /href="index\.html"/);
+  const example = faq.match(/href="index\.html#content=([^"]+)"/);
+  assert.equal(decodeURIComponent(example[1]), mixedDraft);
+  assert.match(faq, /href="https:\/\/github\.com\/synthesisengineering\/synthesis-slopcheck"/);
+  for (const host of ["originality.ai", "gptzero.me", "prowritingaid.com", "hemingwayapp.com"]) {
+    assert.ok(faq.includes('href="https://' + host + '/'), host);
+  }
+  assert.doesNotMatch(faq, /<script\b/i);
+});
+
 const sourceDraft = "The door closes at nine. There were 42 entries. Count each return twice. There are 20 chairs.";
 const sourceRecord = { name: "Desk log", text: "The door closes at nine.\nMay 14: 24 entries." };
 const sourceRun = (items) => async () => JSON.stringify({ takeaway: "When to arrive and what the gate counts.", findings: items });
 const countFinding = { paragraph: 1, quote: "42 entries", kind: "contradicted", reason: "The log gives a different count.", evidence: { paragraph: 2, quote: "May 14: 24 entries." } };
+
+const closing = "The library closes at six";
+const opinion = "the steward thinks it should stay open later.";
+const mixedDraft = closing + ", but " + opinion;
+const noticeLine = "The library closes at six on Thursdays.";
+const interviewLine = "The steward would like the library to stay open later.";
+const notice = { name: "Thursday notice", text: noticeLine };
+const packet = { name: "Thursday notice and steward interview", text: noticeLine + "\n\n" + interviewLine };
+const hoursNote = { paragraph: 1, quote: closing, kind: "supported", reason: "The notice lists six as the closing time.", evidence: { paragraph: 1, quote: noticeLine } };
+const viewNote = { paragraph: 1, quote: opinion, speaker: "the steward", kind: "viewpoint", reason: "A preference.", evidence: { paragraph: 2, quote: interviewLine } };
+
+test("one sentence keeps the schedule and the attributed preference separately actionable", async () => {
+  // A provider also tries to attach an exact schedule quotation to the speaker's wish.
+  const bad = { ...hoursNote, quote: "stay open later", kind: "contradicted", reason: "The closing time disproves the wish." };
+  const mixed = { ...bad, quote: mixedDraft };
+  const result = await review.readWithRecord(mixedDraft, packet, sourceRun([mixed, bad, hoursNote, viewNote]));
+  assert.equal(result.findings.length, 2);
+  const [fact, view] = result.findings;
+  assert.equal(fact.quote, closing);
+  assert.equal(view.quote, opinion);
+  assert.equal(view.evidence.quote, interviewLine);
+  assert.equal(view.proposal, undefined);
+  review.setSourceMatch(fact, "confirmed");
+  review.setSourceMatch(view, "confirmed");
+  view.decision = "kept";
+  assert.deepEqual(review.editorialRecord(result).findings.map(n => n.kind), ["supported", "viewpoint"]);
+  assert.equal(review.editorialRecord(result).findings[1].speaker, "the steward");
+  assert.equal(review.editorialRecord(result).findings[1].sourceMatch, "confirmed");
+  review.setSourceMatch(view, "uncertain");
+  assert.equal(view.kind, "viewpoint");
+  assert.match(view.reason, /attribution/i);
+  assert.equal(mixedDraft.slice(view.start, view.end), opinion);
+});
+
+test("a schedule cannot establish who holds a view, including when the model repeats the original failure", async () => {
+  const old = "The event steward wants the north door to stay open for the shorter walk from Mill Square.";
+  for (const [text, quote] of [[old, old], [mixedDraft, "should stay open later"]]) {
+    const wrong = { ...hoursNote, quote, kind: "contradicted", reason: "The door closes at six." };
+    const result = await review.readWithRecord(text, notice, sourceRun([wrong]));
+    const view = result.findings.find(n => n.kind === "viewpoint");
+    assert.ok(view);
+    assert.equal(view.evidence, undefined);
+    assert.equal(view.proposal, undefined);
+    assert.match(view.reason, /attribution|interview/i);
+    assert.throws(() => review.setSourceMatch(view, "confirmed"));
+  }
+  const differentSpeaker = { name: "Desk notes", text: noticeLine + "\n\nThe caretaker would like the library to stay open later." };
+  const mistaken = { ...viewNote, evidence: { paragraph: 2, quote: "The caretaker would like the library to stay open later." } };
+  const result = await review.readWithRecord(mixedDraft, differentSpeaker, sourceRun([hoursNote, mistaken]));
+  assert.equal(result.findings.find(n => n.kind === "viewpoint").evidence, undefined);
+});
+
+test("an incorrect hour and a reported factual statement both remain checkable", async () => {
+  const late = closing.replace("six", "seven");
+  const first = { ...hoursNote, quote: late, kind: "contradicted" };
+  const result = await review.readWithRecord(late + " and " + opinion, packet, sourceRun([first, viewNote]));
+  const [fact, view] = result.findings;
+  review.setSourceMatch(fact, "confirmed");
+  assert.equal(fact.kind, "contradicted");
+  assert.equal(view.kind, "viewpoint");
+  const attributedFact = "The steward says the library closes at seven.";
+  const check = await review.readWithRecord(attributedFact, notice, sourceRun([{ ...first, quote: attributedFact }]));
+  review.setSourceMatch(check.findings[0], "confirmed");
+  assert.equal(check.findings[0].kind, "contradicted");
+});
+
+test("pasting a mixed passage without a record asks for evidence and keeps the view", async () => {
+  const result = await review.readDraft(mixedDraft, sourceRun([
+    { paragraph: 1, quote: closing, kind: "fact-to-check" },
+    { paragraph: 1, quote: opinion, kind: "viewpoint", speaker: "the steward" }
+  ]));
+  assert.deepEqual(result.findings.map(n => n.kind), ["fact-to-check", "viewpoint"]);
+  assert.ok(result.findings.every(n => !n.evidence && !n.proposal));
+  assert.match(result.findings[0].reason, /record/i);
+  const overlooked = await review.readDraft(mixedDraft, sourceRun([viewNote]));
+  assert.deepEqual(overlooked.findings.map(n => n.kind), ["fact-to-check", "viewpoint"]);
+});
+
+test("a price citation cannot establish an opening hour in the opposing-views article", async () => {
+  const copy = "Walkers can use the south door on Reed Street until 9 p.m.";
+  const packet = { name: "Program notice", text: "Both doors have free admission." };
+  const proposed = { paragraph: 1, quote: "the south door on Reed Street until 9 p.m.", kind: "contradicted",
+    reason: "The route is wrong.", evidence: { paragraph: 1, quote: packet.text } };
+  const reading = await review.readWithRecord(copy, packet, sourceRun([proposed]));
+  assert.equal(reading.findings[0].kind, "unconfirmed");
+  assert.equal(reading.findings[0].proposal, undefined);
+  assert.match(reading.findings[0].reason, /time|hours/);
+});
+
+test("a single mixed verdict leaves the independent claim open and an attributed reason remains checkable", async () => {
+  const broad = await review.readWithRecord(mixedDraft, notice, sourceRun([{ ...hoursNote, quote: mixedDraft, kind: "contradicted" }]));
+  assert.deepEqual(broad.findings.map(n => [n.quote, n.kind]), [[closing, "fact-to-check"], [opinion, "viewpoint"]]);
+  const premise = "the last bus leaves at seven.";
+  const sentence = "The steward wants to stay open later because " + premise;
+  const schedule = { name: "Timetable", text: "The last bus leaves at six." };
+  const factual = { ...hoursNote, quote: premise, kind: "contradicted", evidence: { paragraph: 1, quote: schedule.text } };
+  const result = await review.readWithRecord(sentence, schedule, sourceRun([factual]));
+  const fact = result.findings.find(n => n.quote === premise);
+  review.setSourceMatch(fact, "confirmed");
+  assert.equal(fact.kind, "contradicted");
+  assert.equal(result.findings.find(n => n.kind === "viewpoint").quote, "The steward wants to stay open later");
+  const distribution = "The schedule favors morning commuters.";
+  const neutral = await review.readWithRecord(distribution, schedule, sourceRun([{ ...factual, quote: distribution }]));
+  assert.equal(neutral.findings[0].kind, "source-match");
+});
 
 test("a sourced reading ties an exact draft passage to a separate record and retains an open question", async () => {
   const result = await review.readWithRecord(sourceDraft, sourceRecord, sourceRun([

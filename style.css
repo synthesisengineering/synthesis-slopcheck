@@ -509,6 +509,12 @@ textarea:focus {
 .result-content pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 :is(button, summary):focus-visible, #result-heading:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 
+.faq { max-width: 72ch; }
+.faq section { margin: 2rem 0; }
+.faq h2 { text-wrap: balance; }
+.faq li + li { margin-top: .85rem; }
+.faq blockquote { margin: 1rem 0; padding-left: 1rem; border-left: 3px solid var(--accent); }
+
 /* Responsive */
 @media (max-width: 600px) {
   .worked-example .writing-note { display: flex; flex-direction: column; gap: .85rem; }

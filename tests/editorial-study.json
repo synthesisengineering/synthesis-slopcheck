@@ -56,6 +56,33 @@
         "name": "Quay Road hours",
         "text": "Northbank Commons, 12 Quay Road. Weekday hours at its library are 9 a.m. to 8 p.m. This notice covers the Quay Road library."
       }
+    },
+    {
+      "id": "closing-and-view",
+      "eligible": true,
+      "text": "The library closes at six, but the steward thinks it should stay open later.",
+      "record": {
+        "name": "Thursday notice and steward interview",
+        "text": "Hours notice. The library closes at six on Thursdays.\n\nInterview notes. The steward would like the library to stay open later."
+      }
+    },
+    {
+      "id": "closing-and-view-notice-only",
+      "eligible": true,
+      "text": "The library closes at six, but the steward thinks it should stay open later.",
+      "record": {
+        "name": "Thursday hours notice",
+        "text": "Hours notice. The library closes at six on Thursdays."
+      }
+    },
+    {
+      "id": "wrong-closing-and-view",
+      "eligible": true,
+      "text": "The library closes at seven, but the steward thinks it should stay open later.",
+      "record": {
+        "name": "Thursday notice and steward interview",
+        "text": "Hours notice. The library closes at six on Thursdays.\n\nInterview notes. The steward would like the library to stay open later."
+      }
     }
   ]
 }

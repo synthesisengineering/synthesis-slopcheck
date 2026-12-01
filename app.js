@@ -409,8 +409,10 @@ function showNotes(findings, { wording = false, message = "", reading = null } =
     sourcedReading = reading;
     $("reading-record").hidden = false;
     $("record-scope").textContent = "Checked against “" + reading.sourceName + "” only. " +
-      findings.length + " passage notes. " + reading.omitted + " unmatched or omitted notes. " +
-      reading.unmatchedEvidence + " proposed citations could not be matched. Other claims may still need reporting.";
+      findings.length + (findings.length === 1 ? " passage note. " : " passage notes. ") +
+      reading.omitted + (reading.omitted === 1 ? " unmatched or omitted note. " : " unmatched or omitted notes. ") +
+      reading.unmatchedEvidence + (reading.unmatchedEvidence === 1 ? " proposed citation" : " proposed citations") +
+      " could not be matched. Other claims may still need reporting.";
   }
   el.result.className = "writing-notes";
   showWritingNotes(el.result, el.content.value, findings, {

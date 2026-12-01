@@ -1,10 +1,8 @@
 # slopcheck
 
-Open source slop detection for journalists, editors, writers, and readers. A web frontend for the [synthesis engineering skill family](https://github.com/synthesisengineering/synthesis-skills) (v4.0 content-quality and v2.0 fact-checking).
+Synthesis SlopCheck is an open-source editorial review for journalists, editors and writers. Paste a draft to see what a reader can learn from it, inspect the passage behind a finding and choose what to change or keep. The website offers a free review without an account or a personal API key.
 
-**Slop detection, not just AI detection.** The tool catches AI patterns by model family AND catches slop in human-written content.
-
-**Live:** https://tools.synthesiswriting.org/slopcheck (when deployed).
+The quality judgment applies the same editorial questions whether you wrote alone or used AI. The FAQ explains those questions, how a reporter can check a finding and when other writing tools can help. [Try the website](https://tools.synthesiswriting.org/slopcheck/) · [Read the FAQ](faq.html) · [Inspect the synthesis skills](https://github.com/synthesisengineering/synthesis-skills)
 
 **Support the open-source work:** https://github.com/sponsors/rajivpant (voluntary, any amount, not a gate on anything).
 
