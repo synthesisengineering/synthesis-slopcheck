@@ -10,7 +10,11 @@ Open source slop detection for journalists, editors, writers, and readers. A web
 
 ## What it does
 
-Paste an article, draft, or any prose. The tool fetches the open source synthesis skill files from GitHub, assembles them into a prompt with your content, sends it to the LLM provider of your choice using your own API key, and renders a structured analysis covering two axes:
+Paste your writing and select **Review my draft**. The free review takes one provider request. Each note highlights words from your draft, explains their effect on a reader, and offers a specific edit or a question only you can answer. **Edit passage** changes those words when you save. **Keep as written** records your choice for the current review. An exact quote must match once in its numbered paragraph to become a note.
+
+If the provider is unavailable, a labeled on-device check looks for a limited set of English wording patterns. You can also choose it directly under **Review options** to keep your text in the browser. A wording check cannot assess the whole argument.
+
+**Detailed analysis**, under Review options, fetches the open source skill files and runs the original report covering two axes:
 
 1. **AI-provenance signals.** Which model-family patterns triggered (Claude, GPT, Gemini, Llama, Grok, DeepSeek, Mistral, Qwen). With short quoted examples. With ESL safe-harbor calibration. Family attribution where discernible.
 2. **Slop-independence.** Whether the content carries substance and depth, regardless of how it was authored. Good AI-collaborated content passes; empty content fails regardless of provenance.
@@ -19,8 +23,8 @@ Plus fact-check items where the content has citations or quotes, top revision re
 
 ## Three ways to use it
 
-1. **BYOK (recommended).** Bring your own API key. Free. No daily cap. Latest models. Faster (no shared queue). Your key never leaves your browser.
-2. **Hosted tier (free, limited).** No key needed. 5 analyses per IP per day. Documents up to 200,000 characters. Cost-efficient models only (Haiku 4.5, GPT-5.4 Mini, Gemini 3 Flash Lite). When the daily community budget runs out, hosted tier rests until tomorrow.
+1. **Free hosted review (default).** No installation or key needed. Each IP shares five successful provider requests per UTC day, subject to the community budget. A writing review uses one request. A detailed analysis may use several. Drafts can contain up to 200,000 characters.
+2. **Your own provider key.** Choose this under Review options. The browser sends your key and draft directly to your provider. Your provider's rates and limits apply.
 3. **Use the source locally.** Review the Python CLI or use the synthesis skills in your agent. The CLI requires Python 3.9 or newer, an internet connection and your own provider API key. Provider charges apply.
 
 ## Install the CLI
@@ -45,27 +49,24 @@ For direct source use, review the [CLI source](cli/slopcheck.py) and [manual set
 
 ## Privacy
 
-Zero data collection. The web frontend is static HTML, JS, and CSS.
+- **Free hosted review.** SlopCheck forwards the draft to the selected provider. It keeps daily usage counters, including one derived from your IP address, and discards the draft and response after the request. The selected provider's data policies apply. See the [hosted service specification](workers/hosted-tier-spec.md).
+- **Your own key.** The browser sends your draft and key directly to your provider. It stores the key for the browser session unless you select the option to remember it.
+- **On-device wording check.** Choose this in Review options before submitting if you want the draft to stay in the browser. If a hosted review has already been attempted, the service may already have received the draft.
 
-- **BYOK path:** Your API key is stored only in your browser (sessionStorage by default; localStorage if you opt in). Your content is sent only to the LLM provider you choose, using your own key. Nothing about your key or content touches the slopcheck server.
-- **Hosted-tier path:** A Cloudflare Worker proxies the call using Rajiv's dedicated slopcheck keys (NOT Ragbot's). No request body or response is stored. Only a hashed-IP rate-limit counter lives in Cloudflare KV with daily TTL expiry. No user accounts, no auth, no email. See [workers/hosted-tier-spec.md](workers/hosted-tier-spec.md) for the full safety architecture.
-
-The skill files are fetched from GitHub raw URLs. GitHub sees the fetch (page-level analytics for the repo) but does not see your content or key. The skill files are public anyway.
-
-For maximum privacy, install the skills locally in your own AI agent (see the [main skills repo](https://github.com/synthesisengineering/synthesis-skills)) and skip this web frontend.
+Detailed analysis fetches its skill files from GitHub. The draft and key are excluded from those requests. The writing review uses the substance and specificity questions built into the page.
 
 ## Architecture
 
 ```
-BYOK path (default):
+BYOK path (optional):
   Browser (your machine)
   ├── index.html, style.css, app.js, providers.js  ← static, hosted at tools.synthesiswriting.org/slopcheck
-  ├── BYOK API key  ← stays in browser
+  ├── BYOK API key  ← stored in the browser, sent to the chosen provider
   ├── User's content  ← stays in browser, then sent only to chosen provider
-  ├── Skill files  ← fetched from GitHub raw URLs (public, no PII)
+  ├── Detailed report skill files  ← fetched from GitHub raw URLs
   └── Direct API call  ← browser → provider (OpenAI, Anthropic, or Google) using user's key
 
-Hosted-tier path (opt-in, free, limited):
+Hosted-tier path (default, free, limited):
   Browser → Cloudflare Worker → Provider
             ├── Turnstile (bot resistance)
             ├── Per-IP daily rate limit via KV (hashed IP, TTL)
@@ -98,6 +99,8 @@ synthesis-slopcheck/
 ├── index.html                       ← main UI
 ├── style.css                        ← styling
 ├── app.js                           ← main logic: tier selection, manifest fetch, analysis flow, result rendering
+├── writer-review.mjs                ← writing review, source ranges and on-device wording checks
+├── writer-view.mjs                  ← passage notes, writer edits and keep decisions
 ├── providers.js                     ← provider adapters + hosted-tier adapter
 ├── orchestrator.js                  ← single-pass vs multi-pass strategy selection
 ├── passes.js                        ← multi-pass pass definitions
@@ -151,7 +154,7 @@ If slopcheck and the synthesis engineering skills are useful to you, you can sup
 Web app: v0.2.0 (2026-05-19).
 Skill methodology: synthesis-content-quality v4.0, synthesis-fact-checking v2.0.
 
-The skill methodology is fetched on demand from GitHub. The web app does not need to be updated when the skill methodology updates. The user always gets the current methodology when they refresh the page (or after the 24-hour skill cache expires).
+Detailed analysis fetches the skill methodology on demand and caches it for 24 hours.
 
 ### Website publication
 

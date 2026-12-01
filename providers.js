@@ -43,9 +43,10 @@ const PROVIDERS = {
     ],
     keyHint: "Starts with sk-ant-...",
     keysUrl: "https://console.anthropic.com/settings/keys",
-    async analyze({ apiKey, model, systemPrompt, userPrompt, maxTokens }) {
+    async analyze({ apiKey, model, systemPrompt, userPrompt, maxTokens, signal }) {
       const response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
+        signal,
         headers: {
           "Content-Type": "application/json",
           "x-api-key": apiKey,
@@ -112,9 +113,10 @@ const PROVIDERS = {
     ],
     keyHint: "Starts with sk-...",
     keysUrl: "https://platform.openai.com/api-keys",
-    async analyze({ apiKey, model, systemPrompt, userPrompt, maxTokens }) {
+    async analyze({ apiKey, model, systemPrompt, userPrompt, maxTokens, signal }) {
       const response = await fetch("https://api.openai.com/v1/chat/completions", {
         method: "POST",
+        signal,
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${apiKey}`,
@@ -181,10 +183,11 @@ const PROVIDERS = {
     ],
     keyHint: "Get from Google AI Studio",
     keysUrl: "https://aistudio.google.com/apikey",
-    async analyze({ apiKey, model, systemPrompt, userPrompt, maxTokens }) {
+    async analyze({ apiKey, model, systemPrompt, userPrompt, maxTokens, signal }) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const response = await fetch(url, {
         method: "POST",
+        signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -252,6 +255,7 @@ async function hostedTierAnalyze({
   maxTokens,
   turnstileToken,
   userContent,
+  signal,
 }) {
   if (!HOSTED_WORKER_BASE_URL) {
     throw new Error(
@@ -261,6 +265,7 @@ async function hostedTierAnalyze({
 
   const response = await fetch(`${HOSTED_WORKER_BASE_URL}/analyze`, {
     method: "POST",
+    signal,
     headers: {
       "Content-Type": "application/json",
       "X-Turnstile-Token": turnstileToken || "",
@@ -286,7 +291,9 @@ async function hostedTierAnalyze({
     } catch (e) {
       errorMessage += `: ${errorText}`;
     }
-    throw new Error(errorMessage);
+    const error = new Error(errorMessage);
+    error.status = response.status;
+    throw error;
   }
 
   const data = await response.json();

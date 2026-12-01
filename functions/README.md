@@ -63,7 +63,7 @@ Set in [`../wrangler.toml`](../wrangler.toml) and adjustable per environment:
 
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `PER_IP_DAILY_LIMIT` | `5` | Analyses per IP per UTC day |
+| `PER_IP_DAILY_LIMIT` | `5` | Successful provider requests per IP per UTC day. A writing review uses one. A detailed report can use several. |
 | `GLOBAL_DAILY_BUDGET_USD` | `25` | Daily ceiling; kill switch flips at 95% |
 | `MAX_USER_CONTENT_CHARS` | `200000` | Hosted user-content cap; BYOK uses provider limits |
 | `ALLOWED_MODELS` | (see toml) | Comma-separated model id allowlist |

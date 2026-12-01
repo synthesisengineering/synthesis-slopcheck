@@ -41,7 +41,7 @@ Hosted-tier path (opt-in):
 
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `PER_IP_DAILY_LIMIT` | `5` | Analyses per IP per UTC day |
+| `PER_IP_DAILY_LIMIT` | `5` | Successful provider requests per IP per UTC day |
 | `GLOBAL_DAILY_BUDGET_USD` | `25` | Kill switch triggers when daily spend approaches this |
 | `MAX_USER_CONTENT_CHARS` | `200000` | Cap on the user's pasted/uploaded content length (not the assembled methodology prompt) |
 | `ALLOWED_MODELS` | (see below) | Comma-separated allowlist |
@@ -58,7 +58,7 @@ Frontier models (Opus 4.7, GPT-5.5 Pro, Gemini 3.1 Pro) are deliberately NOT on 
 
 | Namespace | Key format | Value | TTL |
 |-----------|-----------|-------|-----|
-| `slopcheck_hosted_tier` | `rl:<hashed_ip>:<utc_date>` | Integer count (analyses today) | 90,000 sec (~25h) |
+| `slopcheck_hosted_tier` | `rl:<hashed_ip>:<utc_date>` | Successful provider requests today | 90,000 sec (~25h) |
 | `slopcheck_hosted_tier` | `budget:<utc_date>` | Integer cents spent today | 90,000 sec |
 | `slopcheck_hosted_tier` | `killswitch:<utc_date>` | `"1"` if daily budget exceeded | 90,000 sec |
 
@@ -87,7 +87,7 @@ Body:
 1. **Verify Turnstile token.** Reject if invalid.
 2. **Read client IP.** Hash it with `IP_HASH_SALT`.
 3. **Check global kill switch.** If `killswitch:<today>` is set, return `429 Daily community budget reached`.
-4. **Check per-IP rate limit.** Read `rl:<hashed_ip>:<today>`. If ≥ `PER_IP_DAILY_LIMIT`, return `429 Daily personal limit reached. BYOK for unlimited use.`
+4. **Check per-IP rate limit.** Read `rl:<hashed_ip>:<today>`. If it reaches `PER_IP_DAILY_LIMIT`, return HTTP 429. A writing review uses one provider request. A detailed report can use several.
 5. **Validate input size.** If `userContent.length > MAX_USER_CONTENT_CHARS`, return `413 Document too long for hosted tier. BYOK or install locally.`
 6. **Validate model.** If model not in allowlist, return `400 Model not available on hosted tier. BYOK for frontier models.`
 7. **Proxy to provider.** Use the appropriate dedicated key. Same request shape the frontend would send directly in BYOK mode.

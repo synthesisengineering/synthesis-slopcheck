@@ -1,15 +1,5 @@
-// slopcheck: main app glue.
-//
-// Responsibilities:
-// 1. Fetch the manifest from GitHub and load all skill files (cached per session).
-// 2. Wire up the UI (provider, model, key, content, mode).
-// 3. Hand off to the AnalysisOrchestrator (defined in orchestrator.js) which picks
-//    the optimal strategy (single-pass vs multi-pass) based on the model's context
-//    limit and runs the analysis.
-// 4. Render progress updates and the final result.
-//
-// The full methodology is always applied: there is no "fast mode" vs "deep mode"
-// user-facing toggle. The orchestrator handles context constraints internally.
+import { readDraft, checkWording, UnreadableReview } from "./writer-review.mjs";
+import { showWritingNotes } from "./writer-view.mjs";
 
 const MANIFEST_URL =
   "https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/tools/slop-detection/manifest.md";
@@ -29,7 +19,8 @@ const STORAGE = {
 
 let el = {};
 let skillContentCache = null; // { manifestText, skillContent: { [relativePath]: text }, timestamp }
-let currentTier = "byok"; // "byok" (default) or "hosted"
+let currentTier = "hosted";
+let activeRun = null;
 
 function $(id) {
   return document.getElementById(id);
@@ -48,10 +39,17 @@ function init() {
     content: $("content"),
     charCount: $("char-count"),
     analyzeButton: $("analyze-button"),
+    detailedButton: $("detailed-button"),
+    localButton: $("local-button"),
+    route: $("review-route"),
+    settings: $("review-settings"),
     status: $("status"),
     progressList: $("progress-list"),
     resultSection: $("result-section"),
     result: $("result"),
+    resultHeading: $("result-heading"),
+    summary: $("review-summary"),
+    reportActions: $("report-actions"),
     copyResult: $("copy-result"),
     downloadResult: $("download-result"),
     byokOnlyEls: document.querySelectorAll(".byok-only"),
@@ -72,13 +70,14 @@ function init() {
 // ---------- Tier selection ----------
 
 function setupTierSelect() {
-  const savedTier = localStorage.getItem(STORAGE.tier) || "byok";
+  const savedTier = localStorage.getItem(STORAGE.tier) === "byok" ? "byok" : "hosted";
   currentTier = savedTier;
   el.tierRadios.forEach((r) => {
     r.checked = r.value === savedTier;
     r.addEventListener("change", () => {
       if (r.checked) {
         currentTier = r.value;
+        abandonReview();
         localStorage.setItem(STORAGE.tier, currentTier);
         applyTierUi();
         populateModelOptions();
@@ -101,14 +100,13 @@ function applyTierUi() {
     const baseUrl = window.SLOPCHECK_HOSTED_TIER && window.SLOPCHECK_HOSTED_TIER.baseUrl;
     if (!baseUrl) {
       el.hostedStatusText.textContent =
-        "Hosted tier is coming soon. For now, please bring your own API key or install the skills locally.";
+        "The free service is unavailable. You can check wording on this device.";
       el.hostedStatus.classList.add("warning");
     } else {
       const limits = window.SLOPCHECK_HOSTED_TIER.limits;
       el.hostedStatusText.textContent =
-        `Hosted tier active. ${limits.perIpDailyLimit} analyses per day. ` +
-        `Documents up to ${limits.maxInputChars.toLocaleString()} characters. ` +
-        `Cost-efficient models only.`;
+        `Each network shares ${limits.perIpDailyLimit} free provider requests per UTC day. ` +
+        `Draft limit: ${limits.maxInputChars.toLocaleString()} characters.`;
       el.hostedStatus.classList.remove("warning");
     }
   }
@@ -125,10 +123,12 @@ function setupProviderSelect() {
     el.provider.appendChild(opt);
   });
 
-  const savedProvider = localStorage.getItem(STORAGE.provider) || "anthropic";
+  const stored = localStorage.getItem(STORAGE.provider);
+  const savedProvider = Object.hasOwn(window.SLOPCHECK_PROVIDERS, stored) ? stored : "anthropic";
   el.provider.value = savedProvider;
 
   el.provider.addEventListener("change", () => {
+    abandonReview();
     localStorage.setItem(STORAGE.provider, el.provider.value);
     populateModelOptions();
   });
@@ -139,6 +139,9 @@ function setupProviderSelect() {
 function populateModelOptions() {
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   if (!provider) return;
+  el.route.textContent = currentTier === "hosted"
+    ? `The free review sends your draft to ${provider.name}. No account or API key required.`
+    : `This review sends your draft directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
   el.model.innerHTML = "";
 
   // Filter models based on tier. Hosted tier restricts to cost-efficient models.
@@ -176,18 +179,12 @@ function populateModelOptions() {
     el.model.value = eligibleModels[0].id;
   }
 
-  if (el.modelHelp) {
-    if (currentTier === "hosted") {
-      el.modelHelp.textContent =
-        "Hosted tier offers cost-efficient models. For frontier models (Opus, GPT-5.5 Pro, Gemini 3.1 Pro), switch to BYOK.";
-    } else {
-      el.modelHelp.textContent = "";
-    }
-  }
+  if (el.modelHelp) el.modelHelp.textContent = "";
 }
 
 function setupModelSelect() {
   el.model.addEventListener("change", () => {
+    abandonReview();
     localStorage.setItem(STORAGE.model, el.model.value);
   });
 }
@@ -252,7 +249,13 @@ function setupCharCount() {
   const update = () => {
     el.charCount.textContent = el.content.value.length.toLocaleString();
   };
-  el.content.addEventListener("input", update);
+  el.content.addEventListener("input", () => {
+    if (activeRun || !el.resultSection.hidden) {
+      abandonReview();
+      setStatus("Draft changed. Review it again when you’re ready.");
+    }
+    update();
+  });
   update();
 
   if (window.location.hash && window.location.hash.startsWith("#content=")) {
@@ -290,11 +293,9 @@ async function loadAllSkillFiles() {
     return fromStorage;
   }
 
-  setStatus("Fetching skill manifest from GitHub...");
   const manifestText = await fetchText(MANIFEST_URL);
   const urls = extractAllSkillUrls(manifestText);
 
-  setStatus(`Fetching ${urls.length} skill files...`);
   const entries = await Promise.all(urls.map(async (url) => {
     const text = await fetchText(url);
     const relativePath = relativePathFromUrl(url);
@@ -305,7 +306,6 @@ async function loadAllSkillFiles() {
   const payload = { manifestText, skillContent, timestamp: Date.now() };
   skillContentCache = payload;
   writeSkillCacheToStorage(payload);
-  setStatus("Skills loaded.");
   return payload;
 }
 
@@ -357,153 +357,168 @@ function writeSkillCacheToStorage(payload) {
 // ---------- Analysis flow ----------
 
 function setupAnalyze() {
-  el.analyzeButton.addEventListener("click", runAnalysis);
+  el.analyzeButton.addEventListener("click", () => runAnalysis("writing"));
+  el.detailedButton.addEventListener("click", () => runAnalysis("detailed"));
+  el.localButton.addEventListener("click", () => runAnalysis("wording"));
 }
 
-function getCurrentMode() {
-  const modeRadio = document.querySelector('input[name="mode"]:checked');
-  return modeRadio ? modeRadio.value : "artifact";
+function abandonReview() {
+  activeRun?.abort();
+  activeRun = null;
+  el.analyzeButton.disabled = el.detailedButton.disabled = false;
+  el.resultSection.hidden = el.reportActions.hidden = el.progressList.hidden = true;
+  el.result.replaceChildren();
+  el.progressList.replaceChildren();
+  el.summary.textContent = "";
+  delete el.result.dataset.rawMarkdown;
+  setStatus("");
 }
 
-async function runAnalysis() {
-  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
-  if (!provider) {
-    setStatus("Unknown provider.", true);
-    return;
-  }
+function showNotes(findings, { wording = false, message = "" } = {}) {
+  el.resultSection.hidden = false;
+  el.resultHeading.textContent = wording ? "On-device wording check" : "Your passage notes";
+  const count = findings.length;
+  const summary = count
+    ? count + (count === 1 ? " passage to consider." : " passages to consider.")
+    : wording ? "No matching wording patterns in this draft." : "This reading found no passage that needs a change.";
+  const scope = wording ? "This check looks for common English phrases." : "";
+  el.summary.textContent = [message, scope, summary].filter(Boolean).join(" ");
+  el.result.className = "writing-notes";
+  showWritingNotes(el.result, el.content, findings, () => {
+    el.charCount.textContent = el.content.value.length.toLocaleString();
+    setStatus("Edit saved to your draft.");
+  });
+  setStatus("");
+  el.resultHeading.focus();
+}
 
-  const apiKey = el.apiKey.value.trim();
-  const model = el.model.value;
-  const content = el.content.value.trim();
-  const mode = getCurrentMode();
+function showWording(draft, message) {
+  showNotes(checkWording(draft), { wording: true, message });
+}
 
-  // Tier-specific validation.
-  if (currentTier === "byok") {
-    if (!apiKey) {
-      setStatus("API key required for BYOK. Either paste a key, or switch to the hosted tier.", true);
-      el.apiKey.focus();
-      return;
-    }
-  } else if (currentTier === "hosted") {
-    const limits = window.SLOPCHECK_HOSTED_TIER && window.SLOPCHECK_HOSTED_TIER.limits;
-    if (limits && content.length > limits.maxInputChars) {
-      setStatus(
-        `Hosted tier supports up to ${limits.maxInputChars.toLocaleString()} characters. ` +
-          `Your content is ${content.length.toLocaleString()}. BYOK for longer documents.`,
-        true
-      );
-      return;
-    }
-    if (!window.SLOPCHECK_HOSTED_TIER || !window.SLOPCHECK_HOSTED_TIER.baseUrl) {
-      setStatus(
-        "Hosted tier is not yet deployed. Please BYOK or install the skills locally.",
-        true
-      );
-      return;
-    }
-  }
-
-  if (!content) {
-    setStatus("Content required.", true);
+async function runAnalysis(kind) {
+  abandonReview();
+  const draft = el.content.value;
+  if (!draft.trim()) {
+    setStatus("Paste or write a draft to review.", true);
     el.content.focus();
     return;
   }
-
-  el.analyzeButton.disabled = true;
-  el.result.innerHTML = "";
-  el.resultSection.hidden = true;
-  if (el.progressList) {
-    el.progressList.innerHTML = "";
-    el.progressList.hidden = false;
+  if (kind === "wording") {
+    showWording(draft, "");
+    return;
   }
-  setStatus("Loading skills...");
+
+  const tier = currentTier;
+  const providerId = el.provider.value;
+  const provider = window.SLOPCHECK_PROVIDERS[providerId];
+  const model = el.model.value;
+  const apiKey = tier === "byok" ? el.apiKey.value.trim() : "";
+  const mode = document.querySelector('input[name="mode"]:checked').value;
+  if (tier === "byok" && !apiKey) {
+    el.settings.open = true;
+    setStatus("Enter your provider key or select Free hosted review.", true);
+    el.apiKey.focus();
+    return;
+  }
+
+  const hosted = window.SLOPCHECK_HOSTED_TIER;
+  if (tier === "hosted" && draft.length > hosted.limits.maxInputChars) {
+    const notice = "The free service takes up to " + hosted.limits.maxInputChars.toLocaleString() + " characters. You can review a shorter excerpt.";
+    if (kind === "writing") showWording(draft, notice);
+    else setStatus(notice, true);
+    return;
+  }
+
+  const run = new AbortController();
+  activeRun = run;
+  el.analyzeButton.disabled = el.detailedButton.disabled = true;
+  const deadline = kind === "writing" ? setTimeout(() => run.abort(), 90000) : null;
+  const analyze = async request => {
+    run.signal.throwIfAborted();
+    if (tier === "byok") return provider.analyze({ ...request, model, apiKey, signal: run.signal });
+    const turnstileToken = await getTurnstileToken(run.signal);
+    run.signal.throwIfAborted();
+    return hosted.analyze({ ...request, providerId, model, turnstileToken, signal: run.signal });
+  };
 
   try {
-    const skillCache = await loadAllSkillFiles();
-
-    // Build the analyze function the orchestrator will call. For BYOK, this is
-    // provider.analyze with the user's key. For hosted tier, this is the Worker
-    // proxy. The orchestrator treats both identically.
-    const tierProvider = buildTierProvider({ provider, providerId: el.provider.value, apiKey });
-
-    const orchestrator = new window.SLOPCHECK_ORCHESTRATOR_CLASS({
-      provider: tierProvider,
-      model,
-      apiKey: currentTier === "byok" ? apiKey : "<hosted>",
-      manifestSkillContent: skillCache.skillContent,
-    });
-
-    el.resultSection.hidden = false;
-    el.result.innerHTML = '<span class="thinking">Analyzing</span>';
-
-    const partialResults = [];
-    const finalText = await orchestrator.analyze({
-      userContent: content,
-      mode,
-      onProgress: (event) => handleProgress(event, partialResults),
-    });
-
-    renderResult(finalText);
-    setStatus("Analysis complete.");
-  } catch (error) {
-    console.error(error);
-    setStatus(error.message || "Analysis failed.", true);
-    el.resultSection.hidden = false;
-    el.result.innerHTML =
-      '<p style="color:#a02020">' + escapeHtml(error.message || "Unknown error") + "</p>";
-  } finally {
-    el.analyzeButton.disabled = false;
-  }
-}
-
-function buildTierProvider({ provider, providerId, apiKey }) {
-  // BYOK: orchestrator uses the provider's direct analyze with the user's key.
-  if (currentTier === "byok") {
-    return provider;
-  }
-
-  // Hosted tier: wrap the provider so its `analyze` calls go through the Worker.
-  // The orchestrator passes (apiKey, model, systemPrompt, userPrompt, maxTokens);
-  // we ignore apiKey here and route through the hosted-tier adapter, which adds
-  // the Turnstile token and provider routing.
-  const hosted = window.SLOPCHECK_HOSTED_TIER;
-  return {
-    ...provider,
-    analyze: async ({ model, systemPrompt, userPrompt, maxTokens, userContent }) => {
-      const turnstileToken = await getTurnstileToken();
-      return hosted.analyze({
-        providerId,
-        model,
-        systemPrompt,
-        userPrompt,
-        maxTokens,
-        turnstileToken,
-        userContent,
+    if (kind === "writing") {
+      setStatus("Reading your draft…");
+      const { findings, omitted } = await readDraft(draft, analyze);
+      if (activeRun !== run) return;
+      showNotes(findings, { message: omitted ? "Some suggestions could not be matched to an exact passage." : "" });
+    } else {
+      setStatus("Loading the writing and fact-checking guides…");
+      el.resultSection.hidden = el.progressList.hidden = false;
+      el.resultHeading.textContent = "Detailed analysis";
+      const skills = await loadAllSkillFiles();
+      if (activeRun !== run) return;
+      const orchestrator = new window.SLOPCHECK_ORCHESTRATOR_CLASS({
+        provider: { ...provider, analyze }, model, apiKey, manifestSkillContent: skills.skillContent,
       });
-    },
-  };
+      const report = await orchestrator.analyze({
+        userContent: draft, mode,
+        onProgress: event => { if (activeRun === run) handleProgress(event); },
+      });
+      if (activeRun !== run) return;
+      renderResult(report);
+      el.reportActions.hidden = false;
+      setStatus("Analysis complete.");
+      el.resultHeading.focus();
+    }
+  } catch (error) {
+    if (activeRun !== run) return;
+    if (kind === "writing") {
+      let notice = "The provider review was unavailable.";
+      if (tier === "hosted" && error.status === 429) notice = "The free service has reached its daily limit.";
+      if (error instanceof UnreadableReview) notice = "The provider did not return usable passage notes.";
+      if (run.signal.aborted) notice = "The provider review timed out.";
+      showWording(draft, notice);
+    } else {
+      setStatus(error.message || "The detailed report could not finish.", true);
+      el.summary.textContent = "The detailed report could not finish. You can check wording on this device in Review options.";
+    }
+  } finally {
+    clearTimeout(deadline);
+    if (activeRun === run) {
+      activeRun = null;
+      el.analyzeButton.disabled = el.detailedButton.disabled = false;
+    }
+  }
 }
 
-// Turnstile widget is rendered once and cached. Each hosted-tier call
-// then resets the widget and re-executes to get a fresh single-use token.
-// Tokens are single-use on the verify endpoint; the multi-pass orchestrator
-// makes N requests per analysis, so re-using the same token would 403 the
-// second pass with "missing-token" (Cloudflare's idempotency rejection).
+// Each hosted request needs a fresh token, including each pass of a detailed report.
 let turnstileWidgetId = null;
+let turnstileLoading;
 
-window.onTurnstileLoad = function () {
-  // The Turnstile script calls this when it's loaded. We render the widget
-  // explicitly the first time the hosted tier is actually used (see
-  // getTurnstileToken below) so BYOK users never invoke any captcha.
-};
-
-async function getTurnstileToken() {
-  if (!window.turnstile || typeof window.turnstile.render !== "function") {
-    // Script hasn't loaded yet, or the page is offline. Return empty; the
-    // Function will reject and the user can refresh and try again.
-    return "";
+function loadTurnstile() {
+  if (window.turnstile?.render) return Promise.resolve();
+  if (!turnstileLoading) {
+    turnstileLoading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      const fail = () => {
+        clearTimeout(timer);
+        script.onload = script.onerror = null;
+        script.remove();
+        turnstileLoading = null;
+        reject(new Error("The free service could not start its browser check."));
+      };
+      const timer = setTimeout(fail, 15000);
+      script.onload = () => {
+        clearTimeout(timer);
+        if (window.turnstile?.render) resolve();
+        else fail();
+      };
+      script.onerror = fail;
+      document.head.append(script);
+    });
   }
+  return turnstileLoading;
+}
 
+async function getTurnstileToken(signal) {
   const widgetContainer = document.getElementById("turnstile-widget");
   if (!widgetContainer) return "";
 
@@ -514,49 +529,36 @@ async function getTurnstileToken() {
     return "";
   }
 
-  if (turnstileWidgetId === null) {
-    turnstileWidgetId = window.turnstile.render(widgetContainer, {
-      sitekey: siteKey,
-      size: widgetContainer.getAttribute("data-size") || "invisible",
-    });
-  } else {
-    // Turnstile tokens are single-use on the verify endpoint. The multi-pass
-    // orchestrator calls the provider 4-5 times per analysis on small-context
-    // models like Haiku 4.5 (when the full methodology pushes past the model's
-    // window); each call needs its own fresh token. Reset the widget before
-    // re-executing so execute() generates a new token instead of returning
-    // the now-consumed prior one.
-    window.turnstile.reset(turnstileWidgetId);
-  }
-
-  return new Promise((resolve) => {
-    let settled = false;
-    const safetyTimer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve("");
-      }
-    }, 20000);
-    const done = (token) => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(safetyTimer);
-        resolve(token || "");
-      }
+  await loadTurnstile();
+  signal.throwIfAborted();
+  if (turnstileWidgetId !== null) window.turnstile.remove(turnstileWidgetId);
+  return new Promise((resolve, reject) => {
+    const finish = token => {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", fail);
+      if (token) resolve(token);
+      else reject(new Error("The free service could not verify this browser."));
     };
+    const fail = () => finish("");
+    const timer = setTimeout(fail, 30000);
+    signal.addEventListener("abort", fail, { once: true });
     try {
-      window.turnstile.execute(turnstileWidgetId, {
-        callback: (token) => done(token),
-        "error-callback": () => done(""),
-        "timeout-callback": () => done(""),
+      turnstileWidgetId = window.turnstile.render(widgetContainer, {
+        sitekey: siteKey,
+        appearance: "interaction-only",
+        execution: "execute",
+        callback: finish,
+        "error-callback": fail,
+        "timeout-callback": fail,
       });
-    } catch (e) {
-      done("");
+      window.turnstile.execute(turnstileWidgetId);
+    } catch {
+      fail();
     }
   });
 }
 
-function handleProgress(event, partialResults) {
+function handleProgress(event) {
   if (!event) return;
   if (event.stage === "planning" || event.stage === "strategy") {
     setStatus(event.message);
@@ -569,7 +571,6 @@ function handleProgress(event, partialResults) {
     return;
   }
   if (event.stage === "pass-complete" && event.partial) {
-    partialResults.push(event.partial);
     appendProgressItem(`✓ ${event.message}`);
     return;
   }
@@ -588,19 +589,16 @@ function appendProgressItem(message) {
 }
 
 function renderResult(markdownText) {
-  if (window.marked) {
-    window.marked.setOptions({ breaks: true, gfm: true });
-    el.result.innerHTML = window.marked.parse(markdownText);
+  el.result.className = "result-content";
+  if (window.marked && typeof el.result.setHTML === "function") {
+    // setHTML sanitizes the provider's Markdown output before inserting it.
+    el.result.setHTML(window.marked.parse(markdownText, { breaks: true, gfm: true }));
   } else {
-    el.result.innerHTML = "<pre>" + escapeHtml(markdownText) + "</pre>";
+    const pre = document.createElement("pre");
+    pre.textContent = markdownText;
+    el.result.replaceChildren(pre);
   }
   el.result.dataset.rawMarkdown = markdownText;
-}
-
-function escapeHtml(text) {
-  const div = document.createElement("div");
-  div.textContent = text;
-  return div.innerHTML;
 }
 
 function setStatus(text, isError = false) {

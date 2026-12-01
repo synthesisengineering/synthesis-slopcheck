@@ -43,6 +43,7 @@ repository root:
 python3 -m unittest discover -s tests -v
 sh -n packages/curl/install.sh
 node --check packages/npm/bin/slopcheck.js
+node --test tests/writer-review.test.cjs
 python3 -m compileall -q cli scripts
 ```
 
@@ -56,7 +57,7 @@ npx --no-install wrangler deploy --dry-run --outdir <a new directory>
 ```
 
 `.github/workflows/distribution.yml` runs these on every pull request and on every
-push to `main`: the first four on Linux and macOS with Python 3.12, 3.13 and 3.14
+push to `main`: the root checks on Linux and macOS with Python 3.12, 3.13 and 3.14
 and on Apple's Python 3.9, the email Worker's on Linux. Its `ci` job passes only
 when every job before it passed. It is the one check branch protection requires
 on `main`, admins included, so the jobs can change without touching the

@@ -141,7 +141,7 @@ export async function onRequestPost(context) {
   if (rlCount >= perIpDailyLimit) {
     return jsonResponse(
       {
-        error: `Daily personal limit reached (${perIpDailyLimit} analyses per IP per UTC day). Bring your own API key for unlimited use.`,
+        error: `This network has used its ${perIpDailyLimit} free provider requests for the UTC day.`,
       },
       429
     );
