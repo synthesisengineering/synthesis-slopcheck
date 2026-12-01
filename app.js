@@ -1,4 +1,4 @@
-import { readDraft, checkWording, UnreadableReview } from "./writer-review.mjs";
+import { readDraft, checkWording, libraryExample, UnreadableReview } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
 
 const MANIFEST_URL =
@@ -39,6 +39,9 @@ function init() {
     content: $("content"),
     charCount: $("char-count"),
     analyzeButton: $("analyze-button"),
+    exampleButton: $("example-button"),
+    exampleDialog: $("worked-example"),
+    retryButton: $("retry-review"),
     detailedButton: $("detailed-button"),
     localButton: $("local-button"),
     route: $("review-route"),
@@ -358,6 +361,13 @@ function writeSkillCacheToStorage(payload) {
 
 function setupAnalyze() {
   el.analyzeButton.addEventListener("click", () => runAnalysis("writing"));
+  el.retryButton.addEventListener("click", () => runAnalysis("writing"));
+  el.exampleButton.addEventListener("click", () => {
+    const { draft, findings } = libraryExample();
+    showWritingNotes($("example-notes"), draft, findings, { wholeDraft: true });
+    el.exampleDialog.showModal();
+    $("example-heading").focus();
+  });
   el.detailedButton.addEventListener("click", () => runAnalysis("detailed"));
   el.localButton.addEventListener("click", () => runAnalysis("wording"));
 }
@@ -366,6 +376,7 @@ function abandonReview() {
   activeRun?.abort();
   activeRun = null;
   el.analyzeButton.disabled = el.detailedButton.disabled = false;
+  el.retryButton.hidden = true;
   el.resultSection.hidden = el.reportActions.hidden = el.progressList.hidden = true;
   el.result.replaceChildren();
   el.progressList.replaceChildren();
@@ -384,16 +395,15 @@ function showNotes(findings, { wording = false, message = "" } = {}) {
   const scope = wording ? "This check looks for common English phrases." : "";
   el.summary.textContent = [message, scope, summary].filter(Boolean).join(" ");
   el.result.className = "writing-notes";
-  showWritingNotes(el.result, el.content, findings, () => {
-    el.charCount.textContent = el.content.value.length.toLocaleString();
-    setStatus("Edit saved to your draft.");
+  showWritingNotes(el.result, el.content.value, findings, {
+    textarea: el.content,
+    onEdit: () => {
+      el.charCount.textContent = el.content.value.length.toLocaleString();
+      setStatus("Edit saved to your draft.");
+    },
   });
   setStatus("");
   el.resultHeading.focus();
-}
-
-function showWording(draft, message) {
-  showNotes(checkWording(draft), { wording: true, message });
 }
 
 async function runAnalysis(kind) {
@@ -405,7 +415,7 @@ async function runAnalysis(kind) {
     return;
   }
   if (kind === "wording") {
-    showWording(draft, "");
+    showNotes(checkWording(draft), { wording: true });
     return;
   }
 
@@ -425,8 +435,8 @@ async function runAnalysis(kind) {
   const hosted = window.SLOPCHECK_HOSTED_TIER;
   if (tier === "hosted" && draft.length > hosted.limits.maxInputChars) {
     const notice = "The free service takes up to " + hosted.limits.maxInputChars.toLocaleString() + " characters. You can review a shorter excerpt.";
-    if (kind === "writing") showWording(draft, notice);
-    else setStatus(notice, true);
+    setStatus(notice, true);
+    el.content.focus();
     return;
   }
 
@@ -470,11 +480,17 @@ async function runAnalysis(kind) {
   } catch (error) {
     if (activeRun !== run) return;
     if (kind === "writing") {
-      let notice = "The provider review was unavailable.";
-      if (tier === "hosted" && error.status === 429) notice = "The free service has reached its daily limit.";
-      if (error instanceof UnreadableReview) notice = "The provider did not return usable passage notes.";
-      if (run.signal.aborted) notice = "The provider review timed out.";
-      showWording(draft, notice);
+      let notice = "The service couldn’t complete the reading. Try again in a moment.";
+      if (tier === "hosted" && error.status === 429) notice = "The free service has reached its daily limit. Its allowance resets at midnight UTC.";
+      if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
+      if (error instanceof UnreadableReview) notice = "The reader couldn’t match its notes to your words. You can request a new reading.";
+      if (run.signal.aborted) notice = "The reading timed out. You can try again.";
+      setStatus("");
+      el.resultSection.hidden = false;
+      el.resultHeading.textContent = "Your review couldn’t finish";
+      el.summary.textContent = notice + " Your draft is still in this tab.";
+      el.retryButton.hidden = false;
+      el.resultHeading.focus();
     } else {
       setStatus(error.message || "The detailed report could not finish.", true);
       el.summary.textContent = "The detailed report could not finish. You can check wording on this device in Review options.";

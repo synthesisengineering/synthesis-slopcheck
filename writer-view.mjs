@@ -14,8 +14,12 @@ function button(label) {
 }
 
 // Model text and draft excerpts are always text nodes, even when they contain HTML.
-function excerpt(draft, { start, end, quote }) {
+function excerpt(draft, { start, end, quote }, wholeDraft) {
   const block = element("blockquote", "", "excerpt");
+  if (wholeDraft) {
+    block.append(draft.slice(0, start), element("mark", quote), draft.slice(end));
+    return block;
+  }
   if (!quote) {
     block.textContent = "Passage removed.";
     return block;
@@ -33,14 +37,13 @@ function excerpt(draft, { start, end, quote }) {
   return block;
 }
 
-export function showWritingNotes(container, textarea, findings, onEdit) {
+export function showWritingNotes(container, draft, findings, { textarea, onEdit, wholeDraft = false } = {}) {
   container.replaceChildren();
-  let reviewedDraft = textarea.value;
   const refreshCards = [];
   for (const item of findings) {
     const card = element("article", "", "writing-note");
     const heading = element("h3");
-    const passage = element("div");
+    const passage = element("div", "", "note-passage");
     const reason = element("p", item.reason);
     const revision = element("p", item.revision);
     revision.prepend(element("strong", "Try this. "));
@@ -62,10 +65,10 @@ export function showWritingNotes(container, textarea, findings, onEdit) {
     container.append(card);
 
     const refresh = () => {
-      const before = textarea.value.slice(0, item.start);
+      const before = draft.slice(0, item.start);
       const previousLines = before.slice(0, before.lastIndexOf("\n") + 1);
-      heading.textContent = "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
-      passage.replaceChildren(excerpt(textarea.value, item));
+      heading.textContent = item.title || "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
+      passage.replaceChildren(excerpt(draft, item, wholeDraft));
       const edited = item.decision === "edited";
       if (edited) heading.textContent += " · Edited in draft";
       reason.hidden = revision.hidden = keep.hidden = edited;
@@ -91,14 +94,14 @@ export function showWritingNotes(container, textarea, findings, onEdit) {
     });
     cancel.addEventListener("click", finishEditing);
     save.addEventListener("click", () => {
-      if (textarea.value !== reviewedDraft) {
+      if (textarea && textarea.value !== draft) {
         textarea.dispatchEvent(new Event("input"));
         textarea.focus();
         return;
       }
-      reviewedDraft = editPassage(reviewedDraft, findings, item, input.value);
-      textarea.value = reviewedDraft;
-      onEdit();
+      draft = editPassage(draft, findings, item, input.value);
+      if (textarea) textarea.value = draft;
+      onEdit?.();
       refreshCards.forEach(update => update());
       finishEditing();
     });

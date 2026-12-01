@@ -95,7 +95,21 @@ export async function readDraft(draft, analyze) {
   return { findings, omitted };
 }
 
-// These are prompts to inspect specific English expressions during an outage.
+// The example's editorial note is prepared in advance. Each visit gets its own decisions.
+export function libraryExample() {
+  const draft = "Longer Thursday hours brought twice as many people to the library.\n\n" +
+    "The gate counted 24 entries on the first late Thursday and 12 the Thursday before. " +
+    "A reader who stepped out for dinner and came back counted twice.";
+  const passage = locate(paragraphs(draft), { paragraph: 1, quote: "brought twice as many people" });
+  return { draft, findings: [{
+    ...passage,
+    title: "What did the gate count?",
+    reason: "A reader who came back counted twice. The figures establish a rise in entries. They leave open how many different people came and why the count rose.",
+    revision: "Name what the gate counted, or keep the claim if your reporting supports it.",
+  }] };
+}
+
+// These are prompts to inspect specific English expressions at a writer's request.
 // They cannot infer what happened, assess a whole piece, or rate its author.
 const wordingChecks = [
   {

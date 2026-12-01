@@ -406,20 +406,6 @@ textarea:focus {
   margin: 0.25rem 0 0;
 }
 
-/* Support section */
-.support {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 1rem 1.5rem;
-  margin: 2.5rem 0;
-}
-
-.support p {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
 /* Install-paths section */
 .install-paths .install-intro {
   color: var(--text-muted);
@@ -470,6 +456,27 @@ textarea:focus {
 .draft-panel .form-help { margin: .25rem 0 .8rem; }
 .draft-panel .status { margin: .65rem 0 0; }
 .draft-panel .status:empty { margin: 0; }
+#example-button { margin-left: 1rem; min-height: 44px; font-weight: 600; }
+.worked-example {
+  inset: 0;
+  max-width: min(54rem, calc(100% - 2rem));
+  max-height: 90dvh;
+  padding: clamp(1.2rem, 4vw, 2.2rem);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text);
+  background: var(--bg);
+}
+.worked-example::backdrop { background: rgba(20, 36, 30, .46); }
+.example-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
+.example-top span, .worked-example > a { color: var(--accent); font: 600 .87rem var(--font-sans); }
+.example-top .link-button { margin: 0; min-height: 44px; }
+.worked-example h2 { margin: .4rem 0 1rem; font: 500 clamp(1.8rem, 4vw, 2.75rem)/1.12 var(--font-serif); }
+.worked-example .writing-note { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: .5rem 1.5rem; }
+.worked-example .writing-note > * { grid-column: 2; margin: 0; }
+.worked-example .writing-note > .note-passage { grid-column: 1; grid-row: 1 / span 5; }
+.worked-example .writing-note h3 { color: var(--accent); font-size: 1.08rem; }
+.worked-example .excerpt { margin: 0; line-height: 1.65; }
 .review-options { border-top: 1px solid var(--border); padding: .9rem 0; }
 .review-options > summary { cursor: pointer; color: var(--accent); font: 600 1rem var(--font-sans); }
 .review-options[open] > summary { margin-bottom: 1rem; }
@@ -504,6 +511,8 @@ textarea:focus {
 
 /* Responsive */
 @media (max-width: 600px) {
+  .worked-example .writing-note { display: flex; flex-direction: column; gap: .85rem; }
+  .worked-example .note-passage { order: -1; }
   .site-title { font-size: 1.8rem; }
   .container { padding: 0 1rem; }
   .result-content { padding: 1rem 1.25rem; }

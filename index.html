@@ -10,8 +10,8 @@
 <body>
   <header class="site-header">
     <div class="container">
-      <h1 class="site-title">SlopCheck</h1>
-      <p class="tagline">Get a second read on the words you might change or keep.</p>
+      <h1 class="site-title">Synthesis SlopCheck</h1>
+      <p class="tagline">A second read before you file.</p>
     </div>
   </header>
 
@@ -19,20 +19,32 @@
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
-      <textarea id="content" name="content" rows="7" placeholder="Paste or write your draft here."></textarea>
+      <textarea id="content" name="content" rows="7" placeholder="Paste your story or a passage here."></textarea>
       <div class="char-count"><span id="char-count">0</span> characters</div>
-      <p id="review-route" class="form-help">The free review sends your draft to Anthropic. No account or API key required.</p>
+      <p class="form-help"><span id="review-route">The free review sends your draft to Anthropic. No account or API key required.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
       <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route">Review my draft</button>
+      <button type="button" id="example-button" class="link-button" aria-haspopup="dialog">Try an example</button>
       <p id="status" class="status" role="status"></p>
       <noscript>Enable JavaScript in your browser to review a draft.</noscript>
     </section>
+
+    <dialog id="worked-example" class="worked-example" aria-labelledby="example-heading">
+      <div class="example-top">
+        <span>Worked example · Prewritten editorial note</span>
+        <form method="dialog"><button class="link-button">Back to my draft</button></form>
+      </div>
+      <h2 id="example-heading" tabindex="-1">Thursday at the library</h2>
+      <div id="example-notes"></div>
+      <a href="https://synthesiswork.org/blog/2026/05/31/slop-detection-not-ai-detection/" target="_blank" rel="noopener">How synthesis writing tests a claim</a>
+    </dialog>
 
     <section class="result" id="result-section" aria-labelledby="result-heading" hidden>
       <h2 id="result-heading" tabindex="-1">Your review</h2>
       <p id="review-summary"></p>
       <ol id="progress-list" class="progress-list" hidden></ol>
       <div id="result"></div>
+      <button type="button" id="retry-review" class="note-button" hidden>Try review again</button>
       <div class="result-actions" id="report-actions" hidden>
         <button type="button" id="copy-result" class="link-button">Copy report as Markdown</button>
         <button type="button" id="download-result" class="link-button">Download report</button>
@@ -102,7 +114,7 @@
     <details class="review-options">
       <summary>How SlopCheck reads and handles your draft</summary>
       <p>The writing review looks for specific claims, supporting details, and words a reader could lose without losing meaning. Each note quotes the draft. You decide which edits to make.</p>
-      <p>The free review sends your draft through SlopCheck to the selected provider. SlopCheck keeps a daily usage counter derived from your IP address. It does not store your draft or the provider's reply. With your own key, the browser sends the draft directly to your provider.</p>
+      <p id="draft-privacy" tabindex="-1">SlopCheck forwards a free review to the provider named above and keeps a daily usage counter derived from your IP address. SlopCheck discards the draft and reply after the request. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The worked example runs entirely in this tab.</p>
       <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. Its assessments of writing quality and possible AI signals are separate.</p>
     </details>
 
@@ -149,21 +161,12 @@
       </ul>
     </details>
 
-    <section class="support">
-      <h2>Support the open-source work</h2>
-      <p>
-        Slopcheck and the synthesis engineering skills are open source and free. If they are genuinely useful to you, <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">supporting Rajiv on GitHub Sponsors</a> helps keep the hosted tier running and the open-source work going. One-time or recurring, any amount you choose. Voluntary. Not a gate on anything.
-      </p>
-    </section>
-
   </main>
 
   <footer class="site-footer">
     <div class="container">
-      <p class="ecosystem-purpose">AI to assist, augment, and amplify human capability, not replace people</p>
-      <p>
-        Part of the <a href="https://synthesisengineering.org">synthesis engineering</a> ecosystem. Open source, public service, no data collection. Made by Rajiv Pant. Support the work: <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">GitHub Sponsors</a>.
-      </p>
+      <p>Made by Rajiv Pant. Explore <a href="https://synthesiswork.org/writing/">synthesis writing</a> and the <a href="https://synthesiswork.org/">synthesis work system</a>.</p>
+      <p><a href="https://github.com/synthesisengineering/synthesis-slopcheck">Source code</a> · <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">Support the free review</a></p>
       <p class="version">slopcheck web app v0.2.0. Skills: synthesis-content-quality v4.0, synthesis-fact-checking v2.0.</p>
     </div>
   </footer>

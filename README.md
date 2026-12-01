@@ -12,7 +12,9 @@ Open source slop detection for journalists, editors, writers, and readers. A web
 
 Paste your writing and select **Review my draft**. The free review takes one provider request. Each note highlights words from your draft, explains their effect on a reader, and offers a specific edit or a question only you can answer. **Edit passage** changes those words when you save. **Keep as written** records your choice for the current review. An exact quote must match once in its numbered paragraph to become a note.
 
-If the provider is unavailable, a labeled on-device check looks for a limited set of English wording patterns. You can also choose it directly under **Review options** to keep your text in the browser. A wording check cannot assess the whole argument.
+**Try an example** opens a prewritten editorial note without sending your draft. Compare the library’s gate counts with the claim in its lead. Edit or keep the highlighted words, then return to your own draft.
+
+When a provider cannot complete your review, the page explains what happened, keeps your draft in the tab and offers a retry. Under **Review options** you can separately choose **Check wording on this device**, which looks for a limited set of English phrases.
 
 **Detailed analysis**, under Review options, fetches the open source skill files and runs the original report covering two axes:
 

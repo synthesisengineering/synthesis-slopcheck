@@ -19,6 +19,27 @@ test("the first screen offers a draft and hosted review before optional settings
   assert.match(html, /<details[^>]*id="review-settings"[^>]*>/);
 });
 
+test("a first-time visitor can open the worked reading before sending their draft", () => {
+  const html = readFileSync(resolve(__dirname, "../index.html"), "utf8");
+  const example = html.indexOf('id="example-button"');
+  assert.ok(example > 0 && example < html.indexOf('id="review-settings"'));
+  assert.match(html, /<dialog[^>]+id="worked-example"[^>]+aria-labelledby="example-heading"/);
+  assert.match(html, /Prewritten editorial note/);
+});
+
+test("the worked reading anchors the unsupported claim and opens fresh each time", () => {
+  const { draft, findings } = review.libraryExample();
+  const [item] = findings;
+  assert.equal(draft.slice(item.start, item.end), "brought twice as many people");
+  assert.match(draft, /24 entries/);
+  assert.match(item.reason, /counted twice/);
+  const changed = review.editPassage(draft, findings, item, "coincided with more entries");
+  assert.match(changed, /coincided with more entries/);
+  const reopened = review.libraryExample();
+  assert.equal(reopened.draft, draft);
+  assert.equal(reopened.findings[0].quote, "brought twice as many people");
+});
+
 test("one contextual request reviews the numbered draft and returns an exact source range", async () => {
   const calls = [];
   const run = async request => { calls.push(request); return response(note); };
