@@ -1,5 +1,5 @@
 import { ratings } from "./article-review.mjs";
-import { currentFinding } from "./writer-review.mjs";
+import { currentFinding, paragraphs } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
 
 function el(tag, text, name) {
@@ -90,8 +90,29 @@ function quality(profile, textarea, genre, openFact) {
   return box;
 }
 
-const factLabels={"fact-to-check":"Needs a source","source-match":"Check source match",supported:"Supported",
+const factLabels={"fact-to-check":"Needs checking","source-match":"Check source match",supported:"Supported",
   contradicted:"Contradicted",unconfirmed:"Insufficient evidence",viewpoint:"Attributed view","needs-recheck":"Edited · check again"};
+
+function manualReview(textarea, recordText) {
+  const panel = el("details", null, "review-options");
+  panel.append(el("summary", recordText ? "Compare the draft and record yourself" : "Review draft passages yourself"));
+  const body = el("div");
+  panel.append(body);
+  panel.addEventListener("toggle", () => {
+    if (!panel.open) return;
+    body.replaceChildren();
+    if (recordText) body.append(el("h4", "Reporting record"), el("blockquote", recordText, "excerpt"));
+    for (const [i, passage] of paragraphs(textarea.value).entries()) {
+      const jump = button("Find paragraph " + (i + 1) + " in draft", "link-button");
+      jump.addEventListener("click", () => {
+        textarea.focus();
+        textarea.setSelectionRange(passage.start, passage.start + passage.text.length);
+      });
+      body.append(el("p", passage.text), jump);
+    }
+  });
+  return panel;
+}
 
 export function showArticle(container, reading, textarea, onEdit) {
   container.replaceChildren();
@@ -99,9 +120,14 @@ export function showArticle(container, reading, textarea, onEdit) {
   const facts=el("details",null,"review-section fact-panel");
   const summary=el("summary"), status=el("span",null,"fact-status");
   summary.append(el("span","Fact check")," ",status);
-  const scope=reading.sourceName ? "Compared with your record, “"+reading.sourceName+"”." : "No independent source was checked. Add a reporting record to verify a claim.";
+  let scope = "No independent source was checked. Add a reporting record to verify a claim.";
+  if (reading.sourceName) scope = reading.factCheckIncomplete
+    ? "Check the passages against “" + reading.sourceName + "”. Other details in the draft may also need checking."
+    : "Compared with your record, “" + reading.sourceName + "”.";
   const list=el("ul",null,"fact-list");
   facts.append(summary,el("p",scope),list);
+  const manual = reading.factCheckIncomplete ? manualReview(textarea, reading.recordText) : null;
+  if (manual) facts.append(manual);
   const notes=el("div",null,"article-passages"); notes.id="article-passages";
   const title=el("h3","Passages to review"); title.tabIndex=-1;
   let selectNote;
@@ -112,13 +138,16 @@ export function showArticle(container, reading, textarea, onEdit) {
   }
   function updateFacts() {
     list.replaceChildren();
-    let conflicts=0, pending=0;
+    let conflicts=0, pending=0, unchecked=0;
     for (const note of reading.facts) {
       const kind=currentFinding(note).kind;
       if(kind==="contradicted") conflicts++;
       if(kind==="source-match") pending++;
+      const needsCheck = ["fact-to-check", "unconfirmed", "needs-recheck"].includes(kind);
+      if (needsCheck) unchecked++;
       const item=el("li"); const open=button("", "fact-link");
       const state=el("span",factLabels[kind] || "Needs review","fact-state");
+      state.classList.toggle("unchecked", needsCheck || kind === "source-match");
       state.classList.toggle("contradicted",kind === "contradicted");
       open.append(el("span",note.quote || "Removed passage"),state);
       open.addEventListener("click",()=>openFact(note));
@@ -126,15 +155,21 @@ export function showArticle(container, reading, textarea, onEdit) {
     }
     const count=reading.facts.length;
     const parts=[];
+    if (reading.factCheckIncomplete) parts.push("Incomplete");
     if(conflicts) parts.push(conflicts+(conflicts===1?" contradiction":" contradictions"));
     if(pending) parts.push(pending+(pending===1?" source match to confirm":" source matches to confirm"));
+    if (unchecked) parts.push(unchecked + (unchecked === 1 ? " claim to check" : " claims to check"));
     if(!parts.length) parts.push(count ? count+(count===1?" passage":" passages") : "No claims identified");
     status.textContent=parts.join(" · ");
+    status.classList.toggle("incomplete", !!reading.factCheckIncomplete);
     status.classList.toggle("has-conflict",conflicts > 0);
-    if(!count) list.append(el("li","This reading identified no checkable claims."));
+    if(!count) list.append(el("li", reading.factCheckIncomplete
+      ? "The reader could not identify specific claims to check. Review the draft passages against your reporting."
+      : "This reading identified no checkable claims."));
   }
   selectNote=showWritingNotes(notes,textarea.value,reading.findings,{textarea,recordText:reading.recordText,paginate:true,
     onDecision:updateFacts,onEdit:()=>{
+      if (manual) manual.open = false;
       profile.replaceChildren(el("summary","Quality profile"),el("p","The draft has changed. Review it again for current ratings."));
       profile.open=true;
       updateFacts(); onEdit();

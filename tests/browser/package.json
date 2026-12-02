@@ -1,0 +1,11 @@
+{
+  "name": "slopcheck-browser-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test guide.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.63.0"
+  }
+}

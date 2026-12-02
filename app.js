@@ -483,7 +483,9 @@ async function runAnalysis(kind) {
       if (review.sourceName) {
         sourcedReading = review;
         $("reading-record").hidden = false;
-        const scope = ["Compared with “" + review.sourceName + "”. Other claims may still need reporting."];
+        const scope = [review.factCheckIncomplete
+          ? "The fact check is incomplete. Review outstanding claims against “" + review.sourceName + "”."
+          : "Compared with “" + review.sourceName + "”. Other claims may still need reporting."];
         if (review.unmatchedEvidence) scope.push("Unmatched source citations: " + review.unmatchedEvidence + ".");
         if (review.omitted) scope.push("Omitted passage notes: " + review.omitted + ".");
         $("record-scope").textContent = scope.join(" ");

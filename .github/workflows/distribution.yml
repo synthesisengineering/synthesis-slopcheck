@@ -43,6 +43,13 @@ jobs:
       - run: sh -n packages/curl/install.sh
       - run: node --check packages/npm/bin/slopcheck.js
       - run: node --test tests/writer-review.test.cjs tests/article-review.test.mjs
+      - name: Journalist guide in Chromium
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        working-directory: tests/browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright-core install --with-deps --only-shell chromium
+          npm test
       - run: python3 -m compileall -q cli scripts
 
   email-worker:

@@ -47,6 +47,15 @@ node --test tests/writer-review.test.cjs tests/article-review.test.mjs
 python3 -m compileall -q cli scripts
 ```
 
+The Linux consumer job also pastes the saved footbridge guide and works notice
+into the website in Chromium. From `tests/browser`, run:
+
+```bash
+npm ci --ignore-scripts --no-audit --no-fund
+npx --no-install playwright-core install --only-shell chromium
+npm test
+```
+
 On a Mac, `/usr/bin/python3 -m unittest discover -s tests -v` runs the suite on the
 3.9 floor. In `workers/email-in`:
 

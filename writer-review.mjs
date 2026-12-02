@@ -35,7 +35,7 @@ export function paragraphs(draft) {
 
 export class UnreadableReview extends Error {}
 
-export function parsedReview(raw) {
+export function parsedReview(raw, required = "findings") {
   const body = typeof raw === "string" ? raw.trim() : "";
   const fence = /^```(?:json)?\s*\n([\s\S]*?)\n```$/i.exec(body);
   let reply;
@@ -44,7 +44,7 @@ export function parsedReview(raw) {
   } catch {
     throw new UnreadableReview("The provider returned an unreadable review.");
   }
-  if (!Array.isArray(reply?.findings)) throw new UnreadableReview("Missing findings.");
+  if (!Array.isArray(reply?.[required])) throw new UnreadableReview("Missing " + required + ".");
   return reply;
 }
 
@@ -218,7 +218,9 @@ export async function readDraft(draft, analyze) {
     userContent: draft,
     maxTokens: 3000,
   });
-  return draftFindings(source, parsedReview(raw));
+  const reading = draftFindings(source, parsedReview(raw));
+  if (reading.omitted && !reading.findings.length) throw new UnreadableReview("No finding could be located in the draft.");
+  return reading;
 }
 
 export function draftFindings(source, reply) {
@@ -248,7 +250,6 @@ export function draftFindings(source, reply) {
     if (findings.length === 5) break;
   }
   omitted += addPassageNotes(findings, questions, views, 5);
-  if (omitted && !findings.length) throw new UnreadableReview("No finding could be located in the draft.");
   return { findings, omitted };
 }
 
@@ -315,7 +316,9 @@ export async function readWithRecord(draft, record, analyze) {
     userPrompt: JSON.stringify({ draft: number(draftLines), source: { name: sourceName, paragraphs: number(recordLines) } }),
     userContent: [draft, sourceName, record.text].join("\n"),
   }));
-  return recordFindings(draft, record, reply, draftLines, recordLines);
+  const reading = await recordFindings(draft, record, reply, draftLines, recordLines);
+  if (reading.omitted && !reading.findings.length) throw new UnreadableReview("No passage could be matched to the draft.");
+  return reading;
 }
 
 export async function recordFindings(draft, record, reply, draftLines = paragraphs(draft), recordLines = paragraphs(record.text)) {
@@ -328,8 +331,15 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
     const passage = locate(draftLines, raw);
     // A mixed or truncated suggestion must never apply a timetable's verdict to a wish.
     if (crossesView(passage, views, questions, true)) continue;
-    if (!passage || !Object.hasOwn(recordTitles, raw.kind) || raw.kind === "source-match" || typeof raw.reason !== "string" || !raw.reason.trim() ||
-        findings.length >= 6 || findings.some(f => passage.start < f.end && passage.end > f.start)) {
+    if (!passage || findings.length >= 6 || findings.some(f => overlaps(f, passage))) {
+      omitted++;
+      continue;
+    }
+    if (raw.kind === "fact-to-check") {
+      findings.push(factualQuestion(passage, true));
+      continue;
+    }
+    if (!Object.hasOwn(recordTitles, raw.kind) || raw.kind === "source-match" || typeof raw.reason !== "string" || !raw.reason.trim()) {
       omitted++;
       continue;
     }
@@ -354,7 +364,6 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
     findings.push(note);
   }
   omitted += addPassageNotes(findings, questions, views, 6);
-  if (!findings.length && omitted) throw new UnreadableReview("No passage could be matched to the draft.");
   // An unchecked source comparison must not reappear as a verdict in the headline.
   const candidate = typeof reply.takeaway === "string" ? reply.takeaway.trim() : "";
   const lead = candidate && candidate.length <= 260 && draft.includes(candidate) ? candidate : findings.find(f => f.kind === "strength")?.quote;
@@ -374,7 +383,9 @@ export function currentFinding(note) {
 export function editorialRecord(reading) {
   return {
     format: "slopcheck-editorial-record-1", version: reading.version,
-    scope: "Compared only with the named reporting record. The editor decides whether it applies.",
+    scope: reading.factCheckIncomplete ? "Fact check incomplete. Review outstanding claims against the named record."
+      : "Compared only with the named reporting record. The editor decides whether it applies.",
+    factCheckIncomplete: reading.factCheckIncomplete,
     sourceName: reading.sourceName, takeaway: reading.takeaway, omitted: reading.omitted,
     unmatchedEvidence: reading.unmatchedEvidence, reportedMiss: reading.reportedMiss || "",
     findings: reading.findings.map(note => {
