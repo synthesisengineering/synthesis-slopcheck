@@ -246,21 +246,24 @@ test("a first-time visitor can open the worked reading before sending their draf
   const html = readFileSync(resolve(__dirname, "../index.html"), "utf8");
   const example = html.indexOf('id="example-button"');
   assert.ok(example > 0 && example < html.indexOf('id="review-settings"'));
-  assert.match(html, /<dialog[^>]+id="worked-example"[^>]+aria-labelledby="example-heading"/);
-  assert.match(html, /Prewritten editorial note/);
+  assert.match(html, /<a[^>]+href="article-example\.html"[^>]+target="_blank"[^>]*>[^<]*full article/i);
 });
 
-test("the worked reading anchors the unsupported claim and opens fresh each time", () => {
-  const { draft, findings } = review.libraryExample();
-  const [item] = findings;
-  assert.equal(draft.slice(item.start, item.end), "brought twice as many people");
-  assert.match(draft, /24 entries/);
-  assert.match(item.reason, /counted twice/);
-  const changed = review.editPassage(draft, findings, item, "coincided with more entries");
-  assert.match(changed, /coincided with more entries/);
-  const reopened = review.libraryExample();
-  assert.equal(reopened.draft, draft);
-  assert.equal(reopened.findings[0].quote, "brought twice as many people");
+test("the full library story anchors the claim, its later qualification and fresh editorial decisions", async () => {
+  const { libraryStory } = await import("../library-reading.mjs");
+  const { readArticle } = await import("../article-review.mjs");
+  const { draft } = libraryStory.input;
+  assert.ok(draft.split(/\s+/u).length >= 500, "a complete feature-length exercise");
+  const open = () => readArticle(libraryStory.input, () => JSON.stringify(libraryStory.reply));
+  const reading = await open();
+  const [early, late] = reading.structure.passages;
+  assert.ok(late.paragraph > early.paragraph);
+  for (const p of [early, late]) assert.equal(draft.slice(p.start, p.end), p.quote);
+  const claim = reading.facts.find(note => note.quote.includes("twice as many people"));
+  assert.ok(claim);
+  const edited = review.editPassage(draft, reading.findings, claim, "gate entries doubled");
+  assert.ok(edited.includes("gate entries doubled"));
+  assert.equal((await open()).facts.find(note => note.original === claim.original).quote, claim.original);
 });
 
 test("one contextual request reviews the numbered draft and returns an exact source range", async () => {

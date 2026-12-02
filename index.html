@@ -24,12 +24,18 @@
   </header>
 
   <main id="main" class="container editor-main">
-    <p class="editor-deck">A second read before you file.</p>
+    <p class="editor-deck">A second read for your whole article.</p>
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
-      <textarea id="content" name="content" rows="7" placeholder="Paste your story or a passage here."></textarea>
-      <div class="char-count"><span id="char-count">0</span> characters</div>
+      <textarea id="content" name="content" rows="8" placeholder="Paste your full article here. A single passage works too."></textarea>
+      <div class="draft-meta"><div class="char-count" id="char-count">0 words</div>
+        <label for="article-genre">Article type <select id="article-genre">
+          <option value="Auto">Identify from my draft</option><option>Report</option><option>Explainer</option>
+          <option>Service notice</option><option>Feature or review</option><option>Opinion</option>
+          <option>Essay</option><option>Fiction or satire</option><option>Other</option>
+        </select></label>
+      </div>
       <details class="review-options" id="source-options">
         <summary id="source-summary">Compare with a reporting record</summary>
         <label for="source-name">Name of the record</label>
@@ -41,20 +47,10 @@
       <p class="form-help"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
       <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route">Review my draft</button>
-      <button type="button" id="example-button" class="link-button" aria-haspopup="dialog">Try an example</button>
+      <a id="example-button" class="example-link" href="article-example.html" target="_blank" rel="noopener">Explore a full article review</a>
       <p id="status" class="status" role="status"></p>
       <noscript>Enable JavaScript in your browser to review a draft.</noscript>
     </section>
-
-    <dialog id="worked-example" class="worked-example" aria-labelledby="example-heading">
-      <div class="example-top">
-        <span>Worked example · Prewritten editorial note</span>
-        <form method="dialog"><button class="link-button">Back to my draft</button></form>
-      </div>
-      <h2 id="example-heading" tabindex="-1">Thursday at the library</h2>
-      <div id="example-notes"></div>
-      <a href="https://synthesiswork.org/blog/2026/05/31/slop-detection-not-ai-detection/" target="_blank" rel="noopener">How synthesis writing tests a claim</a>
-    </dialog>
 
     <section class="result" id="result-section" aria-labelledby="result-heading" hidden>
       <h2 id="result-heading" tabindex="-1">Your review</h2>
@@ -125,13 +121,6 @@
         <p id="hosted-status-text">Hosted tier ready.</p>
       </div>
 
-      <div class="form-row">
-        <label for="article-genre">Article type</label>
-        <select id="article-genre">
-          <option value="Auto">Identify from my draft</option><option>Report</option><option>Explainer</option>
-          <option>Service notice</option><option>Opinion</option><option>Essay</option><option>Fiction or satire</option><option>Other</option>
-        </select>
-      </div>
       <div class="byok-only">
       <h3>Detailed analysis</h3>
       <p>Get the original report on substance, writing patterns, possible AI signals and claims to check. It may use several provider requests.</p>

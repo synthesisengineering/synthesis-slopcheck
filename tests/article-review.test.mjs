@@ -20,6 +20,74 @@ function reply() {
 const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
 const guideFacts = JSON.parse(readFileSync(new URL("./footbridge-facts.json", import.meta.url), "utf8"));
 
+test("the five keyed model ratings are read in rubric order and a conflicting or absent axis fails", async () => {
+  const original = reply();
+  const indexed = Object.fromEntries(original.profile.toReversed().map(row=>[row.id,row]));
+  const read = profile => readArticle({draft,source},()=>JSON.stringify({...original,profile}));
+  assert.deepEqual((await read(indexed)).profile.map(row=>row.id),ids);
+  await assert.rejects(read({...indexed,clarity:{...indexed.clarity,id:"engagement"}}));
+  const {clarity, ...incomplete} = indexed;
+  await assert.rejects(read(incomplete));
+  await assert.rejects(read({...indexed,bonus:clarity}));
+});
+
+test("an omitted lead comparison remains a question for the reporter, without a verdict or duplicated claim", async () => {
+  const lead = "The second bus carried twice as many riders.";
+  const draft = lead + "\n\nMonitors counted 40 boardings, including transfers.";
+  const raw = reply();
+  raw.profile = ids.map(id=>({id,rating:"Strong",paragraph:2,quote:"40 boardings",reason:"The unit is named."}));
+  raw.facts = [{kind:"supported",paragraph:2,quote:"40 boardings",reason:"The record names boardings.",evidence:{paragraph:1,quote:"40 boardings"}}];
+  const input = {draft,source:{name:"Bus log",text:"40 boardings"},genre:"Report"};
+  const read = (genre, facts) => readArticle({...input,genre},()=>JSON.stringify({...raw,facts}));
+  const checked = await read("Report",raw.facts);
+  assert.equal(checked.facts[0].quote, lead);
+  assert.equal(checked.facts[0].kind,"fact-to-check");
+  assert.equal(checked.facts[0].evidence,undefined);
+  assert.equal(checked.facts[1].kind,"source-match");
+  const reported = {paragraph:1,quote:"twice as many riders",kind:"unconfirmed",reason:"Transfers may repeat."};
+  assert.equal((await read("Report",[reported,...raw.facts])).facts.length,2);
+  assert.equal((await read("Fiction or satire",[])).facts.length,0);
+  assert.equal((await readArticle({...input,draft:"Could it carry twice as many riders?\n\n40 boardings"},()=>JSON.stringify({...raw,facts:[]}))).facts.length,0);
+});
+
+test("provider label casing leaves exact ratings and evidence intact, without accepting invented scores", async () => {
+  const raw = reply();
+  ["strong","MIXED","limited","not applicable"," insufficient evidence "].forEach((rating,i)=>{raw.profile[i].rating=rating;});
+  const run = () => readArticle({draft,source}, () => JSON.stringify(raw));
+  assert.deepEqual((await run()).profile.map(p=>p.rating),["Strong","Mixed","Limited","Not applicable","Insufficient evidence"]);
+  raw.profile[0].rating = 83;
+  await assert.rejects(run);
+  raw.profile[0].rating = "almost strong";
+  await assert.rejects(run);
+  raw.profile[0].rating = "strong";
+  raw.profile[0].quote = "words absent from the draft";
+  await assert.rejects(run);
+});
+
+test("whole-story evidence uses two distinct exact paragraphs and respects the selected genre", async () => {
+  const story = "A bell rings.\n\nThe crowd waits.\n\nA second bell releases them.";
+  const raw = reply();
+  raw.profile.forEach(r => Object.assign(r, {paragraph:2,quote:"crowd waits"}));
+  raw.facts = [];
+  const passages = [{paragraph:1,quote:"A bell rings."},{paragraph:3,quote:"A second bell releases them."}];
+  async function read(pair) {
+    return readArticle({draft:story, genre:"Feature or review"}, request => {
+      const payload = JSON.parse(request.userPrompt);
+      assert.deepEqual(payload.draft.map(p=>p.text), story.split("\n\n"));
+      assert.equal(payload.genre, "Feature or review");
+      return JSON.stringify({...raw,structure:{passages:pair, reason:"The ending explains why the first bell drew a crowd."}});
+    });
+  }
+  const result = await read(passages);
+  assert.equal(result.genre, "Feature or review");
+  assert.deepEqual(result.structure.passages.map(p=>story.slice(p.start,p.end)), passages.map(p=>p.quote));
+  for (const invalid of [[passages[0],passages[0]], [passages[0],{paragraph:3,quote:"invented"}], null]) {
+    const result = await read(invalid);
+    assert.equal(result.structure, null);
+    assert.equal(result.profile.length, 5);
+  }
+});
+
 test("each recorded service-notice response keeps advice distinct and gives the hours and route their own evidence", async () => {
   for (const facts of guideFacts) {
     const reading = await readArticle(guide.input, async () => JSON.stringify({...guide.reply, facts}));

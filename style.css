@@ -452,31 +452,14 @@ textarea:focus {
 /* The writing desk and its passage notes */
 [hidden] { display: none !important; }
 .draft-panel h2 label { font: inherit; }
-.draft-panel .char-count { text-align: right; }
+.draft-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem 1rem; margin:.4rem 0 1rem; }
+.draft-meta .char-count { margin:0; text-align:left; }
+.draft-meta label { display:flex; align-items:center; gap:.5rem; margin:0; color:var(--text-muted); font:.85rem var(--font-sans); }
+.draft-meta select { width:auto; max-width:100%; min-height:2.5rem; padding:.3rem .5rem; font:inherit; }
 .draft-panel .form-help { margin: .25rem 0 .8rem; }
 .draft-panel .status { margin: .65rem 0 0; }
 .draft-panel .status:empty { margin: 0; }
-#example-button { margin-left: 1rem; min-height: 44px; font-weight: 600; }
-.worked-example {
-  inset: 0;
-  max-width: min(54rem, calc(100% - 2rem));
-  max-height: 90dvh;
-  padding: clamp(1.2rem, 4vw, 2.2rem);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  color: var(--text);
-  background: var(--bg);
-}
-.worked-example::backdrop { background: rgba(20, 36, 30, .46); }
-.example-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .3rem 1rem; }
-.example-top span, .worked-example > a { color: var(--accent); font: 600 .87rem var(--font-sans); }
-.example-top .link-button { margin: 0; min-height: 44px; }
-.worked-example h2 { margin: .4rem 0 1rem; font: 500 clamp(1.8rem, 4vw, 2.75rem)/1.12 var(--font-serif); }
-.worked-example .writing-note { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: .5rem 1.5rem; }
-.worked-example .writing-note > * { grid-column: 2; margin: 0; }
-.worked-example .writing-note > .note-passage { grid-column: 1; grid-row: 1 / span 5; }
-.worked-example .writing-note h3 { color: var(--accent); font-size: 1.08rem; }
-.worked-example .excerpt { margin: 0; line-height: 1.65; }
+.example-link { display:inline-flex; align-items:center; margin-inline:1rem; min-height:44px; font:600 .96rem var(--font-sans); color:var(--accent); text-underline-offset:.2em; }
 .review-options { border-top: 1px solid var(--border); padding: .9rem 0; }
 .review-options > summary { cursor: pointer; color: var(--accent); font: 600 1rem var(--font-sans); }
 .review-options[open] > summary { margin-bottom: 1rem; }
@@ -517,8 +500,6 @@ textarea:focus {
 
 /* Responsive */
 @media (max-width: 600px) {
-  .worked-example .writing-note { display: flex; flex-direction: column; gap: .85rem; }
-  .worked-example .note-passage { order: -1; }
   .site-title { font-size: 1.8rem; }
   .container { padding: 0 1rem; }
   .result-content { padding: 1rem 1.25rem; }
@@ -555,6 +536,18 @@ textarea:focus {
 .fact-state { flex-shrink: 0; }
 .fact-state.unchecked, .fact-status.incomplete { color: #755014; }
 .fact-state.contradicted, .fact-status.has-conflict { color: #873b26; }
-.profile-genre { margin: .4rem 0; color: var(--text-muted); font-size: .9rem; }
+.reading-scope, .passage-location { color:var(--text-muted); font:.85rem/1.5 var(--font-sans); }
+.passage-location { display:block; margin-top:.65rem; }
+.genre-guide { margin:.55rem 0; }
+.genre-guide summary { color:var(--accent); cursor:pointer; font:.94rem var(--font-sans); }
+.genre-guide p { margin:.5rem 0; }
+.genre-guide .link-button { margin:0; padding:.1rem 0; }
+.review-formats { align-items:center; flex-wrap:wrap; }
+.review-formats .scale-switch { display:inline-flex; align-items:center; gap:.35rem; width:auto; min-height:44px; margin:0 .25rem; color:var(--text-muted); font:.85rem var(--font-sans); }
+.scale-switch input { margin:0; width:1.1rem; height:1.1rem; accent-color:var(--accent); }
+.structure-note > p { max-width:65ch; }
+.structure-passage { margin:.65rem 0; }
+.structure-passage .link-button { margin:0; padding:.25rem 0; }
+.structure-passage blockquote { margin-top:.15rem; }
 .article-passages .writing-note { margin-top: .5rem; }
 @media (max-width: 34rem) { .fact-link { flex-direction: column; gap: .1rem; } .fact-status { display: block; margin-left: 1.1rem; } }

@@ -72,6 +72,21 @@
   letter-spacing: -.035em;
 }
 .editor-main .draft-panel { margin-top: 1rem; }
+.article-lesson { max-width:51rem; }
+.lesson-parent { display:inline-block; margin-bottom:1rem; font:.9rem var(--font-sans); }
+.tutorial-choices { margin:1.5rem 0 2.2rem; }
+.tutorial-choices a { padding:1rem 1.15rem; border:1px solid var(--border); border-radius:.35rem; background:var(--surface); }
+.tutorial-choices a:hover { border-color:var(--accent); }
+.story-materials { background:var(--surface); border-block:1px solid var(--border); margin:1.4rem 0 2rem; }
+.story-source { padding:.8rem 1rem; }
+.story-source + .story-source { border-top:1px solid var(--border); }
+.story-source summary { cursor:pointer; color:var(--accent); font:600 1rem/1.45 var(--font-sans); }
+.story-source small { margin-inline-start:.5rem; color:var(--text-muted); font-weight:400; white-space:nowrap; }
+.story-source label, .story-source h2 { display:block; margin:.8rem 0 .3rem; font:600 .92rem var(--font-sans); }
+.story-source textarea { font:1rem/1.65 var(--font-serif); }
+.story-source p { max-width:65ch; white-space:pre-line; }
+.story-reading { max-width:46rem; }
+.lesson-actions { margin:1.7rem 0; }
 .guide-page { color: #20312b; }
 .guide-main {
   width: min(100% - 3rem, 60rem);

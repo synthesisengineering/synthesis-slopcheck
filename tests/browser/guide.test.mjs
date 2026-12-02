@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { libraryStory } from "../../library-reading.mjs";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
@@ -44,6 +45,111 @@ async function openGuide(t, getReply) {
   const submit = page.getByRole("button", { name: "Review my draft", exact: true });
   return {page,draft,submit};
 }
+
+test("the editor's full-article example opens a usable offline reading without replacing a reporter's draft", async t => {
+  const {browser, url} = await openSite(t);
+  const context = await browser.newContext({viewport:{width:360,height:800}});
+  const requests = [];
+  context.on("request", request => { if (request.method() === "POST") requests.push(request.url()); });
+  const editor = await context.newPage();
+  await editor.goto(url);
+  const original = editor.getByRole("textbox", {name:"Your draft"});
+  await original.fill("Copy still being reported.");
+  const popup = context.waitForEvent("page");
+  await editor.getByRole("link", {name:"Explore a full article review"}).click();
+  const page = await popup;
+  const selection = () => page.getByLabel("Practice draft").evaluate(field => field.value.slice(field.selectionStart, field.selectionEnd));
+  await page.getByRole("button", {name:"Find paragraph 2", exact:true}).click();
+  assert.match(await selection(), /twice as many people/);
+  await page.getByRole("button", {name:"Find paragraph 5", exact:true}).click();
+  assert.match(await selection(), /made two entries/);
+  const engagement = page.locator(".quality-row").filter({hasText:"Engagement"});
+  await engagement.locator("summary").click();
+  await engagement.getByRole("button",{name:"Find in draft"}).click();
+  assert.match(await selection(), /brass key/);
+  assert.equal(await engagement.locator(".quality-word").innerText(),"Strong");
+  await page.getByLabel("Show scale positions").check();
+  assert.equal(await engagement.locator(".quality-word").innerText(),"Strong (3/3)");
+  await page.getByRole("button",{name:"Radar chart"}).click();
+  assert.deepEqual(await page.locator(".radar-rating").allTextContents(),["Strong (3/3)","Strong (3/3)","Strong (3/3)","Mixed (2/3)","Strong (3/3)"]);
+  await page.getByText("Reading as feature or review",{exact:true}).click();
+  await page.getByRole("button",{name:"Contribution",exact:true}).click();
+  assert.ok(await page.locator(".quality-row").filter({hasText:"Contribution"}).locator("mark").isVisible());
+  await page.locator(".fact-panel > summary").click();
+  const unsupported = page.locator(".fact-link").filter({hasText:"twice as many people"});
+  await unsupported.click();
+  const card = page.locator(".writing-note:visible");
+  await card.getByRole("button",{name:"Keep as written"}).click();
+  assert.match(await unsupported.innerText(), /Insufficient evidence/);
+  await card.getByRole("button",{name:"Edit passage"}).click();
+  await card.getByRole("textbox").fill("coincided with twice as many gate entries");
+  await card.getByRole("button",{name:"Save edit to draft"}).click();
+  assert.match(await page.getByLabel("Practice draft").inputValue(), /coincided with twice as many gate entries/);
+  assert.equal(await page.locator(".structure-note").count(),0);
+  assert.equal(await page.locator(".quality-row").count(),0);
+  await page.getByRole("button",{name:"Restart practice review"}).click();
+  await page.getByText("Original draft and review restored.",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Practice draft").inputValue(), libraryStory.input.draft);
+  assert.equal(await page.locator(".quality-row").count(),5);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  assert.equal(await original.inputValue(),"Copy still being reported.");
+  assert.deepEqual(requests,[]);
+});
+
+test("a reporter's own complete story reaches sponsored review, with genre, record and ending intact", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  let posted;
+  await page.route("**/api/review", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    posted = route.request().postDataJSON();
+    await route.fulfill({json:{text:JSON.stringify(libraryStory.reply)}});
+  });
+  await page.goto(url);
+  await page.getByRole("textbox",{name:"Your draft"}).fill(libraryStory.input.draft);
+  assert.match(await page.locator("#char-count").innerText(), /9 paragraphs/);
+  await page.getByLabel("Article type").selectOption("Feature or review");
+  await page.locator("#source-summary").click();
+  await page.getByLabel("Name of the record").fill(libraryStory.input.source.name);
+  await page.getByLabel("Passage from the record").fill(libraryStory.input.source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByText("All 9 submitted paragraphs included in the reading",{exact:true}).waitFor();
+  assert.deepEqual(posted,libraryStory.input);
+  assert.equal(await page.locator(".quality-row").count(),5);
+  await page.getByText("Across the article",{exact:true}).click();
+  await page.getByRole("button",{name:"Find paragraph 5",exact:true}).click();
+  assert.ok(await page.getByRole("textbox",{name:"Your draft"}).evaluate(field => field.value.slice(field.selectionStart,field.selectionEnd).includes("made two entries")));
+  await page.locator(".fact-panel > summary").click();
+  assert.equal(await page.locator(".fact-link").count(),3);
+  await page.getByText("Compare the draft and record yourself",{exact:true}).click();
+  await page.getByRole("button",{name:"Find paragraph 8 in draft",exact:true}).click();
+  assert.match(await page.getByRole("textbox",{name:"Your draft"}).evaluate(field=>field.value.slice(field.selectionStart,field.selectionEnd)), /clipboard/);
+});
+
+test("the full article and original record remain readable without scripts", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({javaScriptEnabled:false});
+  await page.goto(url + "/article-example.html");
+  await page.getByText("Read the complete practice article",{exact:true}).click();
+  const paragraphs = await page.locator("#original-story p").allTextContents();
+  assert.equal(paragraphs.join("\n\n"),libraryStory.input.draft);
+  await page.getByText("Read the original reporting record",{exact:true}).click();
+  assert.equal((await page.locator("#original-record p").allTextContents()).join("\n\n"),libraryStory.input.source.text);
+});
+
+test("unassessed dimensions keep their words and their gap with scale positions on", async t => {
+  const {page,submit} = await openGuide(t, () => ({
+    ...guide.reply, profile:guide.reply.profile.map(row => row.id === "contribution" ? {...row,rating:"Insufficient evidence"} : row),
+  }));
+  await submit.click();
+  await page.getByLabel("Show scale positions").check();
+  const row = page.locator(".quality-row").filter({hasText:"Contribution"});
+  assert.equal(await row.locator(".quality-word").innerText(),"Insufficient evidence");
+  await page.getByRole("button",{name:"Radar chart"}).click();
+  assert.equal(await page.locator(".radar-profile").count(),0);
+  assert.equal(await page.locator(".radar-dot").count(),4);
+  assert.ok(await page.getByText(/Contribution — Insufficient evidence/).last().isVisible());
+});
 
 test("a reporter can learn, rehearse a review and return to an untouched draft", async t => {
   const {browser, url} = await openSite(t);

@@ -1,4 +1,4 @@
-import { ratings } from "./article-review.mjs";
+import { genreGuides, ratings } from "./article-review.mjs";
 import { currentFinding, paragraphs } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
 
@@ -18,11 +18,16 @@ function svgNode(tag, attrs, text) {
   return node;
 }
 
-function radar(profile) {
+function ratingLabel(word, positions) {
+  const position = ratings.indexOf(word) + 1;
+  return positions && position ? word + " (" + position + "/3)" : word;
+}
+
+function radar(profile, positions) {
   const figure=el("figure",null,"quality-chart");
   const svg=svgNode("svg",{viewBox:"28 -4 344 226",role:"img","aria-labelledby":"radar-title radar-desc"});
   svg.append(svgNode("title",{id:"radar-title"},"Writing quality profile"),svgNode("desc",{id:"radar-desc"},
-    profile.map(row=>row.label+" — "+row.rating).join(". ")));
+    profile.map(row=>row.label+" — "+ratingLabel(row.rating, positions)).join(". ")));
   const center=[200,110], radius=62;
   const point=(index,level)=>{
     const angle=2*Math.PI*index/profile.length-Math.PI/2;
@@ -48,7 +53,7 @@ function radar(profile) {
     if(p) svg.append(svgNode("circle",{class:"radar-dot",cx:p[0],cy:p[1],r:3.6}));
     const [x,y,anchor]=labels[i];
     svg.append(svgNode("text",{class:"radar-label",x,y,"text-anchor":anchor},row.label));
-    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? row.rating : "Unrated"));
+    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? ratingLabel(row.rating, positions) : "Unrated"));
   });
   const gaps=profile.filter(r=>!ratings.includes(r.rating));
   const caption=["Rings from the center outward: Limited, Mixed, Strong.",...gaps.map(r=>r.label+" — "+r.rating+".")];
@@ -56,21 +61,37 @@ function radar(profile) {
   return figure;
 }
 
-function quality(profile, textarea, genre, openFact) {
+function findPassage(textarea, passage) {
+  for (let parent = textarea.parentElement; parent; parent = parent.parentElement) {
+    if (parent.tagName === "DETAILS") parent.open = true;
+  }
+  textarea.focus();
+  textarea.setSelectionRange(passage.start, passage.end);
+}
+
+function quality(reading, textarea, openFact) {
+  const {profile, genre} = reading;
   const box=el("details",null,"review-profile review-section"); box.open=true;
   box.append(el("summary","Quality profile"));
   const formats=el("div",null,"review-formats");
   formats.setAttribute("role","group"); formats.setAttribute("aria-label","Quality profile format");
   const text=button("Ratings"), chart=button("Radar chart");
   const rows=el("div",null,"quality-rows");
+  const labels = [];
+  const details = new Map();
   for (const row of profile) {
     const detail=el("details",null,"quality-row");
     const heading=el("summary");
-    heading.append(el("span",row.label),el("span",row.rating,"quality-word"));
+    const word = el("span",row.rating,"quality-word");
+    labels.push(word);
+    details.set(row.id, detail);
+    heading.append(el("span",row.label),word);
     const quote=el("blockquote",null,"quality-quote"); quote.append(el("mark",row.quote));
     const jump=button("Find in draft","link-button");
-    jump.addEventListener("click",()=>{textarea.focus(); textarea.setSelectionRange(row.start,row.end);});
-    detail.append(heading,quote,el("p",row.reason),jump);
+    jump.addEventListener("click",()=>findPassage(textarea,row));
+    if (reading.paragraphCount > 1) detail.append(heading, el("small","Paragraph " + row.paragraph,"passage-location"));
+    else detail.append(heading);
+    detail.append(quote,el("p",row.reason),jump);
     if (row.relatedFact) {
       const verification = button("Review this claim in Fact check","link-button");
       verification.addEventListener("click",()=>openFact(row.relatedFact));
@@ -78,14 +99,42 @@ function quality(profile, textarea, genre, openFact) {
     }
     rows.append(detail);
   }
-  const shape=radar(profile);
+  const scale = el("label", null, "scale-switch");
+  const positions = el("input"); positions.type = "checkbox";
+  scale.append(positions, " Show scale positions");
+  let shape=radar(profile, false);
+  positions.addEventListener("change", () => {
+    profile.forEach((row, i) => { labels[i].textContent = ratingLabel(row.rating, positions.checked); });
+    const updated = radar(profile, positions.checked);
+    updated.hidden = shape.hidden;
+    shape.replaceWith(updated);
+    shape = updated;
+  });
   function select(useChart) {
     text.setAttribute("aria-pressed",String(!useChart)); chart.setAttribute("aria-pressed",String(useChart));
     rows.hidden=useChart; shape.hidden=!useChart;
   }
   text.addEventListener("click",()=>select(false)); chart.addEventListener("click",()=>select(true));
-  formats.append(text,chart);
-  box.append(el("p","Article type · " + genre,"profile-genre"), formats, rows, shape);
+  formats.append(text,chart,scale);
+  const guide = genreGuides[genre];
+  const purpose = el("details", null, "genre-guide");
+  purpose.append(el("summary", "Reading as " + genre.toLowerCase()), el("p", guide.question));
+  const priorities = el("p", "Start with ");
+  [guide.first, guide.next].forEach((id, i) => {
+    if (i) priorities.append(" and ");
+    const row = profile.find(item => item.id === id);
+    const show = button(row.label, "link-button");
+    show.addEventListener("click", () => {
+      select(false);
+      const detail = details.get(id);
+      detail.open = true;
+      detail.querySelector("summary").focus();
+    });
+    priorities.append(show);
+  });
+  priorities.append(". Each rating has its own evidence.");
+  purpose.append(priorities);
+  box.append(purpose, formats, rows, shape);
   select(false);
   return box;
 }
@@ -104,29 +153,46 @@ function manualReview(textarea, recordText) {
     if (recordText) body.append(el("h4", "Reporting record"), el("blockquote", recordText, "excerpt"));
     for (const [i, passage] of paragraphs(textarea.value).entries()) {
       const jump = button("Find paragraph " + (i + 1) + " in draft", "link-button");
-      jump.addEventListener("click", () => {
-        textarea.focus();
-        textarea.setSelectionRange(passage.start, passage.start + passage.text.length);
-      });
+      jump.addEventListener("click", () => findPassage(textarea, {
+        start:passage.start, end:passage.start + passage.text.length,
+      }));
       body.append(el("p", passage.text), jump);
     }
   });
   return panel;
 }
 
-export function showArticle(container, reading, textarea, onEdit) {
+function structureNote(structure, textarea) {
+  const panel = el("details", null, "review-section structure-note");
+  panel.append(el("summary", "Across the article"), el("p", structure.reason));
+  for (const passage of structure.passages) {
+    const line = el("div", null, "structure-passage");
+    const jump = button("Find paragraph " + passage.paragraph, "link-button");
+    jump.addEventListener("click", () => findPassage(textarea, passage));
+    line.append(jump, el("blockquote", passage.quote, "quality-quote"));
+    panel.append(line);
+  }
+  return panel;
+}
+
+export function showArticle(container, reading, textarea, onEdit, {expandStructure = false} = {}) {
   container.replaceChildren();
-  const profile=quality(reading.profile,textarea,reading.genre,openFact);
+  const profile=quality(reading,textarea,openFact);
+  const structure = reading.structure && structureNote(reading.structure, textarea);
+  if (structure) structure.open = expandStructure;
+  const scopeLine = el("p", reading.paragraphCount === 1 ? "1 paragraph submitted" :
+    "All " + reading.paragraphCount + " submitted paragraphs included in the reading", "reading-scope");
   const facts=el("details",null,"review-section fact-panel");
   const summary=el("summary"), status=el("span",null,"fact-status");
   summary.append(el("span","Fact check")," ",status);
   let scope = "No independent source was checked. Add a reporting record to verify a claim.";
   if (reading.sourceName) scope = reading.factCheckIncomplete
     ? "Check the passages against “" + reading.sourceName + "”. Other details in the draft may also need checking."
-    : "Compared with your record, “" + reading.sourceName + "”.";
+    : "Selected claims compared with “" + reading.sourceName + "”. Other claims may still need checking.";
   const list=el("ul",null,"fact-list");
   facts.append(summary,el("p",scope),list);
-  const manual = reading.factCheckIncomplete ? manualReview(textarea, reading.recordText) : null;
+  const manual = reading.factCheckIncomplete || (reading.sourceName && reading.paragraphCount > 1)
+    ? manualReview(textarea, reading.recordText) : null;
   if (manual) facts.append(manual);
   const notes=el("div",null,"article-passages"); notes.id="article-passages";
   const title=el("h3","Passages to review"); title.tabIndex=-1;
@@ -173,11 +239,15 @@ export function showArticle(container, reading, textarea, onEdit) {
   selectNote=showWritingNotes(notes,textarea.value,reading.findings,{textarea,recordText:reading.recordText,paginate:true,
     onDecision:updateFacts,onEdit:()=>{
       if (manual) manual.open = false;
+      structure?.remove();
+      scopeLine.textContent = "These notes refer to the submitted version.";
       profile.replaceChildren(el("summary","Quality profile"),el("p","The draft has changed. Review it again for current ratings."));
       profile.open=true;
       updateFacts(); onEdit();
     }});
   updateFacts();
-  container.append(facts,profile);
+  container.append(scopeLine, facts);
+  if (structure) container.append(structure);
+  container.append(profile);
   if(reading.findings.length) container.append(title,notes);
 }

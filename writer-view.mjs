@@ -14,12 +14,8 @@ function button(label) {
 }
 
 // Model text and draft excerpts are always text nodes, even when they contain HTML.
-function excerpt(draft, { start, end, quote }, wholeDraft) {
+function excerpt(draft, { start, end, quote }) {
   const block = element("blockquote", "", "excerpt");
-  if (wholeDraft) {
-    block.append(draft.slice(0, start), element("mark", quote), draft.slice(end));
-    return block;
-  }
   if (!quote) {
     block.textContent = "Passage removed.";
     return block;
@@ -37,7 +33,7 @@ function excerpt(draft, { start, end, quote }, wholeDraft) {
   return block;
 }
 
-export function showWritingNotes(container, draft, findings, { textarea, onEdit, onDecision, paginate = false, wholeDraft = false, recordText = "" } = {}) {
+export function showWritingNotes(container, draft, findings, { textarea, onEdit, onDecision, paginate = false, recordText = "" } = {}) {
   container.replaceChildren();
   const refreshCards = [];
   for (const item of findings) {
@@ -120,7 +116,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
         reconsider.hidden = edited || pending;
         controls.hidden = (pending && item.kind !== "viewpoint") || !editor.hidden;
       }
-      passage.replaceChildren(excerpt(draft, item, wholeDraft));
+      passage.replaceChildren(excerpt(draft, item));
       if (item.evidence) passage.prepend(element("strong", item.kind === "advice" ? "Your advice" : "Your passage"));
       if (edited && !item.kind) heading.textContent += " · Edited in draft";
       reason.hidden = edited && !item.kind;
