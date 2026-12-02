@@ -11,7 +11,7 @@ from scripts.prepare_pages import prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ("about.html", "tutorial.html", "quality-profile.html", "faq.html", "index.html")
+PAGES = ("about.html", "tutorial.html", "article-example.html", "quality-profile.html", "faq.html", "index.html")
 
 
 class PageLinks(HTMLParser):
@@ -73,3 +73,5 @@ class LearningSiteTest(unittest.TestCase):
                             self.assertIn(url.fragment, pages[target].ids)
             self.assertTrue((public / "footbridge-reading.mjs").is_file())
             self.assertTrue(reaches_container("footbridge-reading.mjs"))
+            self.assertTrue((public / "library-reading.mjs").is_file())
+            self.assertTrue(reaches_container("library-reading.mjs"))

@@ -44,7 +44,8 @@ export function parsedReview(raw, required = "findings") {
   } catch {
     throw new UnreadableReview("The provider returned an unreadable review.");
   }
-  if (!Array.isArray(reply?.[required])) throw new UnreadableReview("Missing " + required + ".");
+  if (!reply || typeof reply !== "object" || Array.isArray(reply)) throw new UnreadableReview("The provider returned an unreadable review.");
+  if (required && !Array.isArray(reply[required])) throw new UnreadableReview("Missing " + required + ".");
   return reply;
 }
 
@@ -163,6 +164,23 @@ function factualQuestion(passage, hasRecord) {
   return { ...passage, original: passage.quote, kind: "fact-to-check", title: "Fact to check", decision: "open",
     reason: hasRecord ? "Compare this claim with the reporting record before changing the draft."
       : "To check this claim, add a source under Compare with a reporting record." };
+}
+
+// A reviewer can check the underlying figures yet skip the lead's comparison.
+// This English wording check opens a source question. It supplies no verdict.
+const explicitRatio = /\b(?:(?:twice|half|(?:two|three|four|five|\d+(?:\.\d+)?) times) as (?:many|much|likely)|\d+(?:\.\d+)?\s*(?:%|percent|per cent) (?:more|fewer|less|higher|lower))\b/iu;
+export function uncheckedLeadComparison(lines, findings) {
+  for (const line of lines.slice(0, 3)) {
+    for (const {segment, index} of sentences(line.text)) {
+      if (!explicitRatio.test(segment) || /\?|\b(?:if|could|might|would|wish(?:es|ed)?)\b/iu.test(segment)) continue;
+      const quote = segment.trim();
+      const start = line.start + index + segment.indexOf(quote);
+      const passage = {quote, start, end:start + quote.length};
+      if (findings.some(note => overlaps(note, passage))) continue;
+      return {...factualQuestion(passage, true), reason:"This comparison has no source finding yet. Check what was measured, over which periods, and whether the record supports the conclusion."};
+    }
+  }
+  return null;
 }
 
 function adjacentTimeClaims(lines, views, hasRecord) {
@@ -488,20 +506,6 @@ export function editorialRecord(reading) {
       };
     }),
   };
-}
-
-// The example's editorial note is prepared in advance. Each visit gets its own decisions.
-export function libraryExample() {
-  const draft = "Longer Thursday hours brought twice as many people to the library.\n\n" +
-    "The gate counted 24 entries on the first late Thursday and 12 the Thursday before. " +
-    "A reader who stepped out for dinner and came back counted twice.";
-  const passage = locate(paragraphs(draft), { paragraph: 1, quote: "brought twice as many people" });
-  return { draft, findings: [{
-    ...passage,
-    title: "What did the gate count?",
-    reason: "A reader who came back counted twice. The figures establish a rise in entries. They leave open how many different people came and why the count rose.",
-    revision: "Name what the gate counted, or keep the claim if your reporting supports it.",
-  }] };
 }
 
 // These are prompts to inspect specific English expressions at a writer's request.

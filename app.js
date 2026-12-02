@@ -1,7 +1,7 @@
 import { readArticle } from "./article-review.mjs";
 import { showArticle } from "./article-view.mjs";
 import "./providers.js";
-import { editorialRecord, checkWording, libraryExample, UnreadableReview } from "./writer-review.mjs";
+import { editorialRecord, checkWording, paragraphs, UnreadableReview } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
 
 const MANIFEST_URL =
@@ -55,8 +55,6 @@ function init() {
     content: $("content"),
     charCount: $("char-count"),
     analyzeButton: $("analyze-button"),
-    exampleButton: $("example-button"),
-    exampleDialog: $("worked-example"),
     retryButton: $("retry-review"),
     detailedButton: $("detailed-button"),
     localButton: $("local-button"),
@@ -243,18 +241,23 @@ function setupKeyPersistence() {
 
 // ---------- Character count and URL-hash content prefill ----------
 
+function updateDraftCount() {
+  const value = el.content.value;
+  const words = value.trim() ? value.trim().split(/\s+/u).length : 0;
+  const count = paragraphs(value).length;
+  el.charCount.textContent = words.toLocaleString() + (words === 1 ? " word" : " words") +
+    (count ? " · " + count.toLocaleString() + (count === 1 ? " paragraph" : " paragraphs") : "");
+}
+
 function setupCharCount() {
-  const update = () => {
-    el.charCount.textContent = el.content.value.length.toLocaleString();
-  };
   el.content.addEventListener("input", () => {
     if (activeRun || !el.resultSection.hidden) {
       abandonReview();
       setStatus("Draft changed. Review it again when you’re ready.");
     }
-    update();
+    updateDraftCount();
   });
-  update();
+  updateDraftCount();
 
   if (window.location.hash && window.location.hash.startsWith("#content=")) {
     try {
@@ -262,7 +265,7 @@ function setupCharCount() {
       const decoded = decodeURIComponent(encoded);
       if (decoded && !el.content.value) {
         el.content.value = decoded;
-        update();
+        updateDraftCount();
         history.replaceState(null, "", window.location.pathname + window.location.search);
       }
     } catch (e) {
@@ -357,12 +360,6 @@ function writeSkillCacheToStorage(payload) {
 function setupAnalyze() {
   el.analyzeButton.addEventListener("click", () => runAnalysis("writing"));
   el.retryButton.addEventListener("click", () => runAnalysis("writing"));
-  el.exampleButton.addEventListener("click", () => {
-    const { draft, findings } = libraryExample();
-    showWritingNotes($("example-notes"), draft, findings, { wholeDraft: true });
-    el.exampleDialog.showModal();
-    $("example-heading").focus();
-  });
   el.detailedButton.addEventListener("click", () => runAnalysis("detailed"));
   el.localButton.addEventListener("click", () => runAnalysis("wording"));
 }
@@ -395,7 +392,7 @@ function showWordingNotes(findings) {
   showWritingNotes(el.result, el.content.value, findings, {
     textarea: el.content,
     onEdit: () => {
-      el.charCount.textContent = el.content.value.length.toLocaleString();
+      updateDraftCount();
       setStatus("Edit saved to your draft.");
     },
   });
@@ -491,7 +488,7 @@ async function runAnalysis(kind) {
         $("record-scope").textContent = scope.join(" ");
       }
       showArticle(el.result,review,el.content,()=>{
-        el.charCount.textContent = el.content.value.length.toLocaleString();
+        updateDraftCount();
         el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
         setStatus("Edit saved to your draft.");
       });

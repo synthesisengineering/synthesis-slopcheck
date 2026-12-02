@@ -2,7 +2,7 @@
 
 Synthesis SlopCheck is an open-source editorial review for journalists, editors and writers. Paste a draft to see what a reader can learn from it, inspect the passage behind a finding and choose what to change or keep. A site operator can sponsor reviews with a server-side credential. Each installation serves the same MIT-licensed code. Operators can give staff and partner sites independent credentials, daily limits and usage counts.
 
-The quality judgment applies the same editorial questions whether you wrote alone or used AI. The website includes an introduction, a practice review of a footbridge guide that runs without a provider request, and an illustrated guide to the five dimensions. [Try the website](https://tools.synthesiswriting.org/slopcheck/) · [About SlopCheck](about.html) · [Tutorial](tutorial.html) · [Quality profile](quality-profile.html) · [FAQ](faq.html)
+The quality judgment applies the same editorial questions whether you wrote alone or used AI. Try a complete reported feature or a short footbridge guide in your browser. Both examples include a reporting record and use the editor’s real review controls. [Try the website](https://tools.synthesiswriting.org/slopcheck/) · [About SlopCheck](about.html) · [Tutorial](tutorial.html) · [Quality profile](quality-profile.html) · [FAQ](faq.html)
 
 **Support the open-source work:** https://github.com/sponsors/rajivpant (voluntary, any amount, not a gate on anything).
 
@@ -10,9 +10,9 @@ The quality judgment applies the same editorial questions whether you wrote alon
 
 Paste your writing and select **Review my draft**. The free review takes one provider request. Each note highlights words from your draft, explains their effect on a reader, and offers a specific edit or a question only you can answer. **Edit passage** changes those words when you save. **Keep as written** records your choice for the current review. An exact quote must match once in its numbered paragraph to become a note.
 
-The quality profile shows five word ratings with the exact passage and reason behind each. Open **Radar chart** for an overview. Open **Fact check** to inspect a claim and its source or see what still needs verification. An optional named reporting record supports direct comparisons.
+The quality profile shows five word ratings with the exact passage and reason behind each. **Show scale positions** reveals their three ordered bands. Open **Radar chart** for an overview or **Reading as** for the first questions to ask of this article type. Where two paragraphs qualify or illuminate each other, **Across the article** links to both. **Fact check** reviews selected claims and can compare them with a named reporting record you supply.
 
-**Try an example** opens a prewritten editorial note without sending your draft. Compare the library’s gate counts with the claim in its lead. Edit or keep the highlighted words, then return to your own draft.
+**Explore a full article review** opens a separate practice copy of a nine-paragraph feature. Follow the gate count from the lead to its qualification, find the detail worth keeping in the closing scene, then edit or keep a passage. The example uses a purpose-written editorial reading and sends no draft to a provider. The [short footbridge tutorial](tutorial.html#short-guide) replays a saved model reading.
 
 When a provider cannot complete your review, the page explains what happened, keeps your draft in the tab and offers a retry. Under **Review options** you can separately choose **Check wording on this device**, which looks for a limited set of English phrases.
 
