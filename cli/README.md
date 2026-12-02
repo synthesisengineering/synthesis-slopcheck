@@ -65,9 +65,9 @@ python3 cli/slopcheck.py https://example.com/article
 Choose a specific model:
 
 ```sh
-python3 cli/slopcheck.py --provider anthropic --model claude-opus-4-7 article.md
-python3 cli/slopcheck.py --provider openai --model gpt-5.5 article.md
-python3 cli/slopcheck.py --provider google --model gemini-3.1-pro-preview article.md
+python3 cli/slopcheck.py --provider anthropic --model claude-opus-5-5 article.md
+python3 cli/slopcheck.py --provider openai --model gpt-6.2-sol article.md
+python3 cli/slopcheck.py --provider google --model gemini-4-hydrogen article.md
 ```
 
 Save output to a file:
@@ -97,7 +97,7 @@ python3 cli/slopcheck.py --mode full-response chat-transcript.md
 The CLI uses the same orchestrator strategy as the web app:
 
 - **Single-pass** when the full methodology fits in the model's context (most modern models with 1M+ context).
-- **Multi-pass** when context is constrained (Claude Haiku 4.5 with 200K context; GPT-5.4 Mini 400K can be close depending on content length). Each analytical pass runs against a skill subset; a final synthesis pass produces the user-facing analysis.
+- **Multi-pass** when the combined methodology and article exceed the selected model’s input budget. Each pass reads a relevant subset of the methodology before the final analysis.
 
 The CLI tells you which strategy was selected.
 

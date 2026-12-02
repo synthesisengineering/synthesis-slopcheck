@@ -1,6 +1,6 @@
 // Hosted-tier entry point — Cloudflare Pages Function at /api/hosted/analyze.
 //
-// This is the ONLY hosted-tier endpoint. BYOK requests bypass this function
+// This is the integrations proxy. Sponsored article reviews use /api/review. BYOK requests bypass this function
 // entirely and go directly from the browser to the LLM provider.
 //
 // Seven safety layers (matched to workers/hosted-tier-spec.md):
@@ -141,7 +141,7 @@ export async function onRequestPost(context) {
   if (rlCount >= perIpDailyLimit) {
     return jsonResponse(
       {
-        error: `Daily personal limit reached (${perIpDailyLimit} analyses per IP per UTC day). Bring your own API key for unlimited use.`,
+        error: `This network has used its ${perIpDailyLimit} free provider requests for the UTC day.`,
       },
       429
     );

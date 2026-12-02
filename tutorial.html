@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tutorial | Synthesis SlopCheck</title>
+  <meta name="description" content="Follow a reporter’s footbridge guide from draft to source check. Practice keeping or changing a passage with a saved review, without a provider key.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learn.css">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="sitebar">
+    <nav class="bar-inner" aria-label="SlopCheck">
+      <a class="brand" href="index.html">Synthesis SlopCheck</a>
+      <div class="page-links">
+        <a href="about.html">About</a>
+        <a href="tutorial.html" aria-current="page">Tutorial</a>
+        <a href="quality-profile.html">Quality profile</a>
+        <a href="faq.html">FAQ</a>
+      </div>
+      <a href="index.html" class="editor-link">Review a draft</a>
+    </nav>
+  </header>
+  <main id="main" class="guide-main">
+    <div class="lesson-title">
+      <h1>Walk through a review</h1>
+      <p class="lead">A footbridge is closing for one morning. Read the reporter’s guide and the works notice, then try the same decisions you would make before filing.</p>
+      <p class="lesson-jump"><a href="#walkthrough">Follow the walkthrough</a><a href="#practice">Jump to the practice review</a></p>
+    </div>
+    <div class="source-pair">
+      <section class="specimen" aria-labelledby="sample-label">
+        <h2 id="sample-label">Reporter’s draft</h2>
+        <blockquote id="example-draft">Walking across Mill Street on Tuesday morning? Between 7 a.m. and noon, take the signed route along Dock Street. It's step-free. Leave ten minutes earlier than usual.</blockquote>
+      </section>
+      <section class="specimen record" aria-labelledby="record-label">
+        <h2 id="record-label">Works Notice 14, Mill Street footbridge</h2>
+        <blockquote id="example-record"><p>The Mill Street footbridge will close on Tuesday from 7 a.m. until noon.</p><p>The signed route along Dock Street is step-free. Allow ten extra minutes on foot.</p></blockquote>
+      </section>
+    </div>
+    <p class="caption">Both texts were written for this exercise. The practice review replays a saved model response in your browser.</p>
+
+    <section id="walkthrough" class="guide-section" aria-labelledby="steps">
+      <h2 id="steps">Four decisions before filing</h2>
+      <ol class="lesson-steps">
+        <li><div>
+          <h3>Give the editor what you have</h3>
+          <p>In the editor, paste your article under <strong>Your draft</strong>. If you have a record, open <strong>Compare with a reporting record</strong> and add its name and the relevant passage. Choose <strong>Review my draft</strong>. On a sponsored site, the host supplies the key and sends those texts to its selected provider. The site may have a daily allowance.</p>
+        </div></li>
+        <li><div>
+          <h3>Find the words behind a rating</h3>
+          <p>In this reading, <strong>Clarity</strong> is <strong>Mixed</strong>. Open the row and choose <strong>Find in draft</strong>. “Walking across Mill Street” could mean crossing the street at ground level. The notice names the footbridge. Naming it in the opening would tell a pedestrian whether the detour applies to them.</p>
+          <p>Open <strong>Radar chart</strong> to see clarity next to the other four judgments. Return to <strong>Ratings</strong> for the words behind each one. <a href="quality-profile.html">What each dimension measures</a>.</p>
+        </div></li>
+        <li id="compare"><div>
+          <h3>Check the hours and the route separately</h3>
+          <p>Open <strong>Fact check</strong>. Select “Between 7 a.m. and noon” and compare it with the closure in the first paragraph of the notice. Then select the Dock Street detour and check the second paragraph. Confirming the hours leaves the route open for its own decision.</p>
+          <details class="lesson-detail"><summary>Compare the ten-minute advice</summary>
+            <div class="quote-pair"><blockquote><span>Draft</span>Leave ten minutes earlier than usual.</blockquote><blockquote><span>Notice</span><q>Allow ten extra minutes on foot.</q></blockquote></div>
+            <p>The notice gives extra walking time. Leaving earlier is one way to use that information. Keeping the advice makes sense for a reader trying to arrive at the usual time. Using the notice’s wording leaves the departure decision to the reader.</p>
+          </details>
+        </div></li>
+        <li><div>
+          <h3>Make the call</h3>
+          <p>Open the ten-minute passage. Choose <strong>Keep as written</strong> if you stand by the advice. To change it, choose <strong>Edit passage</strong>, enter your wording and choose <strong>Save edit to draft</strong>. After an edit, the old ratings no longer describe the current draft.</p>
+        </div></li>
+      </ol>
+    </section>
+
+    <section id="practice" class="practice-panel" aria-labelledby="practice-title">
+      <h2 id="practice-title" tabindex="-1">Practice on the footbridge guide</h2>
+      <p>Try the chart, compare the notice or edit a sentence using the editor’s own controls. Your choices apply only to this copy. You can start over as often as you like.</p>
+      <button type="button" class="action" id="practice-start" hidden>Start practice review</button>
+      <p id="practice-fallback">The four decisions above give the full walkthrough. In a browser with the interactive review available, you can also try each control here.</p>
+      <div id="practice-workspace" hidden>
+        <label for="practice-draft">Practice draft</label>
+        <textarea id="practice-draft" rows="4" readonly></textarea>
+        <div id="practice-result"></div>
+      </div>
+      <p class="practice-status" role="status" id="practice-status"></p>
+    </section>
+
+    <div class="guide-section lesson-end">
+      <div><h2>Try a different reporting question</h2><p>A library schedule can verify a closing time. What would you need to check the steward’s wish for later hours? <a href="faq.html#fact-check">Read the library example</a>.</p></div>
+      <a class="action" href="index.html">Review your own draft</a>
+    </div>
+  </main>
+  <footer class="guide-footer">
+    <div class="bar-inner">
+      <span>Synthesis SlopCheck</span>
+      <div><a href="https://github.com/synthesisengineering/synthesis-slopcheck">GitHub repository</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/issues/new">Suggest an improvement</a> · <a href="LICENSE">MIT license</a></div>
+    </div>
+  </footer>
+  <script type="module" src="tutorial.mjs"></script>
+</body>
+</html>

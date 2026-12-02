@@ -117,7 +117,7 @@ export default {
       analysis = await callHostedTier({
         env,
         provider: "anthropic",
-        model: "claude-haiku-4-5-20251001",
+        model: "claude-haiku-5-5",
         systemPrompt: buildSystemPrompt(),
         userPrompt: buildUserPrompt(bodyText),
         userContent: bodyText,

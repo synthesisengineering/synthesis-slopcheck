@@ -1,8 +1,8 @@
 // slopcheck: analysis orchestrator.
 //
 // Picks the optimal strategy based on the model's context window:
-// - Single-pass when the full methodology fits (Gemini 2.5 Pro 2M, Claude 1M beta)
-// - Multi-pass when context is constrained (Claude 200K, GPT-5 200K)
+// - Single-pass when the full methodology fits the selected model
+// - Multi-pass when the article and methodology exceed that budget
 //
 // Multi-pass runs analytical passes sequentially, accumulating structured findings.
 // A final synthesis pass combines findings into the user-facing analysis.

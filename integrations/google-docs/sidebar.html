@@ -99,7 +99,7 @@
     </div>
     <div class="row">
       <label for="byok-model">Model</label>
-      <input type="text" id="byok-model" placeholder="claude-sonnet-4-6 / gpt-5.5 / gemini-3.1-pro-preview">
+      <select id="byok-model" disabled><option value="">Provider default</option></select>
     </div>
     <div class="row">
       <label for="byok-key">API key</label>
@@ -118,6 +118,21 @@
   </p>
 
   <script>
+    const providerField = document.getElementById("byok-provider");
+    const modelField = document.getElementById("byok-model");
+    let catalog = {};
+    function refreshModels() {
+      const entry = catalog[providerField.value];
+      modelField.replaceChildren(new Option("Provider default", ""));
+      modelField.disabled = !entry;
+      if (entry) {
+        entry.models.forEach(id => modelField.add(new Option(id, id)));
+        modelField.value = entry.defaultModel;
+      }
+    }
+    providerField.addEventListener("change", refreshModels);
+    google.script.run.withSuccessHandler(models => { catalog = models; refreshModels(); }).getProviderModels();
+
     document.getElementById("analyze").addEventListener("click", () => {
       const btn = document.getElementById("analyze");
       const errEl = document.getElementById("error");
@@ -130,7 +145,13 @@
 
       const provider = document.getElementById("byok-provider").value;
       const key = document.getElementById("byok-key").value.trim();
-      const model = document.getElementById("byok-model").value.trim();
+      const model = modelField.value;
+      if (provider && !key) {
+        errEl.textContent = "Enter a key for the provider you chose.";
+        btn.disabled = false;
+        btn.textContent = "Analyze this document";
+        return;
+      }
 
       google.script.run
         .withSuccessHandler((text) => {

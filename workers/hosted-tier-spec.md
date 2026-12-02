@@ -2,20 +2,20 @@
 
 **Status:** Live in production at `tools.synthesiswriting.org/slopcheck/api/hosted/analyze`.
 **Implementation:** [`/functions/api/hosted/analyze.js`](../functions/api/hosted/analyze.js) — a Cloudflare Pages Function (the original spec called for a standalone Worker; the deployed implementation chose a Pages Function for simpler co-location with the static frontend).
-**Last revised:** 2026-05-21
+This document describes the integrations proxy. The browser’s sponsored article review has a separate credential and an atomic daily quota. See the [installation guide](../hosting/README.md).
 
 ## Purpose
 
-Provide a zero-friction "try it now" hosted tier for users without an API key, using dedicated slopcheck API keys (isolated from other products) behind seven layers of cost protection. This Function is the ONLY hosted-tier entry point; BYOK bypasses it entirely.
+Provide a zero-friction "try it now" hosted tier for users without an API key, using dedicated slopcheck API keys (isolated from other products) behind seven layers of cost protection. Integrations use this endpoint; BYOK bypasses it entirely.
 
 ## Architecture summary
 
 ```
-BYOK path (default):
+Optional BYOK path:
   Browser  ─── direct ──→  LLM provider
   (user's key, no Cloudflare involvement, no rate limits, no input cap)
 
-Hosted-tier path (opt-in):
+Integrations proxy:
   Browser  ──→  Pages Function  ──→  LLM provider
                       ↓
                       Turnstile check (bot resistance)
@@ -41,24 +41,24 @@ Hosted-tier path (opt-in):
 
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `PER_IP_DAILY_LIMIT` | `5` | Analyses per IP per UTC day |
+| `PER_IP_DAILY_LIMIT` | `5` | Successful provider requests per IP per UTC day |
 | `GLOBAL_DAILY_BUDGET_USD` | `25` | Kill switch triggers when daily spend approaches this |
 | `MAX_USER_CONTENT_CHARS` | `200000` | Cap on the user's pasted/uploaded content length (not the assembled methodology prompt) |
 | `ALLOWED_MODELS` | (see below) | Comma-separated allowlist |
 
 **Default model allowlist** (cost-efficient tier only):
 
-- `claude-haiku-4-5`
-- `gpt-5-4-mini`
-- `gemini-3-flash-lite`
+- `claude-haiku-5-5`
+- `gpt-6-luna`
+- `gemini-3.5-flash-lite`
 
-Frontier models (Opus 4.7, GPT-5.5 Pro, Gemini 3.1 Pro) are deliberately NOT on the hosted tier. They are BYOK-only — a real upgrade incentive.
+The integrations proxy has its own model allowlist. The sponsored site operator selects its model independently.
 
 ## Cloudflare KV namespaces
 
 | Namespace | Key format | Value | TTL |
 |-----------|-----------|-------|-----|
-| `slopcheck_hosted_tier` | `rl:<hashed_ip>:<utc_date>` | Integer count (analyses today) | 90,000 sec (~25h) |
+| `slopcheck_hosted_tier` | `rl:<hashed_ip>:<utc_date>` | Successful provider requests today | 90,000 sec (~25h) |
 | `slopcheck_hosted_tier` | `budget:<utc_date>` | Integer cents spent today | 90,000 sec |
 | `slopcheck_hosted_tier` | `killswitch:<utc_date>` | `"1"` if daily budget exceeded | 90,000 sec |
 
@@ -87,7 +87,7 @@ Body:
 1. **Verify Turnstile token.** Reject if invalid.
 2. **Read client IP.** Hash it with `IP_HASH_SALT`.
 3. **Check global kill switch.** If `killswitch:<today>` is set, return `429 Daily community budget reached`.
-4. **Check per-IP rate limit.** Read `rl:<hashed_ip>:<today>`. If ≥ `PER_IP_DAILY_LIMIT`, return `429 Daily personal limit reached. BYOK for unlimited use.`
+4. **Check per-IP rate limit.** Read `rl:<hashed_ip>:<today>`. If it reaches `PER_IP_DAILY_LIMIT`, return HTTP 429. A writing review uses one provider request. A detailed report can use several.
 5. **Validate input size.** If `userContent.length > MAX_USER_CONTENT_CHARS`, return `413 Document too long for hosted tier. BYOK or install locally.`
 6. **Validate model.** If model not in allowlist, return `400 Model not available on hosted tier. BYOK for frontier models.`
 7. **Proxy to provider.** Use the appropriate dedicated key. Same request shape the frontend would send directly in BYOK mode.
@@ -131,7 +131,7 @@ If the Worker's daily kill switch ever fails for any reason, the provider-level 
 
 ## Estimated cost ceiling
 
-Worst case: 100 analyses/day × $0.45/analysis (max cost for largest doc on Haiku 4.5 with full methodology) ≈ $45/day. Daily kill switch at $25/day prevents this. Provider-level monthly caps prevent any cumulative escape.
+The legacy KV counter estimates spending. The sponsored article endpoint enforces its own pre-request daily count in a shared database.
 
 Realistic case: 30 analyses/day average × $0.10/analysis avg ≈ $3/day, ~$90/month.
 

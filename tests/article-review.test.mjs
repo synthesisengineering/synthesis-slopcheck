@@ -1,0 +1,304 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { editorialRecord, setSourceMatch } from "../writer-review.mjs";
+import { onRequest } from "../functions/api/review.js";
+import { readArticle, axes } from "../article-review.mjs";
+import { modelCatalog, callModel } from "../model-api.mjs";
+import { sponsoredReview, reserveDailyReview } from "../hosting/sponsored-review.mjs";
+import { privateUsagePolicy, quotaStatement } from "../hosting/usage.mjs";
+import { runInNewContext } from "node:vm";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+
+const draft = "On Monday the ferry logged 24 crossings.\n\nThe second boat carried the mail.";
+const source = { name: "Monday ledger", text: "Monday: 21 crossings." };
+const ids = ["reader-value", "contribution", "specificity", "clarity", "engagement"];
+function reply() {
+  return { genre: "Report", profile: ids.map((id, i) => ({id, rating: ["Strong","Mixed","Strong","Strong","Limited"][i], paragraph: 2, quote: "carried the mail", reason: "The mail explains why there was a second boat."})), findings: [], facts: [{kind:"contradicted", paragraph:1, quote:"24 crossings", reason:"The ledger gives 21 crossings.", evidence:{paragraph:1, quote:"21 crossings"}}] };
+}
+
+const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
+const guideFacts = JSON.parse(readFileSync(new URL("./footbridge-facts.json", import.meta.url), "utf8"));
+
+test("each recorded service-notice response keeps advice distinct and gives the hours and route their own evidence", async () => {
+  for (const facts of guideFacts) {
+    const reading = await readArticle(guide.input, async () => JSON.stringify({...guide.reply, facts}));
+    const hours = reading.facts.find(note => note.quote.includes("7 a.m."));
+    const route = reading.facts.find(note => note.quote.includes("Dock Street"));
+    const advice = reading.facts.find(note => note.quote.startsWith("Leave"));
+    assert.notEqual(hours, route, "the reporter can make a separate source decision for each");
+    assert.equal(hours.evidence.quote, "The Mill Street footbridge will close on Tuesday from 7 a.m. until noon.");
+    assert.equal(route.evidence.quote, "The signed route along Dock Street is step-free.");
+    assert.equal(advice.kind, "advice");
+    assert.equal(advice.evidence.quote, "Allow ten extra minutes on foot.");
+    assert.equal(advice.proposal, undefined);
+    assert.throws(() => setSourceMatch(advice, "confirmed"));
+    setSourceMatch(hours, "confirmed");
+    assert.equal(route.sourceMatch, "pending");
+    setSourceMatch(route, "uncertain");
+    assert.equal(hours.kind, "supported");
+    assert.equal(route.kind, "unconfirmed");
+    advice.decision = "kept";
+    assert.equal(editorialRecord(reading).findings.find(n => n.original === advice.quote).kind, "advice");
+    assert.deepEqual(reading.profile.map(r=>r.rating), guide.reply.profile.map(r=>r.rating));
+    assert.ok(reading.facts.every(n => guide.input.draft.slice(n.start,n.end) === n.quote));
+  }
+});
+
+test("a compound verdict cannot certify a missing or ambiguous route, or transfer its polarity to the hours", async () => {
+  const input = { ...guide.input, draft: guide.input.draft.replaceAll("Dock Street", "Harbor Road") };
+  const convert = value => JSON.parse(JSON.stringify(value).replaceAll("Dock Street","Harbor Road"));
+  const combined = {...convert(guideFacts[0][0]), kind:"contradicted"};
+  const closure = input.source.text.split("\n\n")[0];
+  for (const other of ["Use another crossing.", "Use the signed route along Harbor Road.\n\nAvoid the signed route along Harbor Road."]) {
+    const source = {name:"Amended notice",text:closure+"\n\n"+other};
+    const reading = await readArticle({...input,source}, async () => JSON.stringify({...convert(guide.reply),facts:[combined]}));
+    const [time, route] = reading.facts;
+    assert.equal(time.evidence.quote,closure);
+    assert.equal(time.proposal,undefined);
+    setSourceMatch(time,"confirmed");
+    assert.equal(time.kind,"supported");
+    assert.equal(route.kind,"fact-to-check");
+    assert.equal(route.evidence,undefined);
+    assert.throws(()=>setSourceMatch(route,"confirmed"));
+  }
+});
+
+test("a quantified travel duration and a scheduled time use different evidence", async () => {
+  for (const [draftText,sourceText,kind] of [
+    ["Leave 15 minutes earlier.", "Allow 15 extra minutes for the walk.", "advice"],
+    ["Leave 15 minutes earlier.", "The doors open at 8 a.m.", "unconfirmed"],
+    ["Buses leave ten minutes earlier on Fridays.", "The Friday departure moves ten minutes earlier.", "source-match"],
+    ["The last bus leaves at ten.", "Allow ten extra minutes for the walk.", "unconfirmed"],
+    ["The doors close at six.", "The doors close for ten minutes during cleaning.", "unconfirmed"],
+  ]) {
+    const input = {draft:draftText,source:{name:"Service bulletin",text:sourceText}};
+    const item = {kind:"supported",paragraph:1,quote:draftText,reason:"Compare the notice.",evidence:{paragraph:1,quote:sourceText}};
+    const profile = guide.reply.profile.map(row=>({...row,quote:draftText}));
+    const result = await readArticle(input,async()=>JSON.stringify({...guide.reply,profile,findings:[],facts:[item]}));
+    assert.equal(result.facts[0].kind,kind,draftText);
+  }
+});
+
+test("a grouped recommendation gets its own comparison when the location and citation change", async () => {
+  const input = {draft:"Between 8 a.m. and noon, use the North Way entrance. Leave 15 minutes earlier.",
+    source:{name:"Entrance notice",text:"The North Way entrance faces the park.\nAllow 15 extra minutes for the trip.\nGates open from 8 a.m. until noon."}};
+  const item = {kind:"supported",paragraph:1,quote:input.draft,reason:"One combined proposal.",
+    evidence:{paragraph:1,quote:"The North Way entrance faces the park."}};
+  const profile = guide.reply.profile.map(row=>({...row,quote:input.draft}));
+  const result = await readArticle(input,async()=>JSON.stringify({...guide.reply,profile,findings:[],facts:[item]}));
+  assert.deepEqual(result.facts.map(n=>[n.kind,n.evidence.paragraph]),[["source-match",3],["source-match",1],["advice",2]]);
+  setSourceMatch(result.facts[1],"contradicted");
+  assert.equal(result.facts[0].sourceMatch,"pending");
+  assert.equal(result.facts[1].kind,"contradicted");
+  assert.equal(editorialRecord(result).findings[1].independentClaim,true);
+});
+
+test("the captured walking guide keeps each rating and lists both mislabeled claims for checking", async () => {
+  let calls = 0;
+  const reading = await readArticle(guide.input, async () => {
+    calls++;
+    return JSON.stringify(guide.reply);
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(reading.profile.map(r => r.id), ids);
+  for (const [i, row] of reading.profile.entries()) {
+    assert.equal(row.rating, guide.reply.profile[i].rating);
+    assert.equal(row.reason, guide.reply.profile[i].reason);
+    assert.equal(guide.input.draft.slice(row.start, row.end), guide.reply.profile[i].quote);
+  }
+  assert.equal(reading.factCheckIncomplete, true);
+  assert.deepEqual(reading.facts.map(f => f.quote), guide.reply.facts.map(f => f.quote));
+  for (const note of reading.facts) {
+    assert.equal(note.kind, "fact-to-check");
+    assert.equal(note.decision, "open");
+    assert.equal(note.proposal, undefined);
+    assert.equal(note.evidence, undefined);
+    assert.ok(!guide.reply.facts.some(f => f.reason === note.reason));
+  }
+  assert.equal(reading.profile[0].relatedFact, reading.facts[1]);
+  assert.equal(editorialRecord(reading).factCheckIncomplete, true);
+});
+
+test("missing, unusable and empty fact lists stay distinguishable with or without a reporting record", async () => {
+  for (const record of [guide.input.source, null]) {
+    for (const facts of [undefined, null, "unavailable", [null], [{ paragraph: 1, quote: "invented" }], []]) {
+      const result = { ...guide.reply, facts };
+      const reading = await readArticle({ ...guide.input, source: record }, async () => JSON.stringify(result));
+      assert.equal(reading.profile.length, 5);
+      assert.deepEqual(reading.facts, []);
+      assert.equal(reading.factCheckIncomplete, !(Array.isArray(facts) && facts.length === 0));
+    }
+  }
+});
+
+test("valid source matches survive alongside an open claim and an unlocatable suggestion", async () => {
+  const result = reply();
+  const open = { paragraph: 2, quote: "carried the mail", kind: "supported", reason: "", evidence: { paragraph: 1, quote: "21 crossings" } };
+  result.facts.push(open, { ...open, quote: "never in this article" });
+  result.findings = [{ paragraph: 1, quote: "imaginary", action: "trim", reason: "unusable" }];
+  const reading = await readArticle({ draft, source }, async () => JSON.stringify(result));
+  assert.equal(reading.factCheckIncomplete, true);
+  assert.deepEqual(reading.facts.map(f => f.kind), ["source-match", "fact-to-check"]);
+  assert.equal(reading.facts[0].proposal.kind, "contradicted");
+  assert.equal(reading.facts[1].proposal, undefined);
+  assert.equal(reading.profile.length, 5);
+});
+
+test("a fact returned outside the list can identify a passage but cannot supply a verdict", async () => {
+  const result = reply();
+  result.facts = result.facts[0];
+  delete result.findings;
+  const reading = await readArticle({ draft, source }, async () => JSON.stringify(result));
+  assert.equal(reading.factCheckIncomplete, true);
+  assert.deepEqual(reading.facts.map(f => [f.kind, f.quote]), [["fact-to-check", "24 crossings"]]);
+  assert.equal(reading.facts[0].proposal, undefined);
+});
+
+test("a single contextual call generates five exact word ratings and independent sourced findings", async () => {
+  let calls = 0;
+  const article = await readArticle({draft, source}, async request => {
+    calls++;
+    assert.ok(request.userPrompt.includes(source.text));
+    return JSON.stringify(reply());
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(article.profile.map(r=>r.id), ids);
+  for (const row of article.profile) assert.equal(draft.slice(row.start,row.end),row.quote);
+  assert.deepEqual(axes.map(a=>a.id), ids);
+  assert.equal(article.facts[0].kind,"source-match");
+  assert.equal(article.facts[0].evidence.quote,"21 crossings");
+  assert.equal(article.facts[0].proposal.kind,"contradicted");
+  assert.ok(!("score" in article));
+});
+
+test("a rating with invented, missing, duplicated or ambiguous evidence never becomes a displayed grade", async () => {
+  for (const change of [r=>r.profile.pop(),r=>{r.profile[0].id="clarity";},r=>{r.profile[1].quote="invented";},r=>{r.profile[1].rating=99;},r=>{r.profile[1].quote="boat";}]) {
+    const result=reply(); change(result);
+    await assert.rejects(readArticle({draft:draft+" Another boat waited.",source}, async ()=>JSON.stringify(result)));
+  }
+});
+
+test("a single exact citation in a list is usable while competing citations stay open", async () => {
+  for (const total of [1,2]) {
+    const result = reply();
+    result.facts[0].evidence = Array.from({length:total},()=>({paragraph:1,quote:"21 crossings"}));
+    const article = await readArticle({draft,source},async()=>JSON.stringify(result));
+    assert.equal(article.facts[0].kind,total === 1 ? "source-match" : "unconfirmed");
+  }
+});
+
+test("pasting an unsourced article leaves factual questions open and a genre exception unscored", async () => {
+  const result=reply(); result.profile[4].rating="Not applicable";
+  const article=await readArticle({draft,genre:"Service notice"},async ()=>JSON.stringify(result));
+  assert.equal(article.profile[4].rating,"Not applicable");
+  assert.equal(article.facts[0].kind,"fact-to-check");
+  assert.equal(article.facts[0].evidence,undefined);
+  assert.ok(!article.sourceName);
+});
+
+test("public admission reserves one shared daily slot before a paid call, even across simultaneous visits", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../hosting/quota.sql", import.meta.url),"utf8"));
+  const binding={prepare(sql){return {bind(...args){return {async first(){return db.prepare(sql).get(...args);}};}};}};
+  const results=await Promise.all(Array.from({length:9},()=>reserveDailyReview(binding,"2026-12-01",3)));
+  assert.equal(results.filter(Boolean).length,3);
+  assert.equal(await reserveDailyReview(binding,"2026-12-02",3),true);
+  assert.equal(await reserveDailyReview(binding,"2026-12-01",1,"partners"),true);
+  assert.equal(await reserveDailyReview(binding,"2026-12-01",1,"partners"),false);
+  assert.equal(db.prepare("SELECT used FROM review_quota WHERE scope = 'public' AND day = '2026-12-01'").get().used,3);
+  db.close();
+});
+
+test("sponsored transport selects its own model and sends only a server key upstream", async () => {
+  let calls=0;
+  const options={provider:"openai",model:"gpt-6.2-sol",key:"fixture-server-only", reserve:async()=>true,
+    fetcher:async (url,options)=>{calls++; const body=JSON.parse(options.body);
+      assert.equal(body.model,"gpt-6.2-sol"); assert.equal(new Headers(options.headers).get("authorization"),"Bearer fixture-server-only");
+      return Response.json({choices:[{message:{content:JSON.stringify(reply())}}]});}};
+  const request=()=>new Request("https://example.org/api/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft})});
+  const response=await sponsoredReview(request(),options);
+  assert.equal(response.status,200); assert.equal(calls,1);
+  assert.ok(!(await response.text()).includes("fixture-server-only"));
+  assert.equal((await sponsoredReview(request(),{...options,reserve:async()=>false})).status,429);
+  assert.equal((await sponsoredReview(request(),{...options,key:""})).status,503);
+  assert.equal(calls,1);
+});
+
+test("the current Ragbot cloud catalog and visible-text extraction agree across all three providers", async () => {
+  assert.deepEqual(Object.keys(modelCatalog),["openai","anthropic","google"]);
+  assert.deepEqual(modelCatalog.openai.models.map(x=>x.id),["gpt-6.2-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-6-luna"]);
+  assert.deepEqual(modelCatalog.anthropic.models.map(x=>x.id),["claude-fable-5-2","claude-opus-5-5","claude-sonnet-5-5","claude-haiku-5-5"]);
+  assert.deepEqual(modelCatalog.google.models.map(x=>x.id),["gemini-4-carbon","gemini-4-neon","gemini-4-hydrogen","gemini-3.5-flash-lite"]);
+  for(const [provider, entry] of Object.entries(modelCatalog)) {
+    const data={openai:{choices:[{message:{content:"visible"}}]},anthropic:{content:[{type:"thinking",thinking:"internal"},{type:"text",text:"visible"}]},google:{candidates:[{content:{parts:[{thought:true,text:"internal"},{text:"visible"}]}}]}}[provider];
+    for(const model of entry.models){
+      const text=await callModel({provider,model:model.id,apiKey:"test",systemPrompt:"Read",userPrompt:"Sample",maxTokens:6000,fetcher:async(url,init)=>{
+        const body=JSON.parse(init.body); assert.ok(!("temperature" in (body.generationConfig||body)));
+        assert.ok(!url.includes("test")); return Response.json(data);
+      }});
+      assert.equal(text,"visible");
+    }
+  }
+});
+
+test("a craft note retains the author's original words in a sourced editorial record", async () => {
+  const modelReply = reply();
+  modelReply.findings.push({paragraph:2, quote:"The second boat", reason:"Identify which boat carried the mail.", action:"identify-actor"});
+  const reading = await readArticle({draft,source},async()=>JSON.stringify(modelReply));
+  const note = editorialRecord(reading).findings.find(note=>note.original === "The second boat");
+  assert.equal(note?.kind,"editorial");
+  assert.equal(note.decision,"open");
+});
+
+test("the public endpoint exposes its provider, closes when its budget is missing, and checks the browser before reserving", async () => {
+  const env = {
+    SLOPCHECK_REVIEW_KEY:"fixture-host-credential", SLOPCHECK_DAILY_LIMIT:"3",
+    SLOPCHECK_SITE_KEY:"test-public", TURNSTILE_SECRET_KEY:"fixture-browser-verification",
+    SLOPCHECK_REVIEW_DB:{prepare(){throw new Error("A browser check must come before spending a slot.");}},
+  };
+  const url = "https://example.org/api/review";
+  const get = () => new Request(url);
+  const config = await onRequest({request:get(),env});
+  assert.equal(config.status,200);
+  assert.deepEqual(await config.json(),{provider:"OpenAI",siteKey:"test-public",maxCharacters:48000});
+  assert.equal((await onRequest({request:get(),env:{...env,SLOPCHECK_DAILY_LIMIT:""}})).status,503);
+  const request = new Request(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft})});
+  assert.equal((await onRequest({request,env})).status,403);
+});
+
+test("the Google Docs sidebar offers only the same models and defaults as the web app", () => {
+  const script = readFileSync(new URL("../integrations/google-docs/Code.gs", import.meta.url),"utf8");
+  const docs = JSON.parse(runInNewContext(script + "\nJSON.stringify(getProviderModels())"));
+  for (const [provider, entry] of Object.entries(modelCatalog)) {
+    assert.deepEqual(docs[provider], {defaultModel:entry.defaultModel, models:entry.models.map(m => m.id)});
+  }
+});
+
+
+test("a private cap requires persistent accounting and an explicit scope; uncapped accounting is available", () => {
+  assert.equal(privateUsagePolicy({}),null);
+  for (const env of [{SLOPCHECK_DAILY_LIMIT:"2"}, {SLOPCHECK_USAGE_SCOPE:"staff"},
+    {SLOPCHECK_USAGE_DATABASE_URL:"db"}, {SLOPCHECK_USAGE_DATABASE_URL:"db",SLOPCHECK_USAGE_SCOPE:"staff",SLOPCHECK_DAILY_LIMIT:"0"}]) {
+    assert.throws(()=>privateUsagePolicy(env));
+  }
+  const env={SLOPCHECK_USAGE_DATABASE_URL:"db",SLOPCHECK_USAGE_SCOPE:"staff"};
+  assert.deepEqual(privateUsagePolicy(env),{url:"db",scope:"staff",limit:null});
+  assert.equal(privateUsagePolicy({...env,SLOPCHECK_DAILY_LIMIT:"5"}).limit,5);
+  const ledger = new DatabaseSync(":memory:");
+  ledger.exec(readFileSync(new URL("../hosting/quota.sql",import.meta.url),"utf8"));
+  const record = ledger.prepare(quotaStatement("sqlite"));
+  for (let i=0; i<4; i++) assert.ok(record.get("staff","2026-12-01",null));
+  assert.equal(ledger.prepare("SELECT used FROM review_quota").get().used,4);
+  ledger.close();
+});
+
+test("the lead quotes the draft when the reader takeaway rests on a material factual question", async () => {
+  const result = reply();
+  Object.assign(result.profile[0], {paragraph:1, quote:"On Monday the ferry logged 24 crossings.", reason:"Readers learn the exact number."});
+  const reading = await readArticle({draft,source},async()=>JSON.stringify(result));
+  assert.ok(reading.takeaway.includes("On Monday the ferry logged 24 crossings."));
+  assert.ok(!reading.takeaway.includes("exact number"));
+  assert.equal(reading.profile[0].relatedFact,reading.facts[0]);
+  assert.equal(reading.profile[1].relatedFact,undefined);
+});

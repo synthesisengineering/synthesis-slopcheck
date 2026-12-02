@@ -87,7 +87,7 @@ Fact-checking references (5 files in https://github.com/synthesisengineering/syn
 Writing-pitfalls references (1 file):
 18. https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/synthesis-writing-pitfalls/references/detailed-pitfalls.md
 
-All 18 files together total about 1.2 MB (~300K tokens). Claude Opus 4.7 and Sonnet 4.6 both have 1M context windows and easily accommodate the full set plus a typical user article. Claude Haiku 4.5 (200K context) may require limiting to the 5 Required files plus a curated subset of references.
+Start with the five required files. Add references that fit the context available in your Claude Project. For the current models in the hosted app and CLI, see the [SlopCheck catalog](../model-api.mjs).
 
 ## Sharing
 

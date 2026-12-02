@@ -1,0 +1,114 @@
+[
+  [
+    {
+      "paragraph": 1,
+      "quote": "Between 7 a.m. and noon, take the signed route along Dock Street.",
+      "kind": "supported",
+      "reason": "The time window matches Tuesday's footbridge closure, and the notice identifies Dock Street as the signed route.",
+      "evidence": {
+        "paragraph": 1,
+        "quote": "The Mill Street footbridge will close on Tuesday from 7 a.m. until noon."
+      }
+    },
+    {
+      "paragraph": 1,
+      "quote": "It's step-free.",
+      "kind": "supported",
+      "reason": "The works notice confirms that the signed route along Dock Street has no steps.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "The signed route along Dock Street is step-free."
+      }
+    },
+    {
+      "paragraph": 1,
+      "quote": "Leave ten minutes earlier than usual.",
+      "kind": "supported",
+      "reason": "The works notice advises pedestrians to allow ten extra minutes.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "Allow ten extra minutes on foot."
+      }
+    }
+  ],
+  [
+    {
+      "paragraph": 1,
+      "quote": "Between 7 a.m. and noon",
+      "kind": "supported",
+      "reason": "The works notice gives the closure as Tuesday from 7 a.m. until noon.",
+      "evidence": {
+        "paragraph": 1,
+        "quote": "The Mill Street footbridge will close on Tuesday from 7 a.m. until noon."
+      }
+    },
+    {
+      "paragraph": 1,
+      "quote": "take the signed route along Dock Street",
+      "kind": "supported",
+      "reason": "The works notice refers to a signed route along Dock Street.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "The signed route along Dock Street is step-free."
+      }
+    },
+    {
+      "paragraph": 1,
+      "quote": "It's step-free.",
+      "kind": "supported",
+      "reason": "The works notice describes the signed Dock Street route as step-free.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "The signed route along Dock Street is step-free."
+      }
+    },
+    {
+      "paragraph": 1,
+      "quote": "Leave ten minutes earlier than usual.",
+      "kind": "supported",
+      "reason": "The works notice advises allowing ten extra minutes on foot, which matches the draft's advice.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "Allow ten extra minutes on foot."
+      }
+    }
+  ],
+  [
+    {
+      "paragraph": 1,
+      "quote": "Walking across Mill Street on Tuesday morning?",
+      "kind": "unconfirmed",
+      "reason": "The works notice states only that the Mill Street footbridge will close, so it does not confirm whether walking across Mill Street at street level requires a detour; a reporter could check with the issuer of Works Notice 14 whether street-level crossings remain open."
+    },
+    {
+      "paragraph": 1,
+      "quote": "Between 7 a.m. and noon",
+      "kind": "supported",
+      "reason": "The closure hours match the Tuesday morning schedule in the works notice.",
+      "evidence": {
+        "paragraph": 1,
+        "quote": "The Mill Street footbridge will close on Tuesday from 7 a.m. until noon."
+      }
+    },
+    {
+      "paragraph": 1,
+      "quote": "take the signed route along Dock Street. It's step-free.",
+      "kind": "supported",
+      "reason": "The works notice specifies a signed route along Dock Street that is step-free.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "The signed route along Dock Street is step-free."
+      }
+    },
+    {
+      "paragraph": 1,
+      "quote": "Leave ten minutes earlier than usual.",
+      "kind": "supported",
+      "reason": "The advised earlier departure reflects the works notice's guidance to allow ten extra minutes on foot.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "Allow ten extra minutes on foot."
+      }
+    }
+  ]
+]

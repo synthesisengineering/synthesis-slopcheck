@@ -15,9 +15,9 @@ Usage:
     python3 cli/slopcheck.py https://example.com/article
 
     # Choose provider and model
-    python3 cli/slopcheck.py --provider anthropic --model claude-opus-4-7 article.md
-    python3 cli/slopcheck.py --provider openai --model gpt-5.5 article.md
-    python3 cli/slopcheck.py --provider google --model gemini-3.1-pro-preview article.md
+    python3 cli/slopcheck.py --provider anthropic --model claude-fable-5-2 article.md
+    python3 cli/slopcheck.py --provider openai --model gpt-6.2-sol article.md
+    python3 cli/slopcheck.py --provider google --model gemini-4-hydrogen article.md
 
     # Override the API key (default: read from env vars ANTHROPIC_API_KEY,
     # OPENAI_API_KEY, or GOOGLE_API_KEY based on provider)
@@ -54,34 +54,37 @@ MANIFEST_URL = (
 # ---------- Model catalog (mirrors engines.yaml; see synthesis-slopcheck/providers.js) ----------
 
 PROVIDERS = {
-    "anthropic": {
-        "name": "Anthropic (Claude)",
-        "models": [
-            {"id": "claude-opus-4-7", "label": "Claude Opus 4.7", "context_limit": 1000000},
-            {"id": "claude-sonnet-4-6", "label": "Claude Sonnet 4.6", "context_limit": 1000000},
-            {"id": "claude-haiku-4-5-20251001", "label": "Claude Haiku 4.5", "context_limit": 200000},
-        ],
-        "default_model": "claude-opus-4-7",
-        "env_var": "ANTHROPIC_API_KEY",
-    },
     "openai": {
-        "name": "OpenAI (ChatGPT)",
+        "name": "OpenAI",
         "models": [
-            {"id": "gpt-5.5-pro", "label": "GPT-5.5 Pro", "context_limit": 1000000},
-            {"id": "gpt-5.5", "label": "GPT-5.5", "context_limit": 1000000},
-            {"id": "gpt-5.4-mini", "label": "GPT-5.4 Mini", "context_limit": 400000},
+            {"id": "gpt-6.2-astra", "label": "GPT-6.2 Astra", "context_limit": 922000},
+            {"id": "gpt-6.2-sol", "label": "GPT-6.2 Sol", "context_limit": 922000},
+            {"id": "gpt-6.1-terra", "label": "GPT-6.1 Terra", "context_limit": 922000},
+            {"id": "gpt-6-luna", "label": "GPT-6 Luna", "context_limit": 922000},
         ],
-        "default_model": "gpt-5.5",
+        "default_model": "gpt-6.2-sol",
         "env_var": "OPENAI_API_KEY",
     },
-    "google": {
-        "name": "Google (Gemini)",
+    "anthropic": {
+        "name": "Anthropic",
         "models": [
-            {"id": "gemini-3.1-pro-preview", "label": "Gemini 3.1 Pro", "context_limit": 1048576},
-            {"id": "gemini-3-flash-preview", "label": "Gemini 3 Flash", "context_limit": 1048576},
-            {"id": "gemini-3.1-flash-lite-preview", "label": "Gemini 3.1 Flash Lite", "context_limit": 1048576},
+            {"id": "claude-fable-5-2", "label": "Claude Fable 5.2", "context_limit": 1000000},
+            {"id": "claude-opus-5-5", "label": "Claude Opus 5.5", "context_limit": 1000000},
+            {"id": "claude-sonnet-5-5", "label": "Claude Sonnet 5.5", "context_limit": 1000000},
+            {"id": "claude-haiku-5-5", "label": "Claude Haiku 5.5", "context_limit": 1000000},
         ],
-        "default_model": "gemini-3-flash-preview",
+        "default_model": "claude-sonnet-5-5",
+        "env_var": "ANTHROPIC_API_KEY",
+    },
+    "google": {
+        "name": "Google",
+        "models": [
+            {"id": "gemini-4-carbon", "label": "Gemini 4 Carbon", "context_limit": 1048576},
+            {"id": "gemini-4-neon", "label": "Gemini 4 Neon", "context_limit": 1048576},
+            {"id": "gemini-4-hydrogen", "label": "Gemini 4 Hydrogen", "context_limit": 1048576},
+            {"id": "gemini-3.5-flash-lite", "label": "Gemini 3.5 Flash Lite", "context_limit": 1048576},
+        ],
+        "default_model": "gemini-4-hydrogen",
         "env_var": "GOOGLE_API_KEY",
     },
 }
@@ -149,6 +152,7 @@ def call_anthropic(
     data = {
         "model": model,
         "max_tokens": max_tokens,
+        "thinking": {"type": "adaptive"},
         "system": system_prompt,
         "messages": [{"role": "user", "content": user_prompt}],
     }
@@ -158,14 +162,15 @@ def call_anthropic(
         headers={
             "Content-Type": "application/json",
             "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
+            "anthropic-version": "2026-10-21",
         },
     )
     try:
         with urllib.request.urlopen(req, timeout=600) as response:
             payload = json.loads(response.read().decode("utf-8"))
-        if payload.get("content") and payload["content"]:
-            return payload["content"][0].get("text", "")
+        text = "".join(b["text"] for b in payload.get("content", []) if b.get("type") == "text" and b.get("text"))
+        if text:
+            return text
         raise RuntimeError("Anthropic returned an empty response.")
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="replace")
@@ -218,17 +223,17 @@ def call_google(
 ) -> str:
     url = (
         f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{model}:generateContent?key={api_key}"
+        f"{model}:generateContent"
     )
     data = {
         "systemInstruction": {"parts": [{"text": system_prompt}]},
         "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
-        "generationConfig": {"maxOutputTokens": max_tokens, "temperature": 0.3},
+        "generationConfig": {"maxOutputTokens": max_tokens},
     }
     req = urllib.request.Request(
         url,
         data=json.dumps(data).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},
     )
     try:
         with urllib.request.urlopen(req, timeout=600) as response:
@@ -236,8 +241,9 @@ def call_google(
         candidates = payload.get("candidates") or []
         if candidates and "content" in candidates[0]:
             parts = candidates[0]["content"].get("parts") or []
-            if parts and "text" in parts[0]:
-                return parts[0]["text"]
+            text = "".join(p["text"] for p in parts if p.get("text") and not p.get("thought"))
+            if text:
+                return text
         raise RuntimeError("Google returned an empty response.")
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", errors="replace")
@@ -601,7 +607,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             "  python3 cli/slopcheck.py article.md\n"
             "  cat article.md | python3 cli/slopcheck.py\n"
             "  python3 cli/slopcheck.py https://example.com/article\n"
-            "  python3 cli/slopcheck.py --provider anthropic --model claude-opus-4-7 article.md\n"
+            "  python3 cli/slopcheck.py --provider anthropic --model claude-fable-5-2 article.md\n"
             "  python3 cli/slopcheck.py --mode full-response chat-transcript.md\n\n"
             "Set API keys via env vars: ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY.\n"
             "Or pass --api-key on the command line.\n"

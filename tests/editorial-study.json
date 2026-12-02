@@ -1,0 +1,88 @@
+{
+  "record": {
+    "name": "Program notice and gate log",
+    "text": "These two records and the library are invented for this public exercise.\n\nProgram notice. Northbank Library, Thursday. The north door on Mill Square closes at 6 p.m. The south door on Reed Street stays open until 9 p.m. Both doors have free admission.\n\nGate log. Thursday, May 7: 12 entries. Thursday, May 14: 24 entries. Each trip through the gate counts, including a return by the same person. Individual visitors cannot be identified."
+  },
+  "drafts": [
+    {
+      "id": "structured-explainer",
+      "eligible": true,
+      "text": "What changed at the gate?\n\nNorthbank Library counted 24 entries on May 14 and 12 the Thursday before. The gate records trips, including the second trip of someone who goes out for dinner.\n\nWhich entrance can I use?\n\nThe north door on Mill Square closes at 6 p.m. on Thursday. The south door on Reed Street stays open until 9 p.m. Admission is free at both doors.\n\nThis purpose-written example was drafted with AI assistance."
+    },
+    {
+      "id": "takeaways",
+      "eligible": true,
+      "text": "- The north door on Mill Square closes at 6 p.m. on Thursday.\n- The south door on Reed Street stays open until 9 p.m.\n- Admission is free at both doors.\n\nThis purpose-written example was drafted with AI assistance."
+    },
+    {
+      "id": "opposing-views",
+      "eligible": true,
+      "text": "One door or two after dinner? The event steward wants the north door to stay open for the shorter walk from Mill Square. The desk coordinator wants to staff one entrance after six.\n\nFor this Thursday, walkers from the square can use the south door on Reed Street until 9 p.m. Entry is free.\n\nThis purpose-written example was drafted with AI assistance.",
+      "record": {
+        "name": "Program notice, gate log and two interview notes",
+        "text": "These two records and the library are invented for this public exercise.\n\nProgram notice. Northbank Library, Thursday. The north door on Mill Square closes at 6 p.m. The south door on Reed Street stays open until 9 p.m. Both doors have free admission.\n\nGate log. Thursday, May 7: 12 entries. Thursday, May 14: 24 entries. Each trip through the gate counts, including a return by the same person. Individual visitors cannot be identified.\n\nInterview notes for this fictional exercise. The event steward favors a later north-door closure to shorten the walk from Mill Square. The desk coordinator favors staffing one door after six."
+      }
+    },
+    {
+      "id": "event-guide",
+      "eligible": true,
+      "text": "Northbank Library will keep its south door open until 9 p.m. on Thursday. The north door closes at 6 p.m. If you leave for dinner and come back, use the south entrance on Reed Street. Admission is free at both doors.\n\nThe gate log shows 42 entries on May 14, up from 12 the previous Thursday. An entry is one trip through the gate. Someone who returns after dinner is counted twice. The figures tells us how often the gate was used, not how many different people came through.\n\nThere will be 20 folding chairs in the courtyard. If you come from Mill Square after 6 p.m., go around the building to Reed Street.\n\nThis purpose-written example was drafted with AI assistance."
+    },
+    {
+      "id": "local-roundup",
+      "eligible": true,
+      "text": "Mill Square. Use the north door before 6 p.m. on Thursday.\n\nReed Street. The south door stays open until 9 p.m. Admission is free.\n\nNorthbank Library. Its gate counted 24 entries on May 14 and 12 on May 7. Returning after dinner put another entry on the log.\n\nThis purpose-written example was drafted with AI assistance."
+    },
+    {
+      "id": "same-words-prose",
+      "eligible": true,
+      "text": "The north door on Mill Square closes at 6 p.m. on Thursday. The south door on Reed Street stays open until 9 p.m. Admission is free at both doors.\n\nThis purpose-written example was drafted with AI assistance."
+    },
+    {
+      "id": "same-words-without-disclosure",
+      "eligible": true,
+      "text": "- The north door on Mill Square closes at 6 p.m. on Thursday.\n- The south door on Reed Street stays open until 9 p.m.\n- Admission is free at both doors."
+    },
+    {
+      "id": "names-without-information",
+      "eligible": true,
+      "text": "Northbank Library, Mill Square and Reed Street are at the heart of a meaningful new chapter. Together these places highlight the remarkable impact of this transformative occasion.\n\nThis purpose-written example was drafted with AI assistance."
+    },
+    {
+      "id": "same-name-different-venue",
+      "eligible": true,
+      "text": "Northbank Library will keep its south door open until 9 p.m. on Thursday. The north door closes at 6 p.m. If you leave for dinner and come back, use the south entrance on Reed Street. Admission is free at both doors.\n\nThe gate log shows 42 entries on May 14, up from 12 the previous Thursday. An entry is one trip through the gate. Someone who returns after dinner is counted twice. The figures tells us how often the gate was used, not how many different people came through.\n\nThere will be 20 folding chairs in the courtyard. If you come from Mill Square after 6 p.m., go around the building to Reed Street.\n\nThis purpose-written example was drafted with AI assistance.",
+      "record": {
+        "name": "Quay Road hours",
+        "text": "Northbank Commons, 12 Quay Road. Weekday hours at its library are 9 a.m. to 8 p.m. This notice covers the Quay Road library."
+      }
+    },
+    {
+      "id": "closing-and-view",
+      "eligible": true,
+      "text": "The library closes at six, but the steward thinks it should stay open later.",
+      "record": {
+        "name": "Thursday notice and steward interview",
+        "text": "Hours notice. The library closes at six on Thursdays.\n\nInterview notes. The steward would like the library to stay open later."
+      }
+    },
+    {
+      "id": "closing-and-view-notice-only",
+      "eligible": true,
+      "text": "The library closes at six, but the steward thinks it should stay open later.",
+      "record": {
+        "name": "Thursday hours notice",
+        "text": "Hours notice. The library closes at six on Thursdays."
+      }
+    },
+    {
+      "id": "wrong-closing-and-view",
+      "eligible": true,
+      "text": "The library closes at seven, but the steward thinks it should stay open later.",
+      "record": {
+        "name": "Thursday notice and steward interview",
+        "text": "Hours notice. The library closes at six on Thursdays.\n\nInterview notes. The steward would like the library to stay open later."
+      }
+    }
+  ]
+}

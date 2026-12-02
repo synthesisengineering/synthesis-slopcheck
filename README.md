@@ -1,27 +1,35 @@
 # slopcheck
 
-Open source slop detection for journalists, editors, writers, and readers. A web frontend for the [synthesis engineering skill family](https://github.com/synthesisengineering/synthesis-skills) (v4.0 content-quality and v2.0 fact-checking).
+Synthesis SlopCheck is an open-source editorial review for journalists, editors and writers. Paste a draft to see what a reader can learn from it, inspect the passage behind a finding and choose what to change or keep. A site operator can sponsor reviews with a server-side credential. Each installation serves the same MIT-licensed code. Operators can give staff and partner sites independent credentials, daily limits and usage counts.
 
-**Slop detection, not just AI detection.** The tool catches AI patterns by model family AND catches slop in human-written content.
-
-**Live:** https://tools.synthesiswriting.org/slopcheck (when deployed).
+The quality judgment applies the same editorial questions whether you wrote alone or used AI. The website includes an introduction, a practice review of a footbridge guide that runs without a provider request, and an illustrated guide to the five dimensions. [Try the website](https://tools.synthesiswriting.org/slopcheck/) · [About SlopCheck](about.html) · [Tutorial](tutorial.html) · [Quality profile](quality-profile.html) · [FAQ](faq.html)
 
 **Support the open-source work:** https://github.com/sponsors/rajivpant (voluntary, any amount, not a gate on anything).
 
 ## What it does
 
-Paste an article, draft, or any prose. The tool fetches the open source synthesis skill files from GitHub, assembles them into a prompt with your content, sends it to the LLM provider of your choice using your own API key, and renders a structured analysis covering two axes:
+Paste your writing and select **Review my draft**. The free review takes one provider request. Each note highlights words from your draft, explains their effect on a reader, and offers a specific edit or a question only you can answer. **Edit passage** changes those words when you save. **Keep as written** records your choice for the current review. An exact quote must match once in its numbered paragraph to become a note.
+
+The quality profile shows five word ratings with the exact passage and reason behind each. Open **Radar chart** for an overview. Open **Fact check** to inspect a claim and its source or see what still needs verification. An optional named reporting record supports direct comparisons.
+
+**Try an example** opens a prewritten editorial note without sending your draft. Compare the library’s gate counts with the claim in its lead. Edit or keep the highlighted words, then return to your own draft.
+
+When a provider cannot complete your review, the page explains what happened, keeps your draft in the tab and offers a retry. Under **Review options** you can separately choose **Check wording on this device**, which looks for a limited set of English phrases.
+
+**Detailed analysis**, under Review options with your own key, fetches the open source skill files and runs the original report covering two axes:
 
 1. **AI-provenance signals.** Which model-family patterns triggered (Claude, GPT, Gemini, Llama, Grok, DeepSeek, Mistral, Qwen). With short quoted examples. With ESL safe-harbor calibration. Family attribution where discernible.
 2. **Slop-independence.** Whether the content carries substance and depth, regardless of how it was authored. Good AI-collaborated content passes; empty content fails regardless of provenance.
 
 Plus fact-check items where the content has citations or quotes, top revision recommendations, and an overall verdict.
 
+The [editorial acceptance cases](tests/editorial-acceptance.md) show the readings the next release should produce, the evidence for each, and how an editor can test them.
+
 ## Three ways to use it
 
-1. **BYOK (recommended).** Bring your own API key. Free. No daily cap. Latest models. Faster (no shared queue). Your key never leaves your browser.
-2. **Hosted tier (free, limited).** No key needed. 5 analyses per IP per day. Documents up to 200,000 characters. Cost-efficient models only (Haiku 4.5, GPT-5.4 Mini, Gemini 3 Flash Lite). When the daily community budget runs out, hosted tier rests until tomorrow.
-3. **Use the source locally.** Review the Python CLI or use the synthesis skills in your agent. The CLI requires Python 3.9 or newer, an internet connection and your own provider API key. Provider charges apply.
+1. **Sponsored website review (default).** Paste an article and select **Review my draft**. A full review takes one provider request. The public installation has a site-wide daily limit and accepts up to 48,000 characters across the draft and source.
+2. **Your own provider key.** Choose this under Review options. The browser sends your key and draft directly to your provider. Your provider's rates and limits apply.
+3. **Use it locally or host it for your organization.** The [hosting guide](hosting/README.md) covers the browser app with a local model, the private server image and public hosting. You can also use the Python CLI or synthesis skills in your agent. The CLI requires Python 3.9 or newer, an internet connection and your own provider API key. Provider charges apply.
 
 ## Install the CLI
 
@@ -45,51 +53,25 @@ For direct source use, review the [CLI source](cli/slopcheck.py) and [manual set
 
 ## Privacy
 
-Zero data collection. The web frontend is static HTML, JS, and CSS.
+- **Sponsored article review.** The host sends the draft and any reporting record to the named provider. The public endpoint stores a single daily usage count. The product does not persist articles or answers on the server. The provider’s own data policy applies.
+- **Your own key.** The browser sends your draft and key directly to your provider. It stores the key for the browser session unless you select the option to remember it.
+- **On-device wording check.** Choose this in Review options before submitting if you want the draft to stay in the browser. If a hosted review has already been attempted, the service may already have received the draft.
 
-- **BYOK path:** Your API key is stored only in your browser (sessionStorage by default; localStorage if you opt in). Your content is sent only to the LLM provider you choose, using your own key. Nothing about your key or content touches the slopcheck server.
-- **Hosted-tier path:** A Cloudflare Worker proxies the call using Rajiv's dedicated slopcheck keys (NOT Ragbot's). No request body or response is stored. Only a hashed-IP rate-limit counter lives in Cloudflare KV with daily TTL expiry. No user accounts, no auth, no email. See [workers/hosted-tier-spec.md](workers/hosted-tier-spec.md) for the full safety architecture.
+Detailed analysis fetches its skill files from GitHub. The draft and key are excluded from those requests. The writing review uses the substance and specificity questions built into the page.
 
-The skill files are fetched from GitHub raw URLs. GitHub sees the fetch (page-level analytics for the repo) but does not see your content or key. The skill files are public anyway.
+## Hosting
 
-For maximum privacy, install the skills locally in your own AI agent (see the [main skills repo](https://github.com/synthesisengineering/synthesis-skills)) and skip this web frontend.
-
-## Architecture
-
-```
-BYOK path (default):
-  Browser (your machine)
-  ├── index.html, style.css, app.js, providers.js  ← static, hosted at tools.synthesiswriting.org/slopcheck
-  ├── BYOK API key  ← stays in browser
-  ├── User's content  ← stays in browser, then sent only to chosen provider
-  ├── Skill files  ← fetched from GitHub raw URLs (public, no PII)
-  └── Direct API call  ← browser → provider (OpenAI, Anthropic, or Google) using user's key
-
-Hosted-tier path (opt-in, free, limited):
-  Browser → Cloudflare Worker → Provider
-            ├── Turnstile (bot resistance)
-            ├── Per-IP daily rate limit via KV (hashed IP, TTL)
-            ├── Global daily community budget kill switch
-            ├── User content size cap (200K chars)
-            ├── Model allowlist (cost-efficient tier only)
-            └── Dedicated slopcheck keys (isolated from Ragbot)
-
-slopcheck Pages server (Cloudflare Pages)
-└── Serves static files only. No backend logic. No keys. No content. No logs beyond CDN-level abuse prevention.
-
-slopcheck Worker (Cloudflare Workers)
-└── Hosted-tier proxy only. No content storage. Only hashed-IP counters with TTL expiry.
-```
-
-The BYOK browser path uses each provider's documented browser-direct API (Anthropic `anthropic-dangerous-direct-browser-access: true`, OpenAI direct fetch, Google generativelanguage.googleapis.com). All three primary providers support CORS for browser calls under the BYOK pattern.
+The same web client works at the site root or beneath a path prefix. It sends a sponsored request to the same origin. The server chooses the provider and model, builds the editorial prompt, and reads its key from its own environment. Private installations belong behind the operator’s authenticated ingress. Public installations reserve a daily slot before contacting the provider. The optional personal-key path calls the selected provider directly from the browser. [Installation and runtime settings](hosting/README.md)
 
 ## Providers supported
 
-- **Anthropic (Claude):** Opus 4.7, Sonnet 4.6, Haiku 4.5. Get a key at https://console.anthropic.com/settings/keys.
-- **OpenAI (ChatGPT):** GPT-5.5 Pro, GPT-5.5, GPT-5.4 Mini. Get a key at https://platform.openai.com/api-keys.
-- **Google (Gemini):** Gemini 3.1 Pro, Gemini 3 Flash, Gemini 3.1 Flash Lite. Get a key at https://aistudio.google.com/apikey.
+The [model catalog](model-api.mjs) follows [Ragbot’s cloud engines](https://github.com/synthesisengineering/ragbot/blob/2dddff3edb06d00f54920cdd726c0261d12148e6/engines.yaml). The installed CLI reports the same IDs with `slopcheck --list-models`.
 
-Hosted tier supports only the cost-efficient model of each provider (Haiku 4.5, GPT-5.4 Mini, Gemini 3 Flash Lite). For frontier models, BYOK.
+- **OpenAI** — GPT-6.2 Astra, GPT-6.2 Sol, GPT-6.1 Terra and GPT-6 Luna.
+- **Anthropic** — Claude Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5.
+- **Google** — Gemini 4 Carbon, Neon, Hydrogen and Gemini 3.5 Flash Lite.
+
+The site starts with the operator’s model. Personal-key users choose their provider and model in Review options.
 
 ## Files
 
@@ -98,6 +80,8 @@ synthesis-slopcheck/
 ├── index.html                       ← main UI
 ├── style.css                        ← styling
 ├── app.js                           ← main logic: tier selection, manifest fetch, analysis flow, result rendering
+├── writer-review.mjs                ← writing review, source ranges and on-device wording checks
+├── writer-view.mjs                  ← passage notes, writer edits and keep decisions
 ├── providers.js                     ← provider adapters + hosted-tier adapter
 ├── orchestrator.js                  ← single-pass vs multi-pass strategy selection
 ├── passes.js                        ← multi-pass pass definitions
@@ -151,7 +135,7 @@ If slopcheck and the synthesis engineering skills are useful to you, you can sup
 Web app: v0.2.0 (2026-05-19).
 Skill methodology: synthesis-content-quality v4.0, synthesis-fact-checking v2.0.
 
-The skill methodology is fetched on demand from GitHub. The web app does not need to be updated when the skill methodology updates. The user always gets the current methodology when they refresh the page (or after the 24-hour skill cache expires).
+Detailed analysis fetches the skill methodology on demand and caches it for 24 hours.
 
 ### Website publication
 

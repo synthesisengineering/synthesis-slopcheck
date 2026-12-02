@@ -2,6 +2,8 @@
 
 This directory contains the Cloudflare Pages Functions that implement the honor-system hosted tier. Architecture and policy live in [../workers/hosted-tier-spec.md](../workers/hosted-tier-spec.md). This README is the deployment runbook.
 
+The browser’s sponsored article endpoint, independent credential, daily limit and installable private server are described in the [hosting guide](../hosting/README.md). The remaining sections describe the integrations proxy.
+
 ## Filesystem routing
 
 Pages Functions auto-route by filesystem path. The current routes:
@@ -63,7 +65,7 @@ Set in [`../wrangler.toml`](../wrangler.toml) and adjustable per environment:
 
 | Var | Default | Purpose |
 |-----|---------|---------|
-| `PER_IP_DAILY_LIMIT` | `5` | Analyses per IP per UTC day |
+| `PER_IP_DAILY_LIMIT` | `5` | Successful provider requests per IP per UTC day. A writing review uses one. A detailed report can use several. |
 | `GLOBAL_DAILY_BUDGET_USD` | `25` | Daily ceiling; kill switch flips at 95% |
 | `MAX_USER_CONTENT_CHARS` | `200000` | Hosted user-content cap; BYOK uses provider limits |
 | `ALLOWED_MODELS` | (see toml) | Comma-separated model id allowlist |
@@ -79,7 +81,7 @@ Local development requires a `.dev.vars` file (gitignored) for the secrets above
 
 ## Production deploy
 
-The Pages project deploys on every push to `main` of the GitHub repo. Functions deploy as part of that pipeline. No separate Worker deployment is needed.
+The explicit site publishing script bundles the page and its Functions. A source-branch update does not run that script.
 
 The frontend's `HOSTED_WORKER_BASE_URL` in [`../providers.js`](../providers.js) should point at the same-origin path:
 
@@ -96,7 +98,7 @@ is `/api/hosted/analyze`.
 After first deploy, smoke-test each layer:
 
 1. **L7 — Turnstile.** Send a request without `X-Turnstile-Token`. Expect 403.
-2. **L6 — Model allowlist.** Send a request with `model: "claude-opus-4-7"`. Expect 400 with `allowed` list in the response.
+2. **L6 — Model allowlist.** Send a request with `model: "claude-fable-5-2"`. Expect 400 with `allowed` list in the response.
 3. **L5 — Input size.** Send a request whose user-content section exceeds `MAX_USER_CONTENT_CHARS` (200,000 by default). Expect 413.
 4. **L3 — Per-IP limit.** From one IP, send 6 valid requests. The 6th should return 429.
 5. **L4 — Kill switch.** Set `GLOBAL_DAILY_BUDGET_USD` to a tiny value like `0.05`, send a few requests, confirm the kill switch flips. Reset to the real value.

@@ -3,151 +3,88 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>slopcheck: open source slop detection</title>
-  <meta name="description" content="Open source slop detection for journalists, editors, writers, and readers. Catches AI patterns by model family, substance failures, and fact-check issues. Slop detection, not just AI detection.">
+  <title>SlopCheck | Review your draft</title>
+  <meta name="description" content="Review your draft for substance and clarity. Find the exact passage, read the editor’s reasoning, and choose what to change or keep.">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learn.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="container">
-      <h1 class="site-title">slopcheck</h1>
-      <p class="tagline">Open source slop detection for journalists, editors, writers, and readers. Slop detection, not just AI detection.</p>
-    </div>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="sitebar">
+    <nav class="bar-inner" aria-label="SlopCheck">
+      <h1 class="brand">Synthesis SlopCheck</h1>
+      <div class="page-links">
+        <a href="about.html" target="_blank" rel="noopener" aria-label="About (opens in a new tab)">About</a>
+        <a href="tutorial.html" target="_blank" rel="noopener" aria-label="Tutorial (opens in a new tab)">Tutorial</a>
+        <a href="quality-profile.html" target="_blank" rel="noopener" aria-label="Quality profile (opens in a new tab)">Quality profile</a>
+        <a href="faq.html" target="_blank" rel="noopener" aria-label="FAQ (opens in a new tab)">FAQ</a>
+      </div>
+      <a href="index.html" aria-current="page" class="editor-link">Review a draft</a>
+    </nav>
   </header>
 
-  <main class="container">
+  <main id="main" class="container editor-main">
+    <p class="editor-deck">A second read before you file.</p>
 
-    <section class="intro" aria-labelledby="intro-heading">
-      <h2 id="intro-heading">What this tool does</h2>
-      <p>
-        Paste an article, a draft, or any prose. The tool applies the open source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis engineering skill family</a> (v4.0 content-quality and v2.0 fact-checking) and returns a structured analysis covering two axes:
-      </p>
-      <ul>
-        <li><strong>AI provenance signals.</strong> Which model-family patterns triggered, with examples from your content. Family attribution where discernible (Claude, GPT, Gemini, Llama, Grok, DeepSeek, Mistral, Qwen).</li>
-        <li><strong>Slop independence.</strong> Whether your content carries substance and depth, regardless of how it was authored. Good AI-collaborated content passes; empty content fails regardless of provenance.</li>
-      </ul>
-      <p>
-        The skill family is open source. Anyone can <a href="https://github.com/synthesisengineering/synthesis-skills">install it locally</a> in their own AI agent for free. This hosted convenience tool is for people who want to try the system without installing anything.
-      </p>
-    </section>
-
-    <section class="audiences" aria-labelledby="audiences-heading">
-      <h2 id="audiences-heading">Who is this for</h2>
-      <div class="audience-cards">
-        <div class="audience-card">
-          <h3>Writers</h3>
-          <p>Pre-publish gut-check. Run a draft through and see what an editor's pattern-trained eye would flag before you hit publish.</p>
-        </div>
-        <div class="audience-card">
-          <h3>Journalists</h3>
-          <p>Screen wire copy, freelancer submissions, and pitches. Identify which AI-family signature you are looking at, with empirical anchors per family.</p>
-        </div>
-        <div class="audience-card">
-          <h3>Newsroom editors</h3>
-          <p>Forensic review of older articles, current submissions, AI-collaborated drafts. The catalog spans the entire LLM era, not just current frontier models.</p>
-        </div>
-        <div class="audience-card">
-          <h3>Marketers and execs on LinkedIn</h3>
-          <p>Avoid posting cringe slop. Check a draft post for the corporate-vocabulary, em-dash-heavy, no-specifics patterns that undermine your credibility.</p>
-        </div>
-        <div class="audience-card">
-          <h3>Researchers and academics</h3>
-          <p>An open-source, year-stratified, family-attributed catalog of AI-generation patterns. Compounding-archive design means it stays useful as models evolve.</p>
-        </div>
-        <div class="audience-card">
-          <h3>Engineers</h3>
-          <p>Install the skills locally in Claude Code, Codex, Cursor, or any AI agent. Use the CLI in CI. Audit the open source code.</p>
-        </div>
-      </div>
-    </section>
-
-    <section class="privacy-banner" aria-label="Privacy notice">
-      <h2>Privacy: what we don't collect</h2>
-      <ul>
-        <li><strong>We don't store your content.</strong> Not on the BYOK path (your browser talks directly to the LLM provider you choose). Not on the hosted-tier path (the Pages Function streams the call and forgets it).</li>
-        <li><strong>We don't store your API key.</strong> On the BYOK path it lives only in your browser. We never see it.</li>
-        <li><strong>We don't store your IP address.</strong> The hosted tier uses an HMAC-SHA256 hash of your IP (with a salt we rotate) as a daily rate-limit counter. The raw IP is never written to storage.</li>
-        <li><strong>We don't use cookies, analytics, telemetry, or trackers.</strong> No Google Analytics, no Mixpanel, no third-party tags. No "view counts." No fingerprinting.</li>
-        <li><strong>We don't have user accounts.</strong> No login. No email. No password. No subscription.</li>
-        <li><strong>We don't share with third parties.</strong> Your content is sent only to the LLM provider you choose, for the time it takes to compute the response.</li>
-        <li><strong>We use Cloudflare Turnstile for bot resistance on the hosted tier</strong> (a privacy-preserving captcha alternative; no Google reCAPTCHA). BYOK skips Turnstile.</li>
-        <li><strong>Everything is open source.</strong> Audit the frontend at <a href="https://github.com/synthesisengineering/synthesis-slopcheck">github.com/synthesisengineering/synthesis-slopcheck</a> and the hosted-tier Pages Function in the same repo's <code>functions/</code> directory.</li>
-      </ul>
-    </section>
-
-    <section class="tier-choice" aria-labelledby="tier-heading">
-      <h2 id="tier-heading">Choose how to run it</h2>
-      <p class="tier-intro">Three ways to use slopcheck. All free. Pick the one that fits.</p>
-
-      <div class="tier-cards">
-        <label class="tier-card recommended">
-          <input type="radio" name="tier" value="byok" checked>
-          <div class="tier-card-body">
-            <div class="tier-card-header">
-              <strong>Bring your own API key</strong>
-              <span class="tier-badge">Recommended</span>
-            </div>
-            <ul>
-              <li>Free. You pay your provider's standard API rate (≈ $0.05 to $0.45 per analysis depending on model and document length).</li>
-              <li>No daily cap. Larger documents allowed.</li>
-              <li>Access to the best models: Claude Opus 4.7, GPT-5.5 Pro, Gemini 3.1 Pro.</li>
-              <li>Faster: no shared queue.</li>
-              <li>Your key stays in your browser. Nothing is sent to our servers.</li>
-            </ul>
-          </div>
-        </label>
-
-        <label class="tier-card">
-          <input type="radio" name="tier" value="hosted">
-          <div class="tier-card-body">
-            <div class="tier-card-header">
-              <strong>Use Rajiv's keys (free, limited)</strong>
-            </div>
-            <ul>
-              <li>No API key needed. Click and go.</li>
-              <li>5 analyses per day from your IP address.</li>
-              <li>Documents up to 200,000 characters.</li>
-              <li>Cost-efficient models only: Claude Haiku 4.5, GPT-5.4 Mini, Gemini 3 Flash Lite.</li>
-              <li>If the daily community budget runs out, hosted tier rests until tomorrow.</li>
-            </ul>
-          </div>
-        </label>
-
-        <div class="tier-card local-install">
-          <div class="tier-card-body">
-            <div class="tier-card-header">
-              <strong>Install locally</strong>
-            </div>
-            <ul>
-              <li>Completely free. No caps. Runs in your AI agent (Claude Code, Codex, Cursor, etc.).</li>
-              <li>Best for power users and teams.</li>
-              <li><a href="https://github.com/synthesisengineering/synthesis-skills#install">Install instructions</a>.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      <details class="byok-appeal">
-        <summary>Why bring your own key?</summary>
-        <p>
-          The hosted tier is free. The API calls it makes are not — they cost Rajiv money. Each hosted-tier analysis costs roughly $0.05 to $0.20 in API fees.
-        </p>
-        <p>
-          If you can afford an API key, please use it. A $5 minimum credit at any provider gets you around 50 analyses, the tool is faster, you can use the best models, and you free up the community budget for people who can't.
-        </p>
-        <p>
-          No login. No subscription. Just a free API key from your chosen provider, used directly from your browser.
-        </p>
-        <p>
-          If the tool is genuinely useful to you, you can <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">support the open-source work on GitHub Sponsors</a>. One-time or recurring, any amount, voluntary. Not a gate on anything.
-        </p>
+    <section class="draft-panel" aria-labelledby="analyze-heading">
+      <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
+      <textarea id="content" name="content" rows="7" placeholder="Paste your story or a passage here."></textarea>
+      <div class="char-count"><span id="char-count">0</span> characters</div>
+      <details class="review-options" id="source-options">
+        <summary id="source-summary">Compare with a reporting record</summary>
+        <label for="source-name">Name of the record</label>
+        <input id="source-name" type="text" maxlength="180" placeholder="For example, Thursday’s gate log">
+        <label for="source-text">Passage from the record</label>
+        <textarea id="source-text" rows="3"></textarea>
+        <p class="form-help">Review my draft sends this record and your article to the selected provider. Include the place, date and qualifications the editor needs.</p>
       </details>
+      <p class="form-help"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
+      <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
+      <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route">Review my draft</button>
+      <button type="button" id="example-button" class="link-button" aria-haspopup="dialog">Try an example</button>
+      <p id="status" class="status" role="status"></p>
+      <noscript>Enable JavaScript in your browser to review a draft.</noscript>
     </section>
 
-    <section class="setup" aria-labelledby="setup-heading">
-      <h2 id="setup-heading">Setup</h2>
+    <dialog id="worked-example" class="worked-example" aria-labelledby="example-heading">
+      <div class="example-top">
+        <span>Worked example · Prewritten editorial note</span>
+        <form method="dialog"><button class="link-button">Back to my draft</button></form>
+      </div>
+      <h2 id="example-heading" tabindex="-1">Thursday at the library</h2>
+      <div id="example-notes"></div>
+      <a href="https://synthesiswork.org/blog/2026/05/31/slop-detection-not-ai-detection/" target="_blank" rel="noopener">How synthesis writing tests a claim</a>
+    </dialog>
 
-      <div class="form-row">
+    <section class="result" id="result-section" aria-labelledby="result-heading" hidden>
+      <h2 id="result-heading" tabindex="-1">Your review</h2>
+      <p id="review-summary"></p>
+      <ol id="progress-list" class="progress-list" hidden></ol>
+      <div id="result"></div>
+      <details class="review-options" id="reading-record" hidden>
+        <summary>Review record</summary>
+        <p id="record-scope"></p>
+        <label for="record-miss">Anything the review missed? <small>(optional)</small></label>
+        <textarea id="record-miss" rows="2"></textarea>
+        <button type="button" id="download-record" class="note-button">Download editorial record</button>
+      </details>
+      <button type="button" id="retry-review" class="note-button" hidden>Try review again</button>
+      <div class="result-actions" id="report-actions" hidden>
+        <button type="button" id="copy-result" class="link-button">Copy report as Markdown</button>
+        <button type="button" id="download-result" class="link-button">Download report</button>
+      </div>
+    </section>
+
+    <details class="review-options" id="review-settings">
+      <summary>Review options</summary>
+      <button type="button" id="local-button" class="note-button">Check wording on this device</button>
+      <p class="form-help">Looks for common English phrases that can hide a result, a source, or the point of a sentence. Your draft stays in this browser during this check.</p>
+      <fieldset class="mode-fieldset">
+        <legend>Where to send a review</legend>
+        <label><input type="radio" name="tier" value="hosted" checked> Free hosted review</label>
+        <label><input type="radio" name="tier" value="byok"> Use my own provider key</label>
+      </fieldset>
+      <div class="form-row byok-only">
         <label for="provider">Provider</label>
         <select id="provider" name="provider">
           <option value="anthropic">Anthropic (Claude)</option>
@@ -156,7 +93,7 @@
         </select>
       </div>
 
-      <div class="form-row">
+      <div class="form-row byok-only">
         <label for="model">Model</label>
         <select id="model" name="model"></select>
         <p class="form-help" id="model-help"></p>
@@ -170,7 +107,7 @@
 
       <div class="form-row checkbox-row byok-only">
         <input type="checkbox" id="remember-key">
-        <label for="remember-key">Remember key in this browser (uses localStorage; persists across sessions until cleared)</label>
+        <label for="remember-key">Remember this key across browser sessions</label>
         <button type="button" id="clear-key" class="link-button">Clear stored key</button>
       </div>
 
@@ -181,50 +118,41 @@
           <li><strong>OpenAI:</strong> <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>.</li>
           <li><strong>Google (Gemini):</strong> <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</li>
         </ul>
-        <p>Your key stays in your browser. This page does not send it to any server.</p>
+        <p>Your key goes directly to the provider you choose.</p>
       </details>
 
       <div class="hosted-status hosted-only" id="hosted-status" hidden>
         <p id="hosted-status-text">Hosted tier ready.</p>
       </div>
-    </section>
-
-    <section class="analyze" aria-labelledby="analyze-heading">
-      <h2 id="analyze-heading">Analyze your content</h2>
 
       <div class="form-row">
-        <label for="content">Content to analyze</label>
-        <textarea id="content" name="content" rows="14" placeholder="Paste your article, draft, or text here..."></textarea>
-        <div class="char-count"><span id="char-count">0</span> characters</div>
+        <label for="article-genre">Article type</label>
+        <select id="article-genre">
+          <option value="Auto">Identify from my draft</option><option>Report</option><option>Explainer</option>
+          <option>Service notice</option><option>Opinion</option><option>Essay</option><option>Fiction or satire</option><option>Other</option>
+        </select>
       </div>
-
-      <div class="form-row">
-        <fieldset class="mode-fieldset">
-          <legend>Detector mode</legend>
-          <label><input type="radio" name="mode" value="artifact" checked> Artifact mode (default; the content is the produced artifact, not a chat transcript)</label>
-          <label><input type="radio" name="mode" value="full-response"> Full-response mode (includes the conversational wrapper from a chat transcript)</label>
-        </fieldset>
+      <div class="byok-only">
+      <h3>Detailed analysis</h3>
+      <p>Get the original report on substance, writing patterns, possible AI signals and claims to check. It may use several provider requests.</p>
+      <fieldset class="mode-fieldset">
+        <legend>What are you reviewing?</legend>
+        <label><input type="radio" name="mode" value="artifact" checked> A piece of writing</label>
+        <label><input type="radio" name="mode" value="full-response"> A full chat response, including its introduction and sign-off</label>
+      </fieldset>
+      <button type="button" id="detailed-button" class="note-button">Run detailed analysis</button>
       </div>
+    </details>
 
-      <div class="form-row">
-        <button type="button" id="analyze-button" class="primary-button">Analyze</button>
-        <span id="status" class="status"></span>
-      </div>
+    <details class="review-options">
+      <summary>How SlopCheck reads and handles your draft</summary>
+      <p>The writing review looks for specific claims, supporting details, and words a reader could lose without losing meaning. Each note quotes the draft. You decide which edits to make.</p>
+      <p id="draft-privacy" tabindex="-1">The site sends your draft and any attached record to the provider named above. The public service counts sponsored requests against a shared daily allowance. SlopCheck discards the draft and reply after the request. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The worked example runs entirely in this tab.</p>
+      <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. Its assessments of writing quality and possible AI signals are separate.</p>
+    </details>
 
-      <ol id="progress-list" class="progress-list" hidden></ol>
-    </section>
-
-    <section class="result" id="result-section" aria-labelledby="result-heading" hidden>
-      <h2 id="result-heading">Analysis</h2>
-      <div id="result" class="result-content"></div>
-      <div class="result-actions">
-        <button type="button" id="copy-result" class="link-button">Copy result as markdown</button>
-        <button type="button" id="download-result" class="link-button">Download result as .md file</button>
-      </div>
-    </section>
-
-    <section class="install-paths" aria-labelledby="install-paths-heading">
-      <h2 id="install-paths-heading">All the ways to use slopcheck</h2>
+    <details class="review-options install-paths">
+      <summary>Other ways to use SlopCheck</summary>
       <p class="install-intro">Choose the web app, your chat tool or a local installation. Model-provider charges depend on the path you choose.</p>
 
       <h3>Try it inside your chat tool</h3>
@@ -264,46 +192,20 @@
         <li><strong>Slack / Discord bot scaffold</strong>: self-host instructions for newsrooms and teams. (Scaffolded in the repo.)</li>
         <li><strong>GitHub Action</strong> (planned, post-launch): run slopcheck on a PR diff and post a review comment.</li>
       </ul>
-    </section>
-
-    <section class="support">
-      <h2>Support the open-source work</h2>
-      <p>
-        Slopcheck and the synthesis engineering skills are open source and free. If they are genuinely useful to you, <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">supporting Rajiv on GitHub Sponsors</a> helps keep the hosted tier running and the open-source work going. One-time or recurring, any amount you choose. Voluntary. Not a gate on anything.
-      </p>
-    </section>
+    </details>
 
   </main>
 
   <footer class="site-footer">
     <div class="container">
-      <p class="ecosystem-purpose">AI to assist, augment, and amplify human capability, not replace people</p>
-      <p>
-        Part of the <a href="https://synthesisengineering.org">synthesis engineering</a> ecosystem. Open source, public service, no data collection. Made by Rajiv Pant. Support the work: <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">GitHub Sponsors</a>.
-      </p>
-      <p class="version">slopcheck web app v0.2.0. Skills: synthesis-content-quality v4.0, synthesis-fact-checking v2.0.</p>
+      <p>Made by Rajiv Pant. Explore <a href="https://synthesiswork.org/writing/">synthesis writing</a> and the <a href="https://synthesiswork.org/">synthesis work system</a>.</p>
+      <p><a href="faq.html" target="_blank" rel="noopener" aria-label="SlopCheck FAQ (opens in a new tab)">SlopCheck FAQ</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck">Source code</a> · <a href="LICENSE">MIT license</a> · <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">Support the free review</a></p>
+      <p class="version">Open-source editorial review.</p>
     </div>
   </footer>
 
-  <!--
-    Cloudflare Turnstile. Loads lazily (defer) and runs only when the user
-    selects the hosted tier — app.js calls window.turnstile.execute() with the
-    site key embedded below. BYOK never invokes Turnstile.
-  -->
-  <script
-    src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=onTurnstileLoad&render=explicit"
-    defer
-  ></script>
-  <div
-    id="turnstile-widget"
-    data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"
-    data-size="invisible"
-  ></div>
-
-  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-  <script src="providers.js"></script>
   <script src="passes.js"></script>
   <script src="orchestrator.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

@@ -75,7 +75,7 @@ function analyzeText(text, options) {
   if (!text || text.length === 0) {
     throw new Error("No content to analyze. Place the cursor in the document or select text first.");
   }
-  if (text.length > 200000) {
+  if (!options.useByok && text.length > 200000) {
     throw new Error(
       "This document is " + text.length.toLocaleString() + " characters, over the 200,000-character hosted-tier cap. " +
       "Bring your own API key (BYOK) for longer documents, or select a smaller portion."
@@ -102,7 +102,7 @@ function analyzeText(text, options) {
 function callHosted(systemPrompt, userPrompt) {
   const payload = {
     provider: "anthropic",
-    model: "claude-haiku-4-5-20251001",
+    model: "claude-haiku-5-5",
     systemPrompt: systemPrompt,
     userPrompt: userPrompt,
     maxTokens: 6000,
@@ -122,11 +122,25 @@ function callHosted(systemPrompt, userPrompt) {
   return data.text || "(empty response)";
 }
 
+// Apps Script is installed separately. The catalog parity test checks these native API IDs.
+function getProviderModels() {
+  return {
+    openai: {defaultModel:"gpt-6.2-sol", models:["gpt-6.2-astra","gpt-6.2-sol","gpt-6.1-terra","gpt-6-luna"]},
+    anthropic: {defaultModel:"claude-sonnet-5-5", models:["claude-fable-5-2","claude-opus-5-5","claude-sonnet-5-5","claude-haiku-5-5"]},
+    google: {defaultModel:"gemini-4-hydrogen", models:["gemini-4-carbon","gemini-4-neon","gemini-4-hydrogen","gemini-3.5-flash-lite"]},
+  };
+}
+
 function callByok(provider, apiKey, model, systemPrompt, userPrompt) {
+  const catalog = getProviderModels()[provider];
+  if (!catalog || !catalog.models) throw new Error("Choose a listed provider.");
+  model = model || catalog.defaultModel;
+  if (!catalog.models.includes(model)) throw new Error("Choose a listed model for this provider.");
   if (provider === "anthropic") {
     const payload = {
-      model: model || "claude-sonnet-4-6",
+      model: model,
       max_tokens: 8000,
+      thinking: {type: "adaptive"},
       system: systemPrompt,
       messages: [{ role: "user", content: userPrompt }],
     };
@@ -136,19 +150,18 @@ function callByok(provider, apiKey, model, systemPrompt, userPrompt) {
       payload: JSON.stringify(payload),
       headers: {
         "x-api-key": apiKey,
-        "anthropic-version": "2023-06-01",
+        "anthropic-version": "2026-10-21",
       },
       muteHttpExceptions: true,
     });
     const data = JSON.parse(response.getContentText());
-    if (data.content && data.content.length > 0 && data.content[0].text) {
-      return data.content[0].text;
-    }
+    const text = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
+    if (text) return text;
     throw new Error("Anthropic returned an empty response.");
   }
   if (provider === "openai") {
     const payload = {
-      model: model || "gpt-5.5",
+      model: model,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
@@ -171,30 +184,24 @@ function callByok(provider, apiKey, model, systemPrompt, userPrompt) {
   if (provider === "google") {
     const url =
       "https://generativelanguage.googleapis.com/v1beta/models/" +
-      encodeURIComponent(model || "gemini-3.1-pro-preview") +
-      ":generateContent?key=" +
-      encodeURIComponent(apiKey);
+      encodeURIComponent(model) +
+      ":generateContent";
     const payload = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-      generationConfig: { maxOutputTokens: 8000, temperature: 0.3 },
+      generationConfig: { maxOutputTokens: 8000 },
     };
     const response = UrlFetchApp.fetch(url, {
       method: "post",
+      headers: {"x-goog-api-key": apiKey},
       contentType: "application/json",
       payload: JSON.stringify(payload),
       muteHttpExceptions: true,
     });
     const data = JSON.parse(response.getContentText());
-    if (
-      data.candidates &&
-      data.candidates.length > 0 &&
-      data.candidates[0].content &&
-      data.candidates[0].content.parts &&
-      data.candidates[0].content.parts[0].text
-    ) {
-      return data.candidates[0].content.parts[0].text;
-    }
+    const content = (data.candidates || [])[0];
+    const text = (content && content.content && content.content.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join("");
+    if (text) return text;
     throw new Error("Google returned an empty response.");
   }
   throw new Error("Unknown provider: " + provider);

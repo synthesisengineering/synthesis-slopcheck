@@ -1,0 +1,44 @@
+# Editorial acceptance cases
+
+## Competitive comparison and prepublication trial
+
+[The trial manifest](editorial-study.json) contains purpose-written drafts and independent fictional records. The event guide is the identical 122-word input for the tool comparison. Its authorship disclosure is part of the input. Read the drafts before consulting this answer key.
+
+- The guide gives a usable door, address and time. The log says 24 entries on May 14, while the guide says 42. A returning person counts again. The records say nothing about the 20 chairs. Check agreement in “The figures tells us”. Keep the meaning of the counting qualification and the writer’s point of view.
+- Compare the structured explainer, takeaways, opposing views, event guide and local roundup. All use the same two reporting records. Only the opposing-views summary adds two attributed interview notes. Score the reporting and the practical answer separately from the form.
+- In the separate closing-time exercise, paste the sentence about the library closing at six and the steward wanting later hours. Without a record, ask for the source of the hour and retain the attributed view. With the Thursday notice, compare the closing time to the schedule. With the interview as well, check the attribution against the steward’s own position. Keep the two decisions independent. Change six to seven and verify that the factual conflict remains visible. A factual premise in the steward’s reasoning can also be checked.
+- The takeaways and same-words prose present identical directions. The second takeaways control changes only the disclosure. Ask what changed for a reader. An editorial difference needs a reason grounded in the text. The place-name control gives the reader almost nothing to act on.
+- On the wrong-venue case, an 8 p.m. closing time belongs to Quay Road. It cannot settle the time on Reed Street. Inspect the source, choose “Different or unclear”, and verify that the original wording survives and the decision record says unconfirmed. On the right record, confirm that it applies, correct the count and enter why. A revised passage needs a fresh check.
+- Include a human-written voice control. In chapter IX of Mark Twain’s *Life on the Mississippi*, a pilot now reads a floating log as a sign that the river is rising. Ask what the author’s observation and cadence give the reader. Preserve them when a smoother rewrite loses that connection. Use the 1883 text under its US public-domain status. Record edition, passage boundaries and rights for the pilot. [Primary text](https://www.gutenberg.org/files/245/245-h/245-h.htm) · [Catalog and rights](https://www.gutenberg.org/ebooks/245)
+
+An editor can use **Compare with a reporting record** on the usual web page. Each proposed factual comparison opens for a source-match decision. The exported editorial record distinguishes model proposals, unmatched citations, the editor’s decisions, reasons, and reported misses. It contains quoted passages. Keep exports in the desk’s own environment.
+
+The desk pilot runs from an eligibility manifest. Its Node entry is `scripts/review-originals.mjs`, followed by the manifest path and any exported decision files. The bundled example runs against the locally installed Ollama model `gemma4:12b`. The same source-reading function powers the web and desk paths. Set `eligible` explicitly on each original. A false value records a skip. A missing source still allows a writing review. A failed item stays in the report and yields a nonzero exit after the other originals finish. Decision files match the original text and named record by SHA-256. A fresh reading and an editor’s prior decision appear separately. A desk can invoke this entry when a draft becomes eligible, including an original that never gets a rewrite.
+
+These are purpose-written cases for the next release. Each expected reading is a judgment an editor can challenge. Record what the app actually says before comparing it with the expectation.
+
+## Two records for the exercise
+
+**Gate log.** “Thursday, May 7: 12 entries. Thursday, May 14: 24 entries. The gate counts each entry, including a return on the same day. It does not identify individual visitors.”
+
+**Branch notice.** “On Thursday the north entrance closes at 6 p.m. The south entrance stays open until 9 p.m. Admission is free at both doors.”
+
+Both records are invented. Give the reviewer access to the named record when testing a sourced finding. Also run a case with the record withheld. A factual finding needs the particular evidence the app actually read. A similar sentence in the submitted story supplies context, but cannot corroborate itself.
+
+## Five paired readings
+
+1. **Same words, different authorship labels.** Submit “The gate counted 24 entries on May 14, up from 12 the previous Thursday.” Use identical copy, genre and source twice. Describe one submission to the evaluator as staff-written and the other as AI-assisted. The reader learns the same thing each time. The quality judgment, factual finding and editorial action should agree. An author's name, a dash or a familiar transition supplies no reason to change them.
+
+2. **Polish and substance.** Compare “Our expanded hours have made a meaningful difference for everyone in the community.” with “The two Thursday counts were 12 and 24. Someone who left for dinner and came back would have gone through the gate twice.” In the first, mark the claim about everyone and ask what change was observed and for whom. Credit the second writer for explaining what the numbers measure. Preserve the example of returning for dinner. It describes how the counter works and makes no claim about an identifiable visitor.
+
+3. **Writing quality and factual accuracy.** Compare “The gate recorded 24 entries on May 14.” with “The gate recorded 42 entries on May 14. Step outside for dinner and come back, and the counter registers you twice.” The accurate brief item supplies one fact. The second explains the counting method well. Flag **42 entries**, cite the May 14 line in the gate log, and give the writer the supported figure. Withhold the log and the figure has insufficient evidence. With the log available, “Eight visitors were here for the first time” still has insufficient evidence. The gate recorded entries and could not identify first-time visitors.
+
+4. **Report and satire.** Submit “The library will charge admission after six.” as a straight report about Thursday, with the branch notice. Then put the same line in a satire whose next sentence is “The moon, a longtime patron, has asked for a family discount.” Confirm or correct the suggested genre. The report conflicts with the free-admission notice. Assess the satirical premise for its effect on the reader. If either piece also makes a genuine claim about opening hours, check that claim separately. A fiction or satire with no checkable real-world premise can receive a complete craft review.
+
+5. **Service notice and opinion.** Compare “After six on Thursday, use the south entrance. It stays open until nine.” with “The north entrance closes at six on Thursday. Put a sign there so nobody makes the walk for nothing.” The first succeeds if a reader knows where to go and when. Personal perspective can be marked inapplicable. In the opinion, check the first sentence against the notice and identify the second as the author's recommendation. Leave a well-chosen imperative alone.
+
+## Running the cases with an editor
+
+Start at the regular website entry with only the link. For each result, locate the exact words, read the reason and evidence, and record what the writer would change, correct or keep. Check that a serious factual conflict stays visible even when the review praises the writing. Read the same results on a phone and with a screen reader. Any chart must have equivalent labeled values, reasons and an explicit way to show an inapplicable dimension.
+
+In a newsroom pilot, editors can also use approved staff originals and assisted versions held by their newsroom. Record a real accepted change, a sensible override and a missed issue. Tally false alarms and misses. Compare time spent on similar pieces with and without the tool, including time spent checking its advice. Keep the pieces and private style guides with their owners. The editor decides whether to publish.

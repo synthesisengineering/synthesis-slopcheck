@@ -1,0 +1,211 @@
+import { currentFinding, editPassage, setSourceMatch } from "./writer-review.mjs";
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function button(label) {
+  const node = element("button", label, "note-button");
+  node.type = "button";
+  return node;
+}
+
+// Model text and draft excerpts are always text nodes, even when they contain HTML.
+function excerpt(draft, { start, end, quote }, wholeDraft) {
+  const block = element("blockquote", "", "excerpt");
+  if (wholeDraft) {
+    block.append(draft.slice(0, start), element("mark", quote), draft.slice(end));
+    return block;
+  }
+  if (!quote) {
+    block.textContent = "Passage removed.";
+    return block;
+  }
+  const paraStart = draft.lastIndexOf("\n", start - 1) + 1;
+  const newline = draft.indexOf("\n", end);
+  const paraEnd = newline < 0 ? draft.length : newline;
+  let from = Math.max(paraStart, start - 68);
+  let to = Math.min(paraEnd, end + 68);
+  // Don't start or end the surrounding context halfway through a word.
+  while (from > paraStart && from < start && !/\s/.test(draft[from - 1])) from++;
+  while (to < paraEnd && to > end && !/\s/.test(draft[to])) to--;
+  block.append((from > paraStart ? "…" : "") + draft.slice(from, start),
+    element("mark", quote), draft.slice(end, to) + (to < paraEnd ? "…" : ""));
+  return block;
+}
+
+export function showWritingNotes(container, draft, findings, { textarea, onEdit, onDecision, paginate = false, wholeDraft = false, recordText = "" } = {}) {
+  container.replaceChildren();
+  const refreshCards = [];
+  for (const item of findings) {
+    const card = element("article", "", "writing-note");
+    const heading = element("h3");
+    const passage = element("div", "", "note-passage");
+    const reason = element("p", item.reason);
+    const revision = element("p", item.revision);
+    revision.prepend(element("strong", "Try this. "));
+    const controls = element("div", "", "note-actions");
+    const edit = button("Edit passage");
+    const keep = button("Keep as written");
+    controls.append(edit, keep);
+
+    const editor = element("div", "", "passage-editor");
+    editor.hidden = true;
+    const label = element("label", "Your wording");
+    const input = element("textarea");
+    input.rows = 3;
+    label.append(input);
+    const save = button("Save edit to draft");
+    const cancel = button("Cancel");
+    editor.append(label, save, cancel);
+    card.append(heading, passage, reason, revision, controls, editor);
+    let sourceActions, reconsider;
+    if (item.kind) {
+      const detail = element("details", "", "review-options");
+      detail.append(element("summary", recordText ? "Full record and editor’s note" : "Editor’s note"));
+      if (recordText) detail.append(element("p", recordText, "excerpt"));
+      if (item.evidence) {
+        const source = element("div", "", "note-passage");
+        source.append(element("strong", item.evidence.name + " · Paragraph " + item.evidence.paragraph));
+        const citation = element("blockquote", "", "excerpt");
+        const at = item.evidence.context.indexOf(item.evidence.quote);
+        citation.append(item.evidence.context.slice(0, at), element("mark", item.evidence.quote),
+          item.evidence.context.slice(at + item.evidence.quote.length));
+        source.append(citation);
+        if (item.kind !== "advice") {
+          sourceActions = element("div", "", "note-actions");
+          const isView = item.kind === "viewpoint";
+          const matches = button(isView ? "Attribution matches" : item.independentClaim ? "Supports this claim" : "This source applies");
+          const choices = [[matches, "confirmed"]];
+          if (item.independentClaim) choices.push([button("Contradicts this claim"), "contradicted"]);
+          choices.push([button("Different or unclear"), "uncertain"]);
+          sourceActions.append(...choices.map(([control]) => control));
+          reconsider = button(isView ? "Reconsider attribution" : "Reconsider source match");
+          source.append(sourceActions, reconsider);
+          for (const [control, match] of [...choices, [reconsider, "pending"]]) {
+            control.addEventListener("click", () => {
+              setSourceMatch(item, match);
+              refresh();
+              onDecision?.();
+              (match === "pending" ? matches : reconsider).focus();
+            });
+          }
+        }
+        card.insertBefore(source, controls);
+      }
+      const decisionLabel = element("label", "Why make or keep this choice? (optional)");
+      const explanation = element("textarea");
+      explanation.rows = 2;
+      explanation.value = item.editorReason || "";
+      explanation.addEventListener("input", () => { item.editorReason = explanation.value; });
+      decisionLabel.append(explanation);
+      detail.append(decisionLabel);
+      card.append(detail);
+    }
+    container.append(card);
+
+    const refresh = () => {
+      const before = draft.slice(0, item.start);
+      const previousLines = before.slice(0, before.lastIndexOf("\n") + 1);
+      const current = currentFinding(item);
+      const edited = item.decision === "edited";
+      heading.textContent = current.title || "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
+      reason.textContent = current.reason;
+      if (sourceActions) {
+        const pending = !edited && item.sourceMatch === "pending";
+        sourceActions.hidden = !pending;
+        reconsider.hidden = edited || pending;
+        controls.hidden = (pending && item.kind !== "viewpoint") || !editor.hidden;
+      }
+      passage.replaceChildren(excerpt(draft, item, wholeDraft));
+      if (item.evidence) passage.prepend(element("strong", item.kind === "advice" ? "Your advice" : "Your passage"));
+      if (edited && !item.kind) heading.textContent += " · Edited in draft";
+      reason.hidden = edited && !item.kind;
+      revision.hidden = edited || !item.revision;
+      keep.hidden = edited;
+      keep.setAttribute("aria-pressed", String(item.decision === "kept"));
+      keep.textContent = item.decision === "kept" ? "Kept as written" : "Keep as written";
+    };
+    refreshCards.push(refresh);
+    keep.addEventListener("click", () => {
+      item.decision = item.decision === "kept" ? "open" : "kept";
+      refresh();
+      onDecision?.();
+    });
+    const finishEditing = () => {
+      editor.hidden = true;
+      controls.hidden = false;
+      refresh();
+      if (controls.hidden) sourceActions?.querySelector("button")?.focus();
+      else edit.focus();
+    };
+    edit.addEventListener("click", () => {
+      input.value = item.quote;
+      controls.hidden = true;
+      editor.hidden = false;
+      input.focus();
+      input.select();
+    });
+    cancel.addEventListener("click", finishEditing);
+    save.addEventListener("click", () => {
+      if (textarea && textarea.value !== draft) {
+        textarea.dispatchEvent(new Event("input"));
+        textarea.focus();
+        return;
+      }
+      draft = editPassage(draft, findings, item, input.value);
+      if (textarea) textarea.value = draft;
+      onEdit?.(item);
+      refreshCards.forEach(update => update());
+      finishEditing();
+    });
+    refresh();
+  }
+  const pairedView = findings.length === 2 && findings.filter(n => n.kind === "viewpoint").length === 1 &&
+    findings.some(n => ["fact-to-check", "source-match", "supported", "contradicted", "unconfirmed"].includes(n.kind));
+  if ((paginate || recordText || pairedView) && findings.length > 1) {
+    const cards = Array.from(container.children);
+    const nav = element("nav", "", "note-actions");
+    nav.setAttribute("aria-label", "Passage notes");
+    if (pairedView) {
+      const choices = findings.map((note, i) => {
+        const choice = button(note.kind === "viewpoint" ? "Attributed view" : "Fact check");
+        if (container.id) {
+          cards[i].id = container.id + "-passage-" + (i + 1);
+          choice.setAttribute("aria-controls", cards[i].id);
+        }
+        choice.addEventListener("click", () => select(i));
+        return choice;
+      });
+      const select = active => choices.forEach((choice, i) => {
+        cards[i].hidden = i !== active;
+        choice.setAttribute("aria-pressed", String(i === active));
+      });
+      nav.append(...choices);
+      container.prepend(nav);
+      select(findings.findIndex(n => n.kind !== "viewpoint"));
+      return item => { const at = findings.indexOf(item); if (at >= 0) select(at); };
+    }
+    const back = button("Previous passage");
+    const next = button("Next passage");
+    const position = element("span");
+    position.setAttribute("role", "status");
+    let index = 0;
+    const select = at => {
+      index = at;
+      cards.forEach((card, i) => { card.hidden = i !== index; });
+      back.disabled = index === 0;
+      next.disabled = index === cards.length - 1;
+      position.textContent = "Passage " + (index + 1) + " of " + cards.length;
+    };
+    back.addEventListener("click", () => select(index - 1));
+    next.addEventListener("click", () => select(index + 1));
+    nav.append(position, back, next);
+    container.prepend(nav);
+    select(0);
+    return item => { const at = findings.indexOf(item); if (at >= 0) select(at); };
+  }
+}
