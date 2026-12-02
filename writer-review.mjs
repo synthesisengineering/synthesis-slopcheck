@@ -69,8 +69,13 @@ const reportedPosition = /\b(?:prefers?|preferred|favou?rs?|favou?red|urges?|urg
 const divideClauses = /\s*[,;:—]\s*(?:(?:but|yet|and|because|although|while|whereas)\s+)?|\s+(?:but|whereas|although|because|even though|and(?=\s+(?:the|an?|she|he|they|it|we|I)\b))\s+/giu;
 const clockTime = /\b(?:\d{1,2}:\d{2}|\d{1,2}\s*[ap]\.?m\b|noon|midnight|o[’']clock)/iu;
 const scheduleTime = /\b(?:opens?|closes?|leaves?|arrives?|until|from)\b[^,;.!?]*?\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\b/iu;
-const scheduleTerms = /\b(?:hours?|open(?:s|ing)?|clos(?:e[sd]?|ing|ure)|all day|all night|around the clock|cancelled|canceled|suspended)\b|24\/7/iu;
-const givesTime = text => clockTime.test(text) || scheduleTime.test(text);
+const scheduleTerms = /\b(?:hours of operation|business hours|open(?:s|ing)?|clos(?:e[sd]?|ing|ure)|all day|all night|around the clock|cancelled|canceled|suspended)\b|24\/7/iu;
+const amountWord = "a|an|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred";
+const durationAmount = new RegExp("\\b(?:\\d+(?:[.,]\\d+)?|(?:" + amountWord + ")(?:[ -](?:" + amountWord + "))*)[ -]+(?:(?:extra|additional|more|fewer|working|business)[ -]+)?(?:seconds?|minutes?|hours?|days?|weeks?)\\b", "giu");
+const givesTime = text => clockTime.test(text) || scheduleTime.test(text.replace(durationAmount, "a duration"));
+const canCompareHours = text => givesTime(text) || (scheduleTerms.test(text) && text.search(durationAmount) < 0);
+const timingAdvice = text => /^(?:please\s+|you (?:can|should|could|may)\s+)?(?:leave|depart|arrive|start|set (?:off|out)|plan to leave)\b/iu.test(text)
+  && /\b(?:earl(?:y|ier)|later|before|ahead)\b/iu.test(text) && text.search(durationAmount) >= 0 && !givesTime(text);
 
 function* clauses(lines) {
   for (const line of lines) {
@@ -259,8 +264,9 @@ const recordInstructions = [
   "Keep a source attached to the event and place it actually describes. Check that the quoted line answers the same question as the claim. A price cannot establish a closing time. A different address, date, event or unit can change the meaning. If identity or support is unresolved, choose unconfirmed. Never invent evidence, links or replacements.",
   "Return JSON with takeaway (one sentence) and findings (at most six). Each finding has paragraph (draft paragraph number), quote (an exact unique excerpt there), kind, and reason (one sentence). Lead with the most consequential issue. Include a strength worth leaving alone when justified.",
   "First distinguish the factual premise, the attributed preference, and any independently checkable reason for that preference. In a mixed sentence, quote each clause separately. A schedule can establish operating hours. Only a speaker's testimony or an account of the interview can establish the attribution of a preference. Keep the preference itself outside factual verdicts.",
-  "kind is supported, contradicted, unconfirmed, viewpoint, or strength. Use viewpoint for an attributed wish or policy recommendation, even with no matching interview. Copy speaker exactly from the draft, and when available give evidence quoting the speaker and their position from the record. An attributed statement about what happened is still checkable as a fact.",
+  "kind is supported, contradicted, unconfirmed, viewpoint, advice, or strength. Use viewpoint for an attributed wish or policy recommendation, even with no matching interview. Copy speaker exactly from the draft, and when available give evidence quoting the speaker and their position from the record. An attributed statement about what happened is still checkable as a fact.",
   "For supported and contradicted, evidence is an object with paragraph (source paragraph number) and quote (an exact excerpt from that source paragraph). Explain any conflict. Use the same evidence format for viewpoints. For unconfirmed, give a reporting question about the gap. For strength, explain what the quoted words do for the reader. Do not repeat overlapping passages.",
+  "Give independently checkable facts separate entries and separate citations, including hours and directions. For advice inferred from a source detail, use kind advice and cite that detail for editorial comparison.",
 ].join("\n");
 
 const recordTitles = {
@@ -269,13 +275,77 @@ const recordTitles = {
   unconfirmed: "Needs reporting",
   strength: "Worth keeping",
   "source-match": "Does this record apply?",
+  advice: "Does the advice follow from the record?",
 };
+
+// Keep the exact draft offsets. A time qualifier followed by a direction and
+// two complete sentences can each need separate evidence and editorial decisions.
+function separateClaims(passage) {
+  const parts = [];
+  for (const {segment, index} of sentences(passage.quote)) {
+    for (const clause of segment.matchAll(/[^;—]+/gu)) {
+      const text = clause[0];
+      const boundaries = givesTime(text) ? [...text.matchAll(/,\s+|\s+and\s+(?=(?:take|use|follow|turn|catch|enter|leave)\b)/giu)] : [];
+      // Prefer the end of a time qualifier that contains a date with a comma.
+      const boundary = boundaries.find(b => givesTime(text.slice(0, b.index)) && !givesTime(text.slice(b.index + b[0].length)))
+        || boundaries.find(b => !givesTime(text.slice(0, b.index)) && givesTime(text.slice(b.index + b[0].length)));
+      const ranges = boundary ? [[0, boundary.index], [boundary.index + boundary[0].length, text.length]] : [[0, text.length]];
+      for (const [from, to] of ranges) {
+        const piece = text.slice(from, to);
+        const quote = piece.trim();
+        if (!quote) continue;
+        const start = passage.start + index + clause.index + from + piece.indexOf(quote);
+        parts.push({start, end:start + quote.length, quote});
+      }
+    }
+  }
+  return parts;
+}
+
+function recordSentences(lines, name) {
+  return lines.flatMap(({text}, i) => Array.from(sentences(text), ({segment}) =>
+    ({name, paragraph:i + 1, quote:segment.trim(), context:text})));
+}
+
+function adviceNote(passage, evidence, timing) {
+  const reason = timing ? "Compare the time allowance in the record with the timing you recommend. Does that advice work for your reader?"
+    : "Compare the detail in the record with the action you recommend. Decide whether the advice follows for your reader.";
+  return {...passage, original:passage.quote, kind:"advice", title:recordTitles.advice, decision:"open", evidence, reason};
+}
+
+// A literal phrase or a clock reference can suggest where to look. It never
+// decides whether a newly separated claim is supported or contradicted.
+function separateSourceNote(part, cited, candidates) {
+  const question = factualQuestion(part, true);
+  const timed = givesTime(part.quote);
+  const advice = timingAdvice(part.quote);
+  const words = text => (text.toLowerCase().match(/[\p{L}\p{N}]+/gu) || []).join(" ");
+  const phrase = words(part.quote).replace(/^(?:(?:please )?(?:use|take|follow) |it s |it is )/u, "").replace(/^the /u, "");
+  function matches(quote) {
+    if (advice) return quote.search(durationAmount) >= 0;
+    if (timed) return givesTime(quote);
+    return phrase.includes(" ") && (" " + words(quote) + " ").includes(" " + phrase + " ");
+  }
+  let evidence = cited;
+  if (!matches(cited.quote)) {
+    const options = candidates.filter(entry => matches(entry.quote));
+    if (options.length !== 1) return question;
+    evidence = options[0];
+  }
+  if (evidence.context.indexOf(evidence.quote) !== evidence.context.lastIndexOf(evidence.quote)) return question;
+  if (advice) return adviceNote(part, evidence, true);
+  const note = {...question, evidence, independentClaim:true};
+  setSourceMatch(note, "pending");
+  return note;
+}
 
 // Matching words locate the evidence. Only the editor can confirm its subject.
 export function setSourceMatch(note, match) {
   const viewpoint = note.kind === "viewpoint";
-  if (!(viewpoint ? note.evidence : note.proposal) || !["pending", "confirmed", "uncertain"].includes(match)) throw new Error("Invalid source decision.");
-  note.sourceMatch = match;
+  const independent = note.independentClaim === true;
+  const valid = ["pending", "confirmed", "uncertain"].includes(match) || (independent && match === "contradicted");
+  if (!valid || !(viewpoint || independent ? note.evidence : note.proposal)) throw new Error("Invalid source decision.");
+  note.sourceMatch = match === "contradicted" ? "confirmed" : match;
   if (viewpoint) {
     note.reason = {
       pending: "This passage reports a preference. Compare the speaker and the proposed change with the interview or statement below.",
@@ -284,7 +354,10 @@ export function setSourceMatch(note, match) {
     }[match];
     return;
   }
-  if (match === "confirmed") {
+  if (independent && (match === "confirmed" || match === "contradicted")) {
+    note.kind = match === "confirmed" ? "supported" : "contradicted";
+    note.reason = "You marked this claim as " + note.kind + " by the quoted record.";
+  } else if (match === "confirmed") {
     note.kind = note.proposal.kind;
     note.reason = note.proposal.reason;
   } else if (match === "uncertain") {
@@ -292,7 +365,7 @@ export function setSourceMatch(note, match) {
     note.reason = "The editor marked the source as different or uncertain. Which record covers this claim?";
   } else {
     note.kind = "source-match";
-    note.reason = "Compare the quoted record below with the subject, place, date and unit in your draft.";
+    note.reason = independent ? "Compare this part of your draft with the highlighted words. What does the record establish?" : "Compare the quoted record below with the subject, place, date and unit in your draft.";
   }
   note.title = recordTitles[note.kind];
 }
@@ -326,12 +399,13 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
   const views = viewpointNotes(draftLines, reply.findings, recordLines, sourceName);
   const questions = adjacentTimeClaims(draftLines, views, true);
   const findings = [];
-  let omitted = 0, unmatchedEvidence = 0;
+  let omitted = 0, unmatchedEvidence = 0, extraParts = 0;
+  let sourceSentences;
   for (const raw of reply.findings) {
     const passage = locate(draftLines, raw);
     // A mixed or truncated suggestion must never apply a timetable's verdict to a wish.
     if (crossesView(passage, views, questions, true)) continue;
-    if (!passage || findings.length >= 6 || findings.some(f => overlaps(f, passage))) {
+    if (!passage || findings.length - extraParts >= 6 || findings.some(f => overlaps(f, passage))) {
       omitted++;
       continue;
     }
@@ -344,26 +418,41 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
       continue;
     }
     const note = { ...passage, original: passage.quote, kind: raw.kind, reason: raw.reason.trim(), decision: "open" };
-    if (raw.kind === "supported" || raw.kind === "contradicted") {
-      const evidence = singleCitation(raw.evidence);
-      const cited = locate(recordLines, evidence);
-      if (cited && givesTime(passage.quote) && !givesTime(cited.quote) && !scheduleTerms.test(cited.quote)) {
-        note.kind = "unconfirmed";
-        note.reason = "The cited words do not establish a time. Which part of the record gives the hours?";
-      } else if (cited) {
-        note.evidence = { name: sourceName, paragraph: evidence.paragraph, quote: cited.quote, context: recordLines[evidence.paragraph - 1].text };
-        note.proposal = { kind: raw.kind, reason: note.reason };
-        setSourceMatch(note, "pending");
-      } else {
+    if (raw.kind === "supported" || raw.kind === "contradicted" || raw.kind === "advice") {
+      const citation = singleCitation(raw.evidence);
+      const cited = locate(recordLines, citation);
+      const evidence = cited && { name:sourceName, paragraph:citation.paragraph, quote:cited.quote, context:recordLines[citation.paragraph - 1].text };
+      const pieces = separateClaims(passage);
+      if (cited && pieces.length > 1 && raw.kind !== "advice") {
+        sourceSentences ??= recordSentences(recordLines, sourceName);
+        findings.push(...pieces.map(piece => separateSourceNote(piece, evidence, sourceSentences)));
+        extraParts += pieces.length - 1;
+        continue;
+      }
+      const inferredTiming = timingAdvice(passage.quote);
+      if (!cited) {
         unmatchedEvidence++;
         note.kind = "unconfirmed";
         note.reason = "The proposed citation could not be matched to the supplied record. Which source establishes this claim?";
+      } else if (inferredTiming && cited.quote.search(durationAmount) < 0) {
+        note.kind = "unconfirmed";
+        note.reason = "Which part of the record gives the extra time behind this advice?";
+      } else if (givesTime(passage.quote) && !canCompareHours(cited.quote)) {
+        note.kind = "unconfirmed";
+        note.reason = "The cited words do not establish a time. Which part of the record gives the hours?";
+      } else if (raw.kind === "advice" || (raw.kind === "supported" && inferredTiming)) {
+        findings.push(adviceNote(passage, evidence, inferredTiming));
+        continue;
+      } else {
+        note.evidence = evidence;
+        note.proposal = { kind: raw.kind, reason: note.reason };
+        setSourceMatch(note, "pending");
       }
     }
     note.title = recordTitles[note.kind];
     findings.push(note);
   }
-  omitted += addPassageNotes(findings, questions, views, 6);
+  omitted += addPassageNotes(findings, questions, views, 6 + extraParts);
   // An unchecked source comparison must not reappear as a verdict in the headline.
   const candidate = typeof reply.takeaway === "string" ? reply.takeaway.trim() : "";
   const lead = candidate && candidate.length <= 260 && draft.includes(candidate) ? candidate : findings.find(f => f.kind === "strength")?.quote;
@@ -394,7 +483,7 @@ export function editorialRecord(reading) {
       return {
         original: note.original, current: note.quote, kind: current.kind, speaker: note.speaker, reason: current.reason,
         previousFinding: edited ? { kind: note.kind, reason: note.reason } : undefined,
-        evidence: note.evidence, proposal: note.proposal, sourceMatch: note.sourceMatch,
+        evidence: note.evidence, proposal: note.proposal, sourceMatch: note.sourceMatch, independentClaim: note.independentClaim,
         decision: note.decision, editorReason: note.editorReason || "", needsRecheck: edited,
       };
     }),

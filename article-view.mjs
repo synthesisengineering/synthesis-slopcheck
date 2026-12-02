@@ -91,7 +91,7 @@ function quality(profile, textarea, genre, openFact) {
 }
 
 const factLabels={"fact-to-check":"Needs checking","source-match":"Check source match",supported:"Supported",
-  contradicted:"Contradicted",unconfirmed:"Insufficient evidence",viewpoint:"Attributed view","needs-recheck":"Edited · check again"};
+  contradicted:"Contradicted",unconfirmed:"Insufficient evidence",viewpoint:"Attributed view",advice:"Compare advice","needs-recheck":"Edited · check again"};
 
 function manualReview(textarea, recordText) {
   const panel = el("details", null, "review-options");
@@ -138,15 +138,17 @@ export function showArticle(container, reading, textarea, onEdit) {
   }
   function updateFacts() {
     list.replaceChildren();
-    let conflicts=0, pending=0, unchecked=0;
+    let conflicts=0, pending=0, unchecked=0, advice=0;
     for (const note of reading.facts) {
       const kind=currentFinding(note).kind;
       if(kind==="contradicted") conflicts++;
       if(kind==="source-match") pending++;
+      if(kind==="advice" && note.decision!=="kept") advice++;
       const needsCheck = ["fact-to-check", "unconfirmed", "needs-recheck"].includes(kind);
       if (needsCheck) unchecked++;
       const item=el("li"); const open=button("", "fact-link");
-      const state=el("span",factLabels[kind] || "Needs review","fact-state");
+      const label = kind==="advice" && note.decision==="kept" ? "Advice kept" : factLabels[kind];
+      const state=el("span",label || "Needs review","fact-state");
       state.classList.toggle("unchecked", needsCheck || kind === "source-match");
       state.classList.toggle("contradicted",kind === "contradicted");
       open.append(el("span",note.quote || "Removed passage"),state);
@@ -159,6 +161,7 @@ export function showArticle(container, reading, textarea, onEdit) {
     if(conflicts) parts.push(conflicts+(conflicts===1?" contradiction":" contradictions"));
     if(pending) parts.push(pending+(pending===1?" source match to confirm":" source matches to confirm"));
     if (unchecked) parts.push(unchecked + (unchecked === 1 ? " claim to check" : " claims to check"));
+    if (advice) parts.push(advice + (advice === 1 ? " piece of advice to weigh" : " pieces of advice to weigh"));
     if(!parts.length) parts.push(count ? count+(count===1?" passage":" passages") : "No claims identified");
     status.textContent=parts.join(" · ");
     status.classList.toggle("incomplete", !!reading.factCheckIncomplete);

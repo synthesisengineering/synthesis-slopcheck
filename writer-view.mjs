@@ -75,22 +75,26 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
         citation.append(item.evidence.context.slice(0, at), element("mark", item.evidence.quote),
           item.evidence.context.slice(at + item.evidence.quote.length));
         source.append(citation);
-        sourceActions = element("div", "", "note-actions");
-        const isView = item.kind === "viewpoint";
-        const matches = button(isView ? "Attribution matches" : "This source applies");
-        const uncertain = button("Different or unclear");
-        reconsider = button(isView ? "Reconsider attribution" : "Reconsider source match");
-        sourceActions.append(matches, uncertain);
-        source.append(sourceActions, reconsider);
-        card.insertBefore(source, controls);
-        for (const [control, match] of [[matches, "confirmed"], [uncertain, "uncertain"], [reconsider, "pending"]]) {
-          control.addEventListener("click", () => {
-            setSourceMatch(item, match);
-            refresh();
-            onDecision?.();
-            (match === "pending" ? matches : reconsider).focus();
-          });
+        if (item.kind !== "advice") {
+          sourceActions = element("div", "", "note-actions");
+          const isView = item.kind === "viewpoint";
+          const matches = button(isView ? "Attribution matches" : item.independentClaim ? "Supports this claim" : "This source applies");
+          const choices = [[matches, "confirmed"]];
+          if (item.independentClaim) choices.push([button("Contradicts this claim"), "contradicted"]);
+          choices.push([button("Different or unclear"), "uncertain"]);
+          sourceActions.append(...choices.map(([control]) => control));
+          reconsider = button(isView ? "Reconsider attribution" : "Reconsider source match");
+          source.append(sourceActions, reconsider);
+          for (const [control, match] of [...choices, [reconsider, "pending"]]) {
+            control.addEventListener("click", () => {
+              setSourceMatch(item, match);
+              refresh();
+              onDecision?.();
+              (match === "pending" ? matches : reconsider).focus();
+            });
+          }
         }
+        card.insertBefore(source, controls);
       }
       const decisionLabel = element("label", "Why make or keep this choice? (optional)");
       const explanation = element("textarea");
@@ -117,6 +121,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
         controls.hidden = (pending && item.kind !== "viewpoint") || !editor.hidden;
       }
       passage.replaceChildren(excerpt(draft, item, wholeDraft));
+      if (item.evidence) passage.prepend(element("strong", item.kind === "advice" ? "Your advice" : "Your passage"));
       if (edited && !item.kind) heading.textContent += " · Edited in draft";
       reason.hidden = edited && !item.kind;
       revision.hidden = edited || !item.revision;

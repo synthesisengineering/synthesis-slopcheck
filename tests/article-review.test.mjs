@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { editorialRecord } from "../writer-review.mjs";
+import { editorialRecord, setSourceMatch } from "../writer-review.mjs";
 import { onRequest } from "../functions/api/review.js";
 import { readArticle, axes } from "../article-review.mjs";
 import { modelCatalog, callModel } from "../model-api.mjs";
@@ -18,6 +18,81 @@ function reply() {
 }
 
 const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
+const guideFacts = JSON.parse(readFileSync(new URL("./footbridge-facts.json", import.meta.url), "utf8"));
+
+test("each recorded service-notice response keeps advice distinct and gives the hours and route their own evidence", async () => {
+  for (const facts of guideFacts) {
+    const reading = await readArticle(guide.input, async () => JSON.stringify({...guide.reply, facts}));
+    const hours = reading.facts.find(note => note.quote.includes("7 a.m."));
+    const route = reading.facts.find(note => note.quote.includes("Dock Street"));
+    const advice = reading.facts.find(note => note.quote.startsWith("Leave"));
+    assert.notEqual(hours, route, "the reporter can make a separate source decision for each");
+    assert.equal(hours.evidence.quote, "The Mill Street footbridge will close on Tuesday from 7 a.m. until noon.");
+    assert.equal(route.evidence.quote, "The signed route along Dock Street is step-free.");
+    assert.equal(advice.kind, "advice");
+    assert.equal(advice.evidence.quote, "Allow ten extra minutes on foot.");
+    assert.equal(advice.proposal, undefined);
+    assert.throws(() => setSourceMatch(advice, "confirmed"));
+    setSourceMatch(hours, "confirmed");
+    assert.equal(route.sourceMatch, "pending");
+    setSourceMatch(route, "uncertain");
+    assert.equal(hours.kind, "supported");
+    assert.equal(route.kind, "unconfirmed");
+    advice.decision = "kept";
+    assert.equal(editorialRecord(reading).findings.find(n => n.original === advice.quote).kind, "advice");
+    assert.deepEqual(reading.profile.map(r=>r.rating), guide.reply.profile.map(r=>r.rating));
+    assert.ok(reading.facts.every(n => guide.input.draft.slice(n.start,n.end) === n.quote));
+  }
+});
+
+test("a compound verdict cannot certify a missing or ambiguous route, or transfer its polarity to the hours", async () => {
+  const input = { ...guide.input, draft: guide.input.draft.replaceAll("Dock Street", "Harbor Road") };
+  const convert = value => JSON.parse(JSON.stringify(value).replaceAll("Dock Street","Harbor Road"));
+  const combined = {...convert(guideFacts[0][0]), kind:"contradicted"};
+  const closure = input.source.text.split("\n\n")[0];
+  for (const other of ["Use another crossing.", "Use the signed route along Harbor Road.\n\nAvoid the signed route along Harbor Road."]) {
+    const source = {name:"Amended notice",text:closure+"\n\n"+other};
+    const reading = await readArticle({...input,source}, async () => JSON.stringify({...convert(guide.reply),facts:[combined]}));
+    const [time, route] = reading.facts;
+    assert.equal(time.evidence.quote,closure);
+    assert.equal(time.proposal,undefined);
+    setSourceMatch(time,"confirmed");
+    assert.equal(time.kind,"supported");
+    assert.equal(route.kind,"fact-to-check");
+    assert.equal(route.evidence,undefined);
+    assert.throws(()=>setSourceMatch(route,"confirmed"));
+  }
+});
+
+test("a quantified travel duration and a scheduled time use different evidence", async () => {
+  for (const [draftText,sourceText,kind] of [
+    ["Leave 15 minutes earlier.", "Allow 15 extra minutes for the walk.", "advice"],
+    ["Leave 15 minutes earlier.", "The doors open at 8 a.m.", "unconfirmed"],
+    ["Buses leave ten minutes earlier on Fridays.", "The Friday departure moves ten minutes earlier.", "source-match"],
+    ["The last bus leaves at ten.", "Allow ten extra minutes for the walk.", "unconfirmed"],
+    ["The doors close at six.", "The doors close for ten minutes during cleaning.", "unconfirmed"],
+  ]) {
+    const input = {draft:draftText,source:{name:"Service bulletin",text:sourceText}};
+    const item = {kind:"supported",paragraph:1,quote:draftText,reason:"Compare the notice.",evidence:{paragraph:1,quote:sourceText}};
+    const profile = guide.reply.profile.map(row=>({...row,quote:draftText}));
+    const result = await readArticle(input,async()=>JSON.stringify({...guide.reply,profile,findings:[],facts:[item]}));
+    assert.equal(result.facts[0].kind,kind,draftText);
+  }
+});
+
+test("a grouped recommendation gets its own comparison when the location and citation change", async () => {
+  const input = {draft:"Between 8 a.m. and noon, use the North Way entrance. Leave 15 minutes earlier.",
+    source:{name:"Entrance notice",text:"The North Way entrance faces the park.\nAllow 15 extra minutes for the trip.\nGates open from 8 a.m. until noon."}};
+  const item = {kind:"supported",paragraph:1,quote:input.draft,reason:"One combined proposal.",
+    evidence:{paragraph:1,quote:"The North Way entrance faces the park."}};
+  const profile = guide.reply.profile.map(row=>({...row,quote:input.draft}));
+  const result = await readArticle(input,async()=>JSON.stringify({...guide.reply,profile,findings:[],facts:[item]}));
+  assert.deepEqual(result.facts.map(n=>[n.kind,n.evidence.paragraph]),[["source-match",3],["source-match",1],["advice",2]]);
+  setSourceMatch(result.facts[1],"contradicted");
+  assert.equal(result.facts[0].sourceMatch,"pending");
+  assert.equal(result.facts[1].kind,"contradicted");
+  assert.equal(editorialRecord(result).findings[1].independentClaim,true);
+});
 
 test("the captured walking guide keeps each rating and lists both mislabeled claims for checking", async () => {
   let calls = 0;
