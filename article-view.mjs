@@ -20,7 +20,7 @@ function svgNode(tag, attrs, text) {
 
 function radar(profile) {
   const figure=el("figure",null,"quality-chart");
-  const svg=svgNode("svg",{viewBox:"0 0 400 230",role:"img","aria-labelledby":"radar-title radar-desc"});
+  const svg=svgNode("svg",{viewBox:"28 -4 344 226",role:"img","aria-labelledby":"radar-title radar-desc"});
   svg.append(svgNode("title",{id:"radar-title"},"Writing quality profile"),svgNode("desc",{id:"radar-desc"},
     profile.map(row=>row.label+" — "+row.rating).join(". ")));
   const center=[200,110], radius=62;

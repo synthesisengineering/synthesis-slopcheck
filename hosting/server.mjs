@@ -5,7 +5,8 @@ import { privateAdmissions } from "./private-usage.mjs";
 import { sponsoredReview, providerSettings, maxCharacters, json } from "./sponsored-review.mjs";
 
 // Serve only public UI assets. Configuration, source records and host files are private.
-const assets = new Set(["index.html","faq.html","style.css","app.js","article-review.mjs","article-view.mjs",
+const assets = new Set(["index.html","faq.html","about.html","tutorial.html","quality-profile.html",
+  "style.css","learn.css","tutorial.mjs","footbridge-reading.mjs","app.js","article-review.mjs","article-view.mjs",
   "writer-review.mjs","writer-view.mjs","providers.js","model-api.mjs","passes.js","orchestrator.js","LICENSE"]);
 const headersFile = await readFile(new URL("../_headers",import.meta.url),"utf8");
 const headers = Object.fromEntries(headersFile.split("\n").filter(line=>line.startsWith("  ")).map(line=>{

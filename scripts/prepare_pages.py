@@ -6,7 +6,8 @@ import shutil
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC = ("index.html", "faq.html", "style.css", "_headers", "LICENSE", "app.js", "providers.js",
+PUBLIC = ("index.html", "faq.html", "about.html", "tutorial.html", "quality-profile.html",
+          "style.css", "learn.css", "tutorial.mjs", "footbridge-reading.mjs", "_headers", "LICENSE", "app.js", "providers.js",
           "passes.js", "orchestrator.js", "writer-view.mjs", "writer-review.mjs", "article-view.mjs",
           "article-review.mjs", "model-api.mjs")
 

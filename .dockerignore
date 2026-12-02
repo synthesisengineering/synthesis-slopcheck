@@ -4,7 +4,11 @@
 !_headers
 !index.html
 !faq.html
+!about.html
+!tutorial.html
+!quality-profile.html
 !style.css
+!learn.css
 !*.js
 !*.mjs
 !hosting/

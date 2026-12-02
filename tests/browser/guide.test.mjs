@@ -8,7 +8,7 @@ import { chromium } from "playwright-core";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
-async function openGuide(t, getReply) {
+async function openSite(t) {
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../hosting/server.mjs", import.meta.url))], {
     env: { PORT: "0", SLOPCHECK_LOCAL_MODEL: "fixture" },
     stdio: ["ignore", "pipe", "inherit"],
@@ -21,13 +21,18 @@ async function openGuide(t, getReply) {
   assert.ok(port, "the application server started");
   const browser = await chromium.launch();
   t.after(() => browser.close());
+  return {browser, url: "http://127.0.0.1:" + port};
+}
+
+async function openGuide(t, getReply) {
+  const {browser, url} = await openSite(t);
   const page = await browser.newPage();
   await page.route("**/api/review", async route => {
     if (route.request().method() !== "POST") return route.continue();
     assert.deepEqual(route.request().postDataJSON(), guide.input);
     await route.fulfill({ json: { text: JSON.stringify(getReply()) } });
   });
-  await page.goto("http://127.0.0.1:" + port);
+  await page.goto(url);
   const draft = page.getByRole("textbox", { name: "Your draft" });
   await draft.fill(guide.input.draft);
   await page.locator("#source-summary").click();
@@ -39,6 +44,86 @@ async function openGuide(t, getReply) {
   const submit = page.getByRole("button", { name: "Review my draft", exact: true });
   return {page,draft,submit};
 }
+
+test("a reporter can learn, rehearse a review and return to an untouched draft", async t => {
+  const {browser, url} = await openSite(t);
+  const context = await browser.newContext({viewport: {width: 360, height: 800}});
+  const posts = [];
+  context.on("request", request => { if (request.method() === "POST") posts.push(request.url()); });
+  const editor = await context.newPage();
+  await editor.goto(url);
+  await editor.getByRole("textbox", {name:"Your draft", exact:true}).fill("My unfinished story.");
+  const popup = context.waitForEvent("page");
+  await editor.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:/Tutorial/}).click();
+  const page = await popup;
+  await page.waitForURL("**/tutorial.html");
+  await page.getByRole("button", {name:"Start practice review"}).click();
+  const draft = page.getByLabel("Practice draft");
+  assert.equal(await draft.inputValue(), guide.input.draft);
+  const clarity = page.locator(".quality-row").filter({hasText:"Clarity"});
+  await clarity.locator("summary").click();
+  assert.equal(await clarity.locator(".quality-word").innerText(), "Mixed");
+  await clarity.getByRole("button", {name:"Find in draft"}).click();
+  assert.equal(await draft.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), "Walking across Mill Street on Tuesday morning?");
+  await page.getByRole("button", {name:"Radar chart"}).click();
+  const chart = page.getByRole("img", {name:"Writing quality profile"});
+  assert.ok(await chart.isVisible());
+  const shape = await chart.locator(".radar-profile").getAttribute("points");
+  const ratings = await chart.locator(".radar-rating").allTextContents();
+  await page.locator(".fact-panel > summary").click();
+  const advice = page.locator(".fact-link").filter({hasText:"Leave ten minutes earlier"});
+  await advice.click();
+  const card = page.locator(".writing-note:visible");
+  assert.deepEqual(await card.locator("mark").allTextContents(), ["Leave ten minutes earlier than usual.", "Allow ten extra minutes on foot."]);
+  await card.getByRole("button", {name:"Keep as written"}).click();
+  assert.match(await advice.innerText(), /Advice kept/);
+  const hours = page.locator(".fact-link").filter({hasText:"Between 7 a.m. and noon"});
+  await hours.click();
+  await card.getByRole("button", {name:/^(This source applies|Supports this claim)$/}).click();
+  const route = page.locator(".fact-link").filter({hasText:"take the signed route"});
+  assert.match(await route.innerText(), /Check source match/);
+  await route.click();
+  await card.getByRole("button", {name:"Different or unclear"}).click();
+  assert.match(await route.innerText(), /Insufficient evidence/);
+  assert.match(await hours.innerText(), /Supported/);
+  await advice.click();
+  await card.getByRole("button", {name:"Edit passage"}).click();
+  await card.getByRole("textbox").fill("Allow ten extra minutes on foot.");
+  await card.getByRole("button", {name:"Save edit to draft"}).click();
+  assert.match(await draft.inputValue(), /Allow ten extra minutes on foot\.$/);
+  await page.getByRole("button", {name:"Restart practice review"}).click();
+  assert.equal(await draft.inputValue(), guide.input.draft);
+  assert.equal(await page.locator(".quality-row").count(), 5);
+  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"Quality profile"}).click();
+  const diagram = page.getByRole("img", {name:"Footbridge quality profile"});
+  assert.equal(await diagram.locator(".radar-profile").getAttribute("points"), shape);
+  assert.deepEqual(await diagram.locator(".radar-rating").allTextContents(), ratings);
+  assert.equal(await editor.getByRole("textbox", {name:"Your draft", exact:true}).inputValue(), "My unfinished story.");
+  assert.deepEqual(posts, []);
+});
+
+test("the introduction, walkthrough, rubric and FAQ are readable without scripts on a narrow screen", async t => {
+  const {browser, url} = await openSite(t);
+  const page = await browser.newPage({javaScriptEnabled:false, viewport:{width:320,height:750}});
+  for (const file of ["about.html", "tutorial.html", "quality-profile.html", "faq.html"]) {
+    assert.equal((await page.goto(url + "/" + file)).status(), 200, file);
+    assert.ok(await page.locator("h1").isVisible());
+    assert.equal(await page.locator("nav[aria-label=SlopCheck] [aria-current=page]").count(), 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), file);
+  }
+  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"Quality profile"}).click();
+  for (const label of ["Reader value","Contribution","Specificity","Clarity","Engagement"]) {
+    assert.ok(await page.getByRole("heading", {name:label, exact:true}).isVisible(), label);
+  }
+  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"Tutorial"}).click();
+  assert.ok(await page.getByText(guide.input.draft, {exact:true}).isVisible());
+  assert.equal(await page.locator("#record-label").innerText(), guide.input.source.name);
+  assert.equal((await page.locator("#example-record p").allTextContents()).join("\n\n"), guide.input.source.text);
+  await page.getByText("Compare the ten-minute advice", {exact:true}).click();
+  assert.ok(await page.getByText("Allow ten extra minutes on foot.", {exact:true}).isVisible());
+  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"About"}).click();
+  assert.equal(await page.getByRole("link", {name:"Suggest an improvement"}).getAttribute("href"), "https://github.com/synthesisengineering/synthesis-slopcheck/issues/new");
+});
 
 test("a journalist can inspect all five ratings and both outstanding claims after a partial fact check", async t => {
   let calls = 0;

@@ -6,16 +6,27 @@
   <title>SlopCheck FAQ | Synthesis SlopCheck</title>
   <meta name="description" content="How SlopCheck judges writing quality, what a fact check can establish, and which other tools can help an editor.">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="learn.css">
 </head>
-<body>
-  <header class="site-header">
-    <div class="container">
-      <a href="index.html">Review a draft</a>
-      <h1 class="site-title">SlopCheck FAQ</h1>
-      <p class="tagline">What can a reader learn from this piece, and which words earn their place?</p>
-    </div>
+<body class="guide-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="sitebar">
+    <nav class="bar-inner" aria-label="SlopCheck">
+      <a class="brand" href="index.html">Synthesis SlopCheck</a>
+      <div class="page-links">
+        <a href="about.html">About</a>
+        <a href="tutorial.html">Tutorial</a>
+        <a href="quality-profile.html">Quality profile</a>
+        <a href="faq.html" aria-current="page">FAQ</a>
+      </div>
+      <a href="index.html" class="editor-link">Review a draft</a>
+    </nav>
   </header>
-  <main class="container faq">
+  <main id="main" class="guide-main faq">
+    <div class="lesson-title">
+      <h1>SlopCheck FAQ</h1>
+      <p class="lead">What a review can tell you, what it takes to check a claim, and where other editorial tools can help.</p>
+    </div>
     <section aria-labelledby="quality">
       <h2 id="quality">What does SlopCheck mean by quality?</h2>
       <p>A good service story tells someone which library door will be open on Thursday. A good feature might follow the librarian who moved the atlases when rain came through the roof. Each gives the reader something different. SlopCheck looks for the words that do that work. If it flags a passage, you can read its reason and decide whether an edit would help.</p>
@@ -24,6 +35,11 @@
       <h2 id="profile">How do I read the five ratings?</h2>
       <p>Reader value, contribution, specificity, clarity and engagement each have a word rating. Open a rating to see the passage and its reason. The radar chart shows their pattern. A clear story can still give the wrong closing time, so the fact check has its own result. Add a named source to compare what the draft says with what the record supports.</p>
       <p>SlopCheck is available under the <a href="LICENSE">MIT license</a>. An organization can run its own copy and supply its own model key. On a sponsored site, a reporter can paste an article without installing software or providing a key.</p>
+      <p><a href="quality-profile.html">Explore the five dimensions</a> or <a href="tutorial.html#practice">try the ratings and chart with a saved review</a>.</p>
+    </section>
+    <section aria-labelledby="privacy">
+      <h2 id="privacy">Where does my draft go?</h2>
+      <p>When you submit a hosted review, the site sends the draft and any reporting record to the provider named in the editor. SlopCheck discards the draft and reply after the request. The provider’s own data policies apply. The tutorial uses a saved example in your browser. <a href="index.html#draft-privacy">Read the editor’s privacy note</a>.</p>
     </section>
     <section aria-labelledby="authorship">
       <h2 id="authorship">Why judge the writing itself? What about AI detection?</h2>
@@ -48,12 +64,15 @@
     </section>
     <section aria-labelledby="open-source">
       <h2 id="open-source">Why is SlopCheck open source?</h2>
-      <p>Commercial products already give writers several good ways to review a draft. The reason to publish SlopCheck is to give editors a say in how that review works. Anyone can read the instructions, examine the examples and test a change when a rule produces a poor judgment. The MIT license lets a newsroom adapt the software for its own desk. <a href="https://github.com/synthesisengineering/synthesis-slopcheck">Browse the source</a> · <a href="tests/editorial-acceptance.md">Read the editorial test cases</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/LICENSE">Read the license</a></p>
+      <p>Commercial products already give writers several good ways to review a draft. The reason to publish SlopCheck is to give editors a say in how that review works. Anyone can read the instructions, examine the examples and test a change when a rule produces a poor judgment. The MIT license lets a newsroom adapt the software for its own desk. <a href="https://github.com/synthesisengineering/synthesis-slopcheck">Browse the source</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/be9525091c918bbc408eafe450b6948148913d22/tests/editorial-acceptance.md">Read the editorial test cases</a> · <a href="LICENSE">Read the license</a></p>
       <p>Synthesis writing starts with what the writer knows, uses tools where they help, and leaves the writer responsible for what reaches the reader. <a href="https://synthesiswork.org/writing/">Explore synthesis writing</a></p>
     </section>
   </main>
-  <footer class="site-footer">
-    <div class="container"><a href="index.html">Review a draft</a></div>
+  <footer class="guide-footer">
+    <div class="bar-inner">
+      <span>Synthesis SlopCheck</span>
+      <div><a href="https://github.com/synthesisengineering/synthesis-slopcheck">GitHub repository</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/issues/new">Suggest an improvement</a> · <a href="LICENSE">MIT license</a></div>
+    </div>
   </footer>
 </body>
 </html>

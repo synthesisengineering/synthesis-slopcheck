@@ -2,7 +2,7 @@
 
 Synthesis SlopCheck is an open-source editorial review for journalists, editors and writers. Paste a draft to see what a reader can learn from it, inspect the passage behind a finding and choose what to change or keep. A site operator can sponsor reviews with a server-side credential. Each installation serves the same MIT-licensed code. Operators can give staff and partner sites independent credentials, daily limits and usage counts.
 
-The quality judgment applies the same editorial questions whether you wrote alone or used AI. The FAQ explains those questions, how a reporter can check a finding and when other writing tools can help. [Try the website](https://tools.synthesiswriting.org/slopcheck/) · [Read the FAQ](faq.html) · [Inspect the synthesis skills](https://github.com/synthesisengineering/synthesis-skills)
+The quality judgment applies the same editorial questions whether you wrote alone or used AI. The website includes an introduction, a practice review of a footbridge guide that runs without a provider request, and an illustrated guide to the five dimensions. [Try the website](https://tools.synthesiswriting.org/slopcheck/) · [About SlopCheck](about.html) · [Tutorial](tutorial.html) · [Quality profile](quality-profile.html) · [FAQ](faq.html)
 
 **Support the open-source work:** https://github.com/sponsors/rajivpant (voluntary, any amount, not a gate on anything).
 
