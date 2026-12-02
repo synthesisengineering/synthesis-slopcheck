@@ -31,6 +31,11 @@
       <h2 id="quality">What does SlopCheck mean by quality?</h2>
       <p>A good service story tells someone which library door will be open on Thursday. A good feature might follow the librarian who moved the atlases when rain came through the roof. Each gives the reader something different. SlopCheck looks for the words that do that work. If it flags a passage, you can read its reason and decide whether an edit would help.</p>
     </section>
+    <section aria-labelledby="overall-score">
+      <h2 id="overall-score">Why doesn’t SlopCheck give a story a single overall score?</h2>
+      <p>A story can have an ending worth keeping and a lead that gives readers the wrong idea. In our library feature, the brass key the librarian puts away at six comes back out just before eight. Keep that ending. The lead says longer hours brought twice as many people. The gate logged 12 entries in one hour and 24 over three. A reader who left and came back counted twice. Revise the lead to say what the gate counted. <a href="article-example.html">Read the feature and its gate log</a>.</p>
+      <p>We considered three ways to calculate a composite score. We could average the five ratings equally, give some dimensions more weight every time, or change their weights by genre. In all three, a more engaging ending could raise the grade while the lead still gave the wrong impression. Changing the weights by genre would also give the same grade different meanings in a feature and a service guide. The kind of story guides which dimensions you look at first. You can open each rating and judge the passage for yourself.</p>
+    </section>
     <section aria-labelledby="profile">
       <h2 id="profile">How do I read the five ratings?</h2>
       <p>Reader value, contribution, specificity, clarity and engagement each have a word rating. Open a rating to see the passage and its reason. The radar chart shows their pattern. A clear story can still give the wrong closing time, so the fact check has its own result. Add a named source to compare what the draft says with what the record supports.</p>
@@ -44,8 +49,8 @@
       <p>The sponsored web review accepts up to 48,000 characters across the draft, the record and its name. If they exceed the limit, the editor asks you to choose an excerpt before it submits anything.</p>
     </section>
     <section aria-labelledby="scores">
-      <h2 id="scores">Why five ratings? Can I see numbers?</h2>
-      <p><strong>Show scale positions</strong> adds the three ordered positions beside their words. Strong is 3/3 and Mixed is 2/3. There is no measured difference between a hypothetical 82 and 83. The article type changes the questions to look at first. You can inspect every dimension and check a factual problem independently. <a href="quality-profile.html#purpose">Read how the scale and article type work</a>.</p>
+      <h2 id="scores">Can I see a number beside each word rating?</h2>
+      <p>Choose <strong>Show scale positions</strong> to see Limited (1/3), Mixed (2/3) and Strong (3/3). The numbers show the order of the three rings on the radar chart. Not applicable and Insufficient evidence have no number. <a href="quality-profile.html">See how to read the scale and chart</a>.</p>
     </section>
     <section aria-labelledby="privacy">
       <h2 id="privacy">Where does my draft go?</h2>
@@ -54,11 +59,27 @@
     <section aria-labelledby="authorship">
       <h2 id="authorship">Why judge the writing itself? What about AI detection?</h2>
       <p>An authorship estimate answers a question about how a draft was made. It cannot tell a family whether the library will still be open when they arrive. If a writer transposes a closing time, the consequence is the same whether they wrote alone or with AI. SlopCheck’s goal is to score writing on what it gives the reader and show the evidence for each judgment. A guess about authorship earns or costs a passage no points.</p>
-      <p>If you have a separate reason to examine authorship, the optional detailed report discusses patterns associated with AI writing. A pattern by itself cannot establish who wrote a passage.</p>
+      <p>If you have a separate reason to examine authorship, the optional detailed report discusses patterns associated with AI writing. A pattern by itself cannot establish who wrote a passage. <a href="#synthid">What can a watermark tell me?</a></p>
+    </section>
+    <section aria-labelledby="synthid">
+      <h2 id="synthid">What about SynthID? Can a watermark tell me who wrote a story?</h2>
+      <p>A text watermark gives you a clue about how a passage was produced. A model can leave a pattern in its word choices that its provider’s detector can look for. A reporter might write a story, then use a marked model to translate it. A match in the translation tells you something about that step. It leaves open who did the reporting. A missing mark also leaves the question open, especially with a short passage.</p>
+      <p>SlopCheck doesn’t scan your draft for watermarks. Its five ratings ask what the writing gives the reader. If the translation says the library closes at six, you can still compare that sentence with the posted hours in the fact check.</p>
+      <details class="story-source">
+        <summary>Which providers mark text, and what can I check?</summary>
+        <ul>
+          <li><strong>Google.</strong> Google documents SynthID for text generated in the Gemini app and on the web. Its public SynthID Detector accepts images, video and audio. <a href="https://deepmind.google/models/synthid/">What Google marks and what its detector accepts</a>.</li>
+          <li><strong>Anthropic.</strong> Supported Claude models use a version of Google DeepMind’s SynthID-Text method. Eligible newsrooms and fact-checkers can apply for private access to Anthropic’s text detector. <a href="https://www.anthropic.com/news/claude-text-watermark">How Claude’s watermark works</a> · <a href="https://support.claude.com/en/articles/16266773-how-claude-marks-ai-generated-content">Supported models and detector access</a>.</li>
+          <li><strong>OpenAI.</strong> OpenAI uses its own textGrain watermark for eligible ChatGPT and Codex text in the EU. API customers worldwide can turn it on for supported models. Text detector access is by application for qualifying researchers and organizations. OpenAI uses SynthID in supported images and audio. <a href="https://openai.com/index/eu-text-provenance/">OpenAI’s text policy</a> · <a href="https://help.openai.com/en/articles/8912793-provenance-signals-in-content-processed-by-openai-tools">What OpenAI can verify</a>.</li>
+          <li><strong>Mistral.</strong> Mistral marks eligible text in its hosted Vibe product. Developers using its Studio or API can choose whether to enable marking. Mistral documents how to check its watermarks. <a href="https://docs.mistral.ai/resources/ai-act-output-marking">Mistral’s marking and detection guide</a>.</li>
+          <li><strong>Microsoft.</strong> Some Windows AI text tools add an invisible sequence of characters to generated text. Microsoft lists which tools use it. <a href="https://learn.microsoft.com/en-us/windows/ai/apis/text-watermarking">Watermarking in Windows AI text tools</a>.</li>
+        </ul>
+        <p>If you have the original file, look for Content Credentials (C2PA) as well. These signed records can tell you which tool created or processed a file. Pasting a paragraph into an editor does not carry the file’s credentials with it. <a href="https://help.openai.com/en/articles/8912793-provenance-signals-in-content-processed-by-openai-tools">How file credentials and embedded watermarks work</a>.</p>
+      </details>
     </section>
     <section aria-labelledby="other-tools">
       <h2 id="other-tools">How is SlopCheck different from commercial writing tools?</h2>
-      <p>SlopCheck puts a newsroom decision in your hands. You can inspect the highlighted words, compare a claim with your reporting, keep a sentence you stand behind, and examine the public rules behind the advice. Other tools do work an editor may want alongside that review.</p>
+      <p>Use SlopCheck when you want to decide which passages to keep and which to edit before filing. Open a rating to read the passage and the reason for the judgment. You can inspect the public criteria and check a factual claim separately against your reporting. <a href="#overall-score">Read why we keep the five ratings separate</a>.</p>
       <ul>
         <li>Try Originality.ai when you want to assess a piece across several measures or check it against your own editorial guidelines. Its individual checks make it easy to choose the job at hand. <a href="https://originality.ai/content-quality-score">Content quality</a> · <a href="https://originality.ai/guideline-checker">Guideline checker</a></li>
         <li>Try GPTZero when you have a question about AI authorship. Its passage highlights give you a specific place to begin that conversation. <a href="https://gptzero.me/">GPTZero</a></li>
