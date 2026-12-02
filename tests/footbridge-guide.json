@@ -1,0 +1,89 @@
+{
+  "input": {
+    "draft": "Walking across Mill Street on Tuesday morning? Between 7 a.m. and noon, take the signed route along Dock Street. It's step-free. Leave ten minutes earlier than usual.",
+    "genre": "Service notice",
+    "source": {
+      "name": "Works Notice 14, Mill Street footbridge",
+      "text": "The Mill Street footbridge will close on Tuesday from 7 a.m. until noon.\n\nThe signed route along Dock Street is step-free. Allow ten extra minutes on foot."
+    }
+  },
+  "reply": {
+    "genre": "Service notice",
+    "profile": [
+      {
+        "id": "reader-value",
+        "rating": "Strong",
+        "paragraph": 1,
+        "quote": "take the signed route along Dock Street",
+        "reason": "The reader learns exactly which detour to take to maintain accessibility."
+      },
+      {
+        "id": "contribution",
+        "rating": "Strong",
+        "paragraph": 1,
+        "quote": "It's step-free.",
+        "reason": "The writer synthesizes the source's technical detail into a clear accessibility assurance."
+      },
+      {
+        "id": "specificity",
+        "rating": "Strong",
+        "paragraph": 1,
+        "quote": "Between 7 a.m. and noon",
+        "reason": "The text provides precise time boundaries for the disruption."
+      },
+      {
+        "id": "clarity",
+        "rating": "Strong",
+        "paragraph": 1,
+        "quote": "Leave ten minutes earlier than usual.",
+        "reason": "The instruction clearly translates the source's 'extra minutes' into a concrete action."
+      },
+      {
+        "id": "engagement",
+        "rating": "Strong",
+        "paragraph": 1,
+        "quote": "Walking across Mill Street on Tuesday morning?",
+        "reason": "The opening question immediately identifies the relevant audience."
+      }
+    ],
+    "reader-value": "The reader understands which route to take and how much extra time to budget for a specific morning commute.",
+    "contribution": "The writer translates a formal works notice into a direct, actionable instruction for pedestrians, emphasizing the step-free nature of the detour.",
+    "specificity": "The notice includes specific times (7 a.m. to noon), a specific street name (Dock Street), and a specific time buffer (ten minutes).",
+    "clarity": "The text clearly identifies the location, the timeframe, and the specific alternative route.",
+    "engagement": "The use of a direct question at the start quickly captures the attention of those affected by the closure.",
+    "findings": [
+      {
+        "paragraph": 1,
+        "quote": "Leave ten minutes earlier than usual.",
+        "reason": "The source says 'Allow ten extra minutes,' but the draft instructs the reader to leave earlier, which is a logical inference for a commuter.",
+        "action": "describe-action"
+      }
+    ],
+    "facts": [
+      {
+        "paragraph": 1,
+        "quote": "Between 7 a.m. and noon",
+        "kind": "time",
+        "reason": "The source confirms the bridge is closed during this specific window.",
+        "evidence": [
+          {
+            "paragraph": 1,
+            "quote": "The Mill Street footbridge will close on Tuesday from 7 a.m. until noon."
+          }
+        ]
+      },
+      {
+        "paragraph": 1,
+        "quote": "take the signed route along Dock Street",
+        "kind": "place",
+        "reason": "The source identifies Dock Street as the signed route.",
+        "evidence": [
+          {
+            "paragraph": 2,
+            "quote": "The signed route along Dock Street is step-free."
+          }
+        ]
+      }
+    ]
+  }
+}

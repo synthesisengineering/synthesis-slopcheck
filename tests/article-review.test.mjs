@@ -17,6 +17,69 @@ function reply() {
   return { genre: "Report", profile: ids.map((id, i) => ({id, rating: ["Strong","Mixed","Strong","Strong","Limited"][i], paragraph: 2, quote: "carried the mail", reason: "The mail explains why there was a second boat."})), findings: [], facts: [{kind:"contradicted", paragraph:1, quote:"24 crossings", reason:"The ledger gives 21 crossings.", evidence:{paragraph:1, quote:"21 crossings"}}] };
 }
 
+const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
+
+test("the captured walking guide keeps each rating and lists both mislabeled claims for checking", async () => {
+  let calls = 0;
+  const reading = await readArticle(guide.input, async () => {
+    calls++;
+    return JSON.stringify(guide.reply);
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(reading.profile.map(r => r.id), ids);
+  for (const [i, row] of reading.profile.entries()) {
+    assert.equal(row.rating, guide.reply.profile[i].rating);
+    assert.equal(row.reason, guide.reply.profile[i].reason);
+    assert.equal(guide.input.draft.slice(row.start, row.end), guide.reply.profile[i].quote);
+  }
+  assert.equal(reading.factCheckIncomplete, true);
+  assert.deepEqual(reading.facts.map(f => f.quote), guide.reply.facts.map(f => f.quote));
+  for (const note of reading.facts) {
+    assert.equal(note.kind, "fact-to-check");
+    assert.equal(note.decision, "open");
+    assert.equal(note.proposal, undefined);
+    assert.equal(note.evidence, undefined);
+    assert.ok(!guide.reply.facts.some(f => f.reason === note.reason));
+  }
+  assert.equal(reading.profile[0].relatedFact, reading.facts[1]);
+  assert.equal(editorialRecord(reading).factCheckIncomplete, true);
+});
+
+test("missing, unusable and empty fact lists stay distinguishable with or without a reporting record", async () => {
+  for (const record of [guide.input.source, null]) {
+    for (const facts of [undefined, null, "unavailable", [null], [{ paragraph: 1, quote: "invented" }], []]) {
+      const result = { ...guide.reply, facts };
+      const reading = await readArticle({ ...guide.input, source: record }, async () => JSON.stringify(result));
+      assert.equal(reading.profile.length, 5);
+      assert.deepEqual(reading.facts, []);
+      assert.equal(reading.factCheckIncomplete, !(Array.isArray(facts) && facts.length === 0));
+    }
+  }
+});
+
+test("valid source matches survive alongside an open claim and an unlocatable suggestion", async () => {
+  const result = reply();
+  const open = { paragraph: 2, quote: "carried the mail", kind: "supported", reason: "", evidence: { paragraph: 1, quote: "21 crossings" } };
+  result.facts.push(open, { ...open, quote: "never in this article" });
+  result.findings = [{ paragraph: 1, quote: "imaginary", action: "trim", reason: "unusable" }];
+  const reading = await readArticle({ draft, source }, async () => JSON.stringify(result));
+  assert.equal(reading.factCheckIncomplete, true);
+  assert.deepEqual(reading.facts.map(f => f.kind), ["source-match", "fact-to-check"]);
+  assert.equal(reading.facts[0].proposal.kind, "contradicted");
+  assert.equal(reading.facts[1].proposal, undefined);
+  assert.equal(reading.profile.length, 5);
+});
+
+test("a fact returned outside the list can identify a passage but cannot supply a verdict", async () => {
+  const result = reply();
+  result.facts = result.facts[0];
+  delete result.findings;
+  const reading = await readArticle({ draft, source }, async () => JSON.stringify(result));
+  assert.equal(reading.factCheckIncomplete, true);
+  assert.deepEqual(reading.facts.map(f => [f.kind, f.quote]), [["fact-to-check", "24 crossings"]]);
+  assert.equal(reading.facts[0].proposal, undefined);
+});
+
 test("a single contextual call generates five exact word ratings and independent sourced findings", async () => {
   let calls = 0;
   const article = await readArticle({draft, source}, async request => {
