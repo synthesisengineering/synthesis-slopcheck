@@ -30,6 +30,13 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
     public.mkdir(parents=True)
     for name in PUBLIC:
         shutil.copyfile(ROOT / name, public / name)
+    # Pages normally redirects HTML filenames to root-relative URLs. Serve the
+    # canonical asset in place so a site mounted at /slopcheck/ retains its prefix.
+    rewrites = []
+    for page in sorted(public.glob("*.html")):
+        target = "/" if page.name == "index.html" else "/" + page.stem
+        rewrites.append(f"/{page.name} {target} 200")
+    (public / "_redirects").write_text("\n".join(rewrites) + "\n")
     for name in ("writer-review.mjs", "article-review.mjs", "model-api.mjs"):
         shutil.copyfile(ROOT / name, out / name)
     shutil.copytree(ROOT / "functions", out / "functions")

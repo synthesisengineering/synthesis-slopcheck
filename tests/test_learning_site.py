@@ -31,6 +31,18 @@ class PageLinks(HTMLParser):
 
 
 class LearningSiteTest(unittest.TestCase):
+    def test_pages_serves_html_links_in_place_behind_the_public_prefix(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            prepare(out, "00000000-0000-0000-0000-000000000000", "2", "test")
+            public = out / "public"
+            # A 3xx Location such as /tutorial would send the reporter outside /slopcheck/.
+            rules = {tuple(line.split()) for line in (public / "_redirects").read_text().splitlines()}
+            self.assertIn(("/index.html", "/", "200"), rules)
+            for page in public.glob("*.html"):
+                if page.name != "index.html":
+                    self.assertIn(("/" + page.name, "/" + page.stem, "200"), rules)
+
     def test_pages_ship_the_complete_tutorial_at_a_site_prefix_or_container_root(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
