@@ -1,4 +1,4 @@
-import { paragraphs, locate, parsedReview, draftFindings, recordFindings, uncheckedLeadComparison, UnreadableReview } from "./writer-review.mjs";
+import { paragraphs, locate, parsedReview, draftFindings, recordFindings, uncheckedLeadComparison, checkPublicationPriority, UnreadableReview } from "./writer-review.mjs";
 
 export const axes = [
   {id:"reader-value", label:"Reader value", question:"What can your reader understand, feel or do after reading this?"},
@@ -47,7 +47,8 @@ export async function sha256(text) {
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// The input that the judge read. The caller's ID and the author stay outside the prompt.
+// Bind the saved reading to the submitted draft, brief and source, including any
+// provenance label removed from the judge’s copy of the brief.
 export function inputDigest(input) {
   return sha256(JSON.stringify([input.draft, input.genre ?? "Auto", input.assignment ?? null,
     input.source?.name.trim() ?? null, input.source?.text ?? null]));
@@ -81,6 +82,7 @@ export const editorialInstructions = [
   "facts is a separate array of up to six material checkable claims. Each has " + citation + ", kind and reason. The only allowed kind values are " + [...factKinds].join(", ") + ". Use only the separate reporting record to propose supported or contradicted; also give evidence:{paragraph,quote} from that record. For a missing, irrelevant or silent source choose unconfirmed and name what a reporter could check. Never claim to have searched or checked outside sources. A source in the draft cannot corroborate itself.",
   "Choose the claims that would change the reader’s understanding most if wrong. Start with the central factual inference in the headline or lead, even when its supporting detail comes later. Check what or whom the record counts, the comparison periods and what the record establishes about cause. Include an unconfirmed inference alongside any source-backed underlying numbers. A supported detail alone cannot verify the conclusion.",
   "Check subject, place, time and units. Do not turn a wish into a factual dispute. Split a schedule and a person's preference into separate passages. For an attributed preference choose viewpoint and copy speaker from the draft; only testimony about that person's view can establish the attribution. Ignore fictional premises and jokes as facts, check real-world factual premises. If there are no material checkable claims, facts is [].",
+  "A claim to have broken a story or published the first account is itself a material fact. Quote it separately from what a reporter observed. A notice about the event and a timestamp for one outlet alone cannot establish publication order across outlets. Ask for dated coverage of the same news from the outlets and period at issue. In satire, leave the joke alone and check real directions, dates or other facts readers might act on.",
   "Quote one independently checkable detail per fact. Give hours and directions separate entries with the exact source words for each. When the writer draws practical advice from a source detail, use advice and cite the detail so the editor can judge the inference. An allowance of extra time is a duration. A departure hour is a clock time.",
   "Return readerContext as its own field. In an independently read answer or message, test the exact words against what this recipient can see. For a specific missing reference, return {paragraph,quote,reason,repair}. Use the author’s exact words and state the concrete detail to add or link. If the source establishes it, you can identify it. A private source can verify a time without telling readers the time. If there is no consequential gap, or if it depends on an unknown audience, return null. Keep this finding even when facts cites the same passage; put other editorial issues in findings.",
   "For genre choose one of these exact labels: " + genres.slice(1).join(", ") + ". Honor the author's selection if supplied.",
@@ -127,7 +129,16 @@ function articleForReader(draft, assignment) {
     editorialCheck:"For each answer, restate what the heading asks and point to the words that supply it. When examples stand in for a missing definition or the reader needs another entry to act, quote the passage, explain the missing criterion or fact, and suggest the smallest editorial repair. Assess the gap under Reader value or Clarity. Keep source verification separate."
   };
 }
-export function articleRequest({draft, genre, source, assignment}) {
+// An audience note sometimes includes a separate authorship label. Leave
+// provenance out of the judge's input while preserving the article verbatim
+// and keeping any substantive audience or reporting instructions.
+function reviewerAssignment(brief) {
+  if (!brief) return undefined;
+  const label = /^\s*(?:authorship\s*:\s*)?(?:(?:human|staff)[- ]written|ai[- ](?:written|assisted|generated))\s*[.!]?\s*$/iu;
+  return brief.split(/\r?\n/u).filter(line => !label.test(line)).join("\n").trim() || undefined;
+}
+export function articleRequest({draft, genre, source, assignment:brief}) {
+  const assignment = reviewerAssignment(brief);
   const submitted = articleForReader(draft, assignment);
   const continuous = Array.isArray(submitted) && submitted.length > 1;
   return {systemPrompt:editorialInstructions, userPrompt:JSON.stringify({
@@ -226,9 +237,9 @@ export async function readArticle(input, analyze) {
     ? [{paragraph:gap.paragraph, quote:gap.quote, reason:gap.reason, repair:gap.repair, action:"introduce-reference"}] : [];
   const craft = draftFindings(lines, {findings:[...context, ...editorial]});
   const factual = await checkArticleFacts(article, lines, reply.facts);
-  const facts = factual.findings.filter(note => note.kind && note.kind !== "strength");
   const inferred = genres.includes(reply.genre) && reply.genre !== "Auto" ? reply.genre : "Other";
   const genre = article.genre === "Auto" ? inferred : article.genre;
+  const facts = checkPublicationPriority(lines, factual.findings.filter(note => note.kind && note.kind !== "strength"), {source:article.source, genre});
   if (article.source && genre !== "Fiction or satire") {
     const comparison = uncheckedLeadComparison(lines, facts);
     if (comparison) facts.unshift(comparison);

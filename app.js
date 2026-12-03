@@ -185,8 +185,8 @@ function populateModelOptions() {
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
-    ? (sponsor ? "This review sends your draft to " + sponsor.provider + ". No personal API key required." : "The hosted review needs no personal API key.")
-    : `This review sends your draft directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
+    ? (sponsor ? "This review sends your draft, any audience note and any attached source to " + sponsor.provider + ". No personal API key required." : "The hosted review needs no personal API key.")
+    : `This review sends your draft, any audience note and any attached source directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
   el.model.innerHTML = "";
 
   // The operator selects the sponsored model. This selector is for personal keys.

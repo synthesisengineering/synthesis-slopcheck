@@ -21,6 +21,77 @@ function reply() {
 const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
 const guideFacts = JSON.parse(readFileSync(new URL("./footbridge-facts.json", import.meta.url), "utf8"));
 
+const priorityClaim = "Ours is the first published account of the loose board.";
+const bridgeObservation = "At Monday's inspection of the Mill Street footbridge, a worker lifted a loose board with two fingers.";
+const bridgeHours = "The bridge will close on Tuesday from 7 a.m. until noon.";
+const bridgeDraft = bridgeObservation + " " + priorityClaim + "\n\n" + bridgeHours;
+function bridgeReview(text, facts, options = {}) {
+  const input = {draft:text, genre:"Report", source:guide.input.source, ...options};
+  const quote = text.split("\n")[0];
+  return readArticle(input, async () => JSON.stringify({
+    genre:input.genre, profile:ids.map(id => ({id, rating:"Mixed", paragraph:1, quote, reason:"These words introduce the story."})),
+    findings:[], facts
+  }));
+}
+
+test("publication priority remains an exact reporting question when the model overlooks it", async () => {
+  const observation = {kind:"unconfirmed", paragraph:1, quote:bridgeObservation, reason:"Ask the inspector what the reporter saw."};
+  const hours = {kind:"supported", paragraph:2, quote:bridgeHours, reason:"The notice gives the hours.",
+    evidence:{paragraph:1, quote:guide.input.source.text.split("\n")[0]}};
+  for (const source of [guide.input.source, null]) {
+    const reading = await bridgeReview(bridgeDraft, [observation,hours], {source});
+    const priority = reading.facts.find(f => f.quote === priorityClaim);
+    assert.ok(priority);
+    assert.equal(bridgeDraft.slice(priority.start, priority.end), priorityClaim);
+    assert.match(priority.reason, /earlier coverage/i);
+    assert.match(priority.reason, /time|date/i);
+    assert.equal(priority.evidence, undefined);
+    assert.ok(reading.facts.some(f => f.quote === bridgeObservation));
+    assert.ok(reading.facts.some(f => f.quote === bridgeHours));
+  }
+});
+
+test("only evidence about publication order can be offered for a priority claim", async () => {
+  const fact = {kind:"supported", paragraph:1, quote:priorityClaim, reason:"The cited entry concerns reporting order.",
+    evidence:{paragraph:1, quote:guide.input.source.text.split("\n")[0]}};
+  const unrelated = await bridgeReview(bridgeDraft, [fact]);
+  const unresolved = unrelated.facts.filter(f => f.quote === priorityClaim);
+  assert.equal(unresolved.length, 1);
+  assert.equal(unresolved[0].kind, "unconfirmed");
+  assert.equal(unresolved[0].evidence, undefined);
+  const text = "The archive compared both outlets: the Gazette published its account on Monday, a day before the Ledger.";
+  const cited = {...fact, evidence:{paragraph:1, quote:text}};
+  const withArchive = await bridgeReview(bridgeDraft, [cited], {source:{name:"Archive comparison", text}});
+  assert.equal(withArchive.facts[0].kind, "source-match");
+  assert.equal(withArchive.facts[0].evidence.quote, text);
+  assert.equal(withArchive.facts[0].sourceMatch, "pending");
+});
+
+test("finds publication claims beyond the lead without treating ordinary firsts or fictional premises as scoops", async () => {
+  const news = "We were the first to report the rent increase.";
+  const draft = ["One tenant spoke.","Two leases expired.","The first tenant declined to comment.",news].join("\n\n");
+  const reading = await bridgeReview(draft, []);
+  assert.deepEqual(reading.facts.map(f=>f.quote), [news]);
+  for (const text of ["She first published a poem in 1998.", "This is the first edition of our newsletter.", "We hope to be the first to report it.", "Were we the first to publish?", "The first train arrived at six."]) {
+    assert.equal((await bridgeReview(text, [])).facts.length, 0, text);
+  }
+  const joke = "The footbridge was the first to publish its memoirs under a bridge.";
+  assert.equal((await bridgeReview(joke, [], {genre:"Fiction or satire"})).facts.length, 0);
+});
+
+test("authorship labels in the assignment cannot change the judge's input or remove meaningful prose", () => {
+  const body = "The reporter asked whether the statement was AI-written.";
+  const brief = "For readers of a neighborhood paper.";
+  const request = assignment => articleRequest({draft:body, genre:"Report", source:null, assignment});
+  for (const label of ["Human-written", "AI-written", "Staff-written", "AI-assisted"]) {
+    assert.deepEqual(request(brief + "\n" + label), request(brief));
+    assert.deepEqual(request("Authorship: " + label + "."), request(undefined));
+  }
+  assert.ok(request(brief).userPrompt.includes(body));
+  assert.ok(request("Explain how AI-written notices affect readers.").userPrompt.includes("AI-written notices"));
+});
+
+
 test("a reader-context finding and source evidence can address the same words independently", async () => {
   const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url), "utf8"));
   const {input} = cases.find(item => item.id === "forwarded-email");

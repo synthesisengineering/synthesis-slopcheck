@@ -21,7 +21,7 @@ Engagement: What earns and holds the attention this kind of writing needs?
 
 For each rating, quote the draft's exact words, explain their effect on the reader and give one specific reason to revise or keep them. A linked FAQ answer or forwarded message must make sense with what its recipient can see. In a continuous story, credit earlier introductions and deliberate reveals. Preserve the writer's voice. Assess the words regardless of who wrote them.
 
-Give factual claims a separate section. For each material claim you check, quote it and the relevant line from the reporting record. Say what the record supports, where it conflicts, and what still needs verification. If I supply no source, name claims worth checking. Distinguish a person's opinion from the fact that they expressed it. Leave the final decision to me.
+Give factual claims a separate section. For each material claim you check, quote it and the relevant line from the reporting record. Say what the record supports, where it conflicts, and what still needs verification. If I supply no source, name claims worth checking. Distinguish a person's opinion from the fact that they expressed it. In satire, check real-world guidance readers may act on and leave the joke intact. For a claim to have published first, ask for dated coverage of the same news from other outlets. A record of the event alone cannot establish publication order. Leave the final decision to me.
 ```
 
 ## Save the instructions for future drafts

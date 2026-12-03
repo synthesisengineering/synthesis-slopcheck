@@ -35,22 +35,22 @@ slopcheck --provider anthropic - < article.txt
 
 The tool fetches the [public methodology](https://github.com/synthesisengineering/synthesis-skills/blob/main/tools/slop-detection/manifest.md) from GitHub and reads the draft as an article by default. Use `--mode full-response` when an assistant’s surrounding conversation is also part of what you want reviewed. A style resemblance in the resulting report is a model judgment. It cannot identify who wrote a passage.
 
-## Preview an article with the source version
+## Preview the article before sending it
 
-From the root of this checkout, run the single Python script with Python 3.9 or newer. The 0.2.0 release has a different model list and does not offer `--preview`. In this checkout the preview reads text without contacting a reviewer. Give it a local file or a public article URL. A URL preview contacts the publisher. Check the headline and ending before submitting the saved text. If the page supplies only an extract or requires a login, use the text you can legitimately read.
+In CLI 0.3.0 or later, preview a local file or a public article URL without contacting a reviewer. A URL preview contacts the publisher. Check the headline and ending before submitting the saved text. If the page supplies only an extract or requires a login, use the text you can legitimately read.
 
 ~~~sh
-python3 cli/slopcheck.py --help
-python3 cli/slopcheck.py --preview article.md -o draft.txt
-python3 cli/slopcheck.py --list-models
+slopcheck --help
+slopcheck --preview article.md -o draft.txt
+slopcheck --list-models
 ~~~
 
-To review the saved text from this checkout, choose one of its listed models and set the matching provider variable.
+To review the saved text, choose a model from the installed list and set the matching provider variable. To run directly from a source checkout, replace `slopcheck` with `python3 cli/slopcheck.py`.
 
 ~~~sh
-python3 cli/slopcheck.py --provider anthropic --model claude-sonnet-5-5 draft.txt
-python3 cli/slopcheck.py --provider openai --model gpt-6.2-sol draft.txt
-python3 cli/slopcheck.py --provider google --model gemini-4-hydrogen draft.txt
+slopcheck --provider anthropic --model claude-sonnet-5-5 draft.txt
+slopcheck --provider openai --model gpt-6.2-sol draft.txt
+slopcheck --provider google --model gemini-4-hydrogen draft.txt
 ~~~
 
 The CLI prints the report to standard output unless you choose an output file. Your file and any saved report remain on your machine. The provider receives the submitted text and review instructions. Consult its data policy before using unpublished material.
