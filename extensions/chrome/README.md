@@ -1,6 +1,6 @@
 # Review a selection or a published article in Chrome or Edge
 
-On a publisher’s page, select the words you want and choose **Slopcheck this selection** in the context menu. The editor opens with that selection ready to read. For the whole story, choose **Slopcheck this page**, then **Preview article** in the editor. Check the extracted article through its ending before choosing **Review my draft**.
+On a publisher’s page, select the words you want and choose **Review this selection in SlopCheck** in the context menu. The editor opens with that selection ready to read. For the whole story, choose **Preview this article in SlopCheck**, then **Preview article** in the editor. Check the extracted article through its ending before choosing **Review my draft**.
 
 The toolbar also accepts pasted text. The extension transfers a selection directly into the editor tab. It keeps the passage out of the address bar and does not save it in extension storage. Preview retrieves the publisher’s public page. Choosing a review sends the text visible in the editor to the model named there.
 

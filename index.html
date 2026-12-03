@@ -149,20 +149,20 @@
 
     <details class="review-options">
       <summary>How SlopCheck reads and handles your draft</summary>
-      <p>The writing review looks for specific claims, supporting details, and words a reader could lose without losing meaning. Each note quotes the draft. You decide which edits to make.</p>
+      <p>SlopCheck asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
       <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends your draft, any audience note and any attached reporting record to the named provider. The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
       <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. Its assessments of writing quality and possible AI signals are separate.</p>
     </details>
 
     <details class="review-options install-paths">
       <summary>Other ways to use SlopCheck</summary>
-      <p class="install-intro">Choose the web app, your chat tool or a local installation. Model-provider charges depend on the path you choose.</p>
+      <p class="install-intro">The web editor gives you the chart and lets you edit or keep a passage. A chat gives you a written response. You can also bring a published article into the editor from your browser or phone.</p>
 
       <h3>Try it inside your chat tool</h3>
       <ul class="install-list">
-        <li><strong><a href="https://chatgpt.com/g/g-6a0f58597c048191aadf3e8ce61d4a2f-slopcheck" target="_blank" rel="noopener">Slopcheck GPT</a></strong> in the OpenAI GPT Store. Use slopcheck directly inside ChatGPT. <em>Account: free ChatGPT.</em></li>
-        <li><strong>Slopcheck as a Claude Project</strong>. Set up your own Slopcheck project in <a href="https://claude.ai/projects" target="_blank" rel="noopener">Claude.ai</a> using the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/claude-project.md" target="_blank" rel="noopener">recipe in the repo</a> — custom instructions and knowledge files included. <em>Account: Claude.ai (Pro projects are single-user; Team and above support public sharing).</em></li>
-        <li><strong>Prompt template</strong> for any chatbot with web fetch. Copy <a href="https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/tools/slop-detection/prompt-template.md">the prompt template</a> and paste it into ChatGPT, Claude, Gemini, or Perplexity along with your content.</li>
+        <li><strong>ChatGPT.</strong> Open the <a href="https://chatgpt.com/g/g-6a0f58597c048191aadf3e8ce61d4a2f-slopcheck" target="_blank" rel="noopener">SlopCheck GPT</a> in your ChatGPT account for a written analysis.</li>
+        <li><strong>Claude.</strong> Follow the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/claude-project.md">guide to reviewing an article in Claude</a>. Try one story in a chat or save the instructions in a Claude project for future drafts.</li>
+        <li><strong>In another chat.</strong> Copy the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/claude-project.md#instructions-to-copy">instructions for a five-quality reading</a> into your chat, then paste your draft and any source you want checked. The material you paste goes into that chat account.</li>
       </ul>
 
       <h3>Review from a browser or phone</h3>
@@ -171,8 +171,8 @@
         <li>Drag <a class="bookmarklet" href="#analyze-heading">Review in SlopCheck</a> to your bookmarks bar.
           On a published story, click the bookmark to bring its link into the editor. Select words first to review a particular passage, including text on a page you have opened with your own sign-in.
         </li>
-        <li><strong>Chrome / Edge extension</strong>: right-click any selection → "Slopcheck this." (See the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/extensions/chrome">extensions/chrome</a> source.)</li>
-        <li><strong>Apple Shortcuts</strong>: share-sheet integration on iPhone, iPad, and Mac. (See <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/apple-shortcuts.md">platforms/apple-shortcuts.md</a>.)</li>
+        <li><strong>Chrome or Edge.</strong> After you <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/extensions/chrome#local-install-developer-mode-for-testing">install the browser extension</a>, select a passage, right-click and choose <strong>Review this selection in SlopCheck</strong>. It opens in the editor.</li>
+        <li><strong>iPhone, iPad or Mac.</strong> <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/apple-shortcuts.md">Add SlopCheck to Safari’s Share menu</a> with an Apple Shortcut. Share a published article to preview the captured text in the editor.</li>
       </ul>
 
 <!-- synthesis-installation:start -->
@@ -192,7 +192,6 @@
         <li><strong>Install the skills</strong> in your AI agent (Claude Code, Codex, Cursor, etc.) for free. See <a href="https://github.com/synthesisengineering/synthesis-skills#install">install instructions</a>.</li>
         <li><strong>Run your own copy.</strong> A newsroom can use its own provider key and review articles in batches. <a href="developers.html">Install the review service or compare writing models</a>.</li>
         <li>Teams building a chat integration can start with the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/integrations/slack">Slack bot</a> or <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/integrations/discord">Discord bot</a> and follow its setup instructions.</li>
-        <li><strong>GitHub Action</strong> (planned, post-launch): run slopcheck on a PR diff and post a review comment.</li>
       </ul>
     </details>
 

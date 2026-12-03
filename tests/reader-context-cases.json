@@ -73,5 +73,50 @@
       "genre": "Service notice",
       "assignment": "Public booking FAQ. Search results and emailed links can open either answer directly."
     }
+  },
+  {
+    "id": "definition-by-examples",
+    "purpose": "The single FAQ answer offers intelligible examples but never states the standard a reader can apply to another story.",
+    "input": {
+      "genre": "Other",
+      "assignment": "One public FAQ answer reached directly from search by a first-time magazine editor.",
+      "draft": "What do you mean by quality?\nA good service story tells someone which library door will be open on Thursday. A good feature might follow the librarian who moved the atlases when rain came through the roof. Each gives the reader something different. We look for the words that do that work."
+    }
+  },
+  {
+    "id": "definition-with-criterion",
+    "purpose": "A usable standard and five clear dimensions stand alone. Readers can follow the named guide for examples.",
+    "input": {
+      "genre": "Other",
+      "assignment": "One public FAQ answer reached directly from search by a first-time magazine editor.",
+      "draft": "What do you mean by quality?\nWe judge quality by how well a piece serves its intended readers. A notice can help commuters find a route home. A profile can help readers understand why someone gave up a career. We assess what the reader takes away, what the writer contributes, how concrete the details are, how clearly the piece explains what happened, and how it holds attention. Each rating quotes a passage you can revise or keep."
+    }
+  },
+  {
+    "id": "detached-news-caption",
+    "purpose": "A chart circulating on its own needs to name the measure behind a percentage.",
+    "input": {
+      "genre": "Report",
+      "assignment": "A newspaper chart caption shared on its own. The image shows bars labeled April and May and the percentage also printed in the caption. No other labels or text accompany the chart.",
+      "draft": "The figure rose 12% in May compared with April."
+    }
+  },
+  {
+    "id": "continuous-profile",
+    "purpose": "The narrator has introduced the name in the same magazine profile. Leave the later callback intact.",
+    "input": {
+      "genre": "Feature or review",
+      "assignment": "Read this magazine profile continuously from the opening.",
+      "draft": "On the night shift, the cooks called the last order the lighthouse because its slip shone by itself on the rail.\n\nAt midnight on Friday the lighthouse was a single bowl of soup."
+    }
+  },
+  {
+    "id": "specific-answer",
+    "purpose": "A time directly answers the question. Extra explanation or another example has no editorial purpose.",
+    "input": {
+      "genre": "Service notice",
+      "assignment": "A single FAQ item for passengers.",
+      "draft": "When does the last ferry leave East Pier on Fridays?\nThe last Friday ferry leaves East Pier at 9:40 p.m."
+    }
   }
 ]

@@ -47,6 +47,25 @@ class InstallationCopyTests(unittest.TestCase):
         self.assertEqual(len(commands), len(PUBLISHED))
         self.assertEqual(protected, commands)
 
+    def test_browser_directions_name_the_actions_the_extension_installs(self):
+        background = (ROOT / "extensions/chrome/background.js").read_text()
+        guide = (ROOT / "extensions/chrome/README.md").read_text()
+        actions = dict(re.findall(r'id:"(slopcheck-(?:page|selection))",title:"([^"]+)"', background))
+        self.assertEqual(set(actions), {"slopcheck-page", "slopcheck-selection"})
+        for title in actions.values():
+            self.assertIn(f"**{title}**", guide)
+        self.assertIn(actions["slopcheck-selection"], self.html)
+
+    def test_chat_instructions_link_opens_a_self_contained_editorial_request(self):
+        guide = (ROOT / "platforms/claude-project.md").read_text()
+        self.assertIn("platforms/claude-project.md#instructions-to-copy", self.html)
+        self.assertIn("## Instructions to copy", guide)
+        prompt = guide.split("## Instructions to copy", 1)[1].split("```text", 1)[1].split("```", 1)[0]
+        for label in ("Reader value", "Contribution", "Specificity", "Clarity", "Engagement"):
+            self.assertIn(label + ":", prompt)
+        self.assertIn("quote the draft's exact words", prompt)
+        self.assertIn("Give factual claims a separate section", prompt)
+
     def test_npm_package_version_is_the_cli_user_agent_version(self):
         version = json.loads((ROOT / "packages/npm/package.json").read_text())["version"]
         self.assertIn(f'"slopcheck-cli/{version}"', (ROOT / "cli/slopcheck.py").read_text())
