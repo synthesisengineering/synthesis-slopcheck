@@ -72,12 +72,14 @@
   letter-spacing: -.035em;
 }
 .editor-main .draft-panel { margin-top: 1rem; }
-.article-lesson { max-width:51rem; }
-.lesson-parent { display:inline-block; margin-bottom:1rem; font:.9rem var(--font-sans); }
+.guide-main.article-lesson { max-width: 56rem; padding-top: clamp(1.35rem, 3vw, 2.6rem); }
+.article-lesson .lesson-title { margin: 0; }
+.article-lesson .lead { margin-bottom: .5rem; }
+.article-lesson .caption { margin: .3rem 0 .7rem; }
 .tutorial-choices { margin:1.5rem 0 2.2rem; }
 .tutorial-choices a { padding:1rem 1.15rem; border:1px solid var(--border); border-radius:.35rem; background:var(--surface); }
 .tutorial-choices a:hover { border-color:var(--accent); }
-.story-materials { background:var(--surface); border-block:1px solid var(--border); margin:1.4rem 0 2rem; }
+.story-materials { background:var(--surface); border-block:1px solid var(--border); margin:.8rem 0; }
 .story-source { padding:.8rem 1rem; }
 .story-source + .story-source { border-top:1px solid var(--border); }
 .story-source summary { cursor:pointer; color:var(--accent); font:600 1rem/1.45 var(--font-sans); }
@@ -85,7 +87,7 @@
 .story-source label, .story-source h2 { display:block; margin:.8rem 0 .3rem; font:600 .92rem var(--font-sans); }
 .story-source textarea { font:1rem/1.65 var(--font-serif); }
 .story-source p { max-width:65ch; white-space:pre-line; }
-.story-reading { max-width:46rem; }
+.story-reading { max-width: 56rem; }
 .lesson-actions { margin:1.7rem 0; }
 .guide-page { color: #20312b; }
 .guide-main {
@@ -203,7 +205,7 @@
 .profile-plate svg { display: block; width: 100%; height: auto; }
 .profile-plate .radar-grid { stroke: #bccabd; }
 .profile-plate .radar-profile { fill: #5189563d; }
-.scale-key { grid-template-columns: repeat(3, 1fr); margin-bottom: 1.25rem; }
+.scale-key { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin-bottom: 1.25rem; }
 .scale-key div { padding-left: .9rem; border-left: 2px solid #82a28b; }
 .scale-key dt, .axis-question, .lesson-steps h3 { font-weight: 650; }
 .scale-key dd { margin: .2rem 0 0; }
@@ -285,7 +287,6 @@
   .reading-links, .scale-key, .source-pair, .rubric-rows article, .quote-pair { grid-template-columns: 1fr; }
   .reading-links, .scale-key { gap: .85rem; }
   .guide-footer .bar-inner { align-items: flex-start; flex-direction: column; gap: .4rem; }
-  .practice-panel .quality-row { padding-inline: 0; }
 }
 @media print {
   .sitebar, .guide-footer, .skip-link, .lesson-jump, .choices, .action { display: none; }

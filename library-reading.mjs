@@ -1,5 +1,5 @@
 // Purpose-written feature, reporting record and editorial reading for the tutorial.
-// The short footbridge tutorial separately replays a saved model response.
+// The footbridge exercise uses a separate source record and worked ratings.
 export const libraryStory = {
   input: {
     genre: "Feature or review",
@@ -30,11 +30,11 @@ Board trial notice: The branch will close at 8 p.m. on Thursdays for six weeks. 
   reply: {
     genre: "Feature or review",
     profile: [
-      {id:"reader-value", rating:"Strong", paragraph:8, quote:"There is a line for what somebody needed after six and a box for whether the staff could help.", reason:"The clipboard gives residents a way to understand what the board might learn beyond a door count."},
-      {id:"contribution", rating:"Strong", paragraph:3, quote:"He had photographed his references on a phone, but the application asked for a single file.", reason:"The reporter shows what this visitor needed after work and why a phone alone had not solved it."},
-      {id:"specificity", rating:"Strong", paragraph:5, quote:"Both counts began at five and stopped when the doors shut.", reason:"The common start and different closing times let a reader see what the two counts measured."},
-      {id:"clarity", rating:"Mixed", paragraph:2, quote:"Longer Thursday hours brought twice as many people to the library.", reason:"This sentence gives the reader a count of people and a cause. The gate measured entries over two different spans of time."},
-      {id:"engagement", rating:"Strong", paragraph:9, quote:"This time when the librarian pulled out the brass key, nobody was still standing at the copier.", reason:"The return of the key from the opening lets the two visitors’ errands give the closing time its meaning."},
+      {id:"reader-value", rating:"Strong", paragraph:8, quote:"There is a line for what somebody needed after six and a box for whether the staff could help.", reason:"The clipboard shows residents what the board could learn about evening visits beyond a door count.", nextStep:"Keep the clipboard and its two questions so readers can follow the board’s decision."},
+      {id:"contribution", rating:"Strong", paragraph:3, quote:"He had photographed his references on a phone, but the application asked for a single file.", reason:"The reporter shows what this visitor needed after work and why a phone alone had not solved it.", nextStep:"Keep the detail about combining two pages into one file. It explains why the visitor needed the scanner."},
+      {id:"specificity", rating:"Strong", paragraph:5, quote:"Both counts began at five and stopped when the doors shut.", reason:"The common start and different closing times let a reader see what the two counts measured.", nextStep:"Keep the start and closing times alongside the two counts."},
+      {id:"clarity", rating:"Developing", paragraph:2, quote:"Longer Thursday hours brought twice as many people to the library.", reason:"The main claim counts people and credits the longer hours. The gate recorded entries over two different spans of time.", nextStep:"Say that the gate logged 12 entries in one hour and 24 in three. To claim that more people came because of the hours, you would need different reporting."},
+      {id:"engagement", rating:"Standout", paragraph:9, quote:"This time when the librarian pulled out the brass key, nobody was still standing at the copier.", reason:"The key went back in the librarian’s pocket at six. When it comes out again, we know what two people did with the extra time.", nextStep:"Keep the brass key in the opening and the ending. The second appearance lets the visitors’ errands make the point."},
     ],
     structure: {
       passages:[

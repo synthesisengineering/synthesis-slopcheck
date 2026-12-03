@@ -163,7 +163,7 @@ function viewpointNotes(draftLines, suggestions, recordLines, sourceName) {
 function factualQuestion(passage, hasRecord) {
   return { ...passage, original: passage.quote, kind: "fact-to-check", title: "Fact to check", decision: "open",
     reason: hasRecord ? "Compare this claim with the reporting record before changing the draft."
-      : "To check this claim, add a source under Compare with a reporting record." };
+      : "To check this claim, choose Add a source to check facts and paste the relevant lines from your notice, interview or other record." };
 }
 
 // A reviewer can check the underlying figures yet skip the lead's comparison.

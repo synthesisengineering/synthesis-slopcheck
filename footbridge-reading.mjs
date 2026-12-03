@@ -1,4 +1,4 @@
-// Purpose-written guide and saved model reply used in the public tutorial.
+// Worked five-level reading of a purpose-written guide. The source comparisons come from the saved model reply.
 export const footbridge = {
   "input": {
     "draft": "Walking across Mill Street on Tuesday morning? Between 7 a.m. and noon, take the signed route along Dock Street. It's step-free. Leave ten minutes earlier than usual.",
@@ -16,35 +16,40 @@ export const footbridge = {
         "rating": "Strong",
         "paragraph": 1,
         "quote": "Between 7 a.m. and noon, take the signed route along Dock Street. It's step-free. Leave ten minutes earlier than usual.",
-        "reason": "Pedestrians learn when to use the signed Dock Street route, that it has no steps, and how much extra time to allow."
+        "reason": "Pedestrians learn when to use the signed Dock Street route, that it has no steps, and how much extra time to allow.",
+        "nextStep": "Keep the hours and the step-free route together so a reader can plan one trip."
       },
       {
         "id": "contribution",
         "rating": "Strong",
         "paragraph": 1,
         "quote": "take the signed route along Dock Street. It's step-free. Leave ten minutes earlier than usual.",
-        "reason": "The notice turns the works information into a short set of directions that puts route choice, accessibility, and travel time together."
+        "reason": "The writer brings the route, accessibility and travel time together for someone planning a crossing.",
+        "nextStep": "Keep the directions in walking order, from finding the signs to allowing extra time."
       },
       {
         "id": "specificity",
-        "rating": "Strong",
+        "rating": "Standout",
         "paragraph": 1,
         "quote": "Between 7 a.m. and noon, take the signed route along Dock Street.",
-        "reason": "The exact hours, street name, and reference to signs make the detour easy to plan and follow."
+        "reason": "The hours tell a pedestrian when to turn. Naming the signs on Dock Street also tells them what to look for once they are there.",
+        "nextStep": "Keep “signed” in the directions. The street name alone would leave someone looking for the turn."
       },
       {
         "id": "clarity",
         "rating": "Mixed",
         "paragraph": 1,
         "quote": "Walking across Mill Street on Tuesday morning?",
-        "reason": "The opening sounds like it applies to anyone crossing Mill Street rather than specifically to people who use the Mill Street footbridge."
+        "reason": "The opening could send someone who crosses Mill Street at ground level on an unnecessary detour.",
+        "nextStep": "Name the Mill Street footbridge in the first sentence so readers can tell whether the closure affects them."
       },
       {
         "id": "engagement",
         "rating": "Strong",
         "paragraph": 1,
         "quote": "It's step-free. Leave ten minutes earlier than usual.",
-        "reason": "Two short sentences give readers quick answers to whether the detour has steps and how much earlier to leave."
+        "reason": "The short sentences give a reader looking for an accessible route a quick answer.",
+        "nextStep": "Keep the step-free detail in its own sentence so someone scanning on a phone can find it."
       }
     ],
     "findings": [

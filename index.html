@@ -24,7 +24,7 @@
   </header>
 
   <main id="main" class="container editor-main">
-    <p class="editor-deck">A second read for your whole article.</p>
+    <p class="editor-deck">See which passages work for your reader and what you might change.</p>
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
@@ -37,12 +37,13 @@
         </select></label>
       </div>
       <details class="review-options" id="source-options">
-        <summary id="source-summary">Compare with a reporting record</summary>
+        <summary id="source-summary">Add a source to check facts (optional)</summary>
+        <p class="form-help">Use a document you reported from, such as a public notice or meeting transcript. SlopCheck can compare a claim with the words you paste here.</p>
         <label for="source-name">Name of the record</label>
         <input id="source-name" type="text" maxlength="180" placeholder="For example, Thursday’s gate log">
         <label for="source-text">Passage from the record</label>
         <textarea id="source-text" rows="3"></textarea>
-        <p class="form-help">Review my draft sends this record and your article to the selected provider. Include the place, date and qualifications the editor needs.</p>
+        <p class="form-help">Include the dates, place and any qualifications that affect the claim. The same AI service reads your article and this excerpt.</p>
       </details>
       <p class="form-help"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>

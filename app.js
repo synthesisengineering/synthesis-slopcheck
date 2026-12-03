@@ -85,7 +85,7 @@ function init() {
   for (const id of ["source-name", "source-text"]) {
     $(id).addEventListener("input", () => {
       if (activeRun || !el.resultSection.hidden) abandonReview();
-      $("source-summary").textContent = $("source-text").value.trim() ? "Reporting record attached" : "Compare with a reporting record";
+      $("source-summary").textContent = $("source-text").value.trim() ? "Reporting record attached" : "Add a source to check facts (optional)";
     });
   }
   setupAnalyze();
