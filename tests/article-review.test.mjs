@@ -421,6 +421,30 @@ test("public admission reserves one shared daily slot before a paid call, even a
   db.close();
 });
 
+test("a visitor sees the available public allowance without reserving a review", async () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec(readFileSync(new URL("../hosting/quota.sql", import.meta.url),"utf8"));
+  try {
+    const binding = { prepare: sql => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) }) }) };
+    const env = { SLOPCHECK_REVIEW_KEY:"fixture", TURNSTILE_SECRET_KEY:"fixture", SLOPCHECK_SITE_KEY:"fixture",
+      SLOPCHECK_DAILY_LIMIT:"3", SLOPCHECK_USAGE_SCOPE:"public", SLOPCHECK_REVIEW_DB:binding };
+    const get = () => onRequest({request:new Request("https://example.org/api/review"), env});
+    const day = new Date().toISOString().slice(0,10);
+    const nextDay = new Date(Date.parse(day + "T00:00:00Z") + 86400000).toISOString();
+    await reserveDailyReview(binding,day,3,"partners");
+    await reserveDailyReview(binding,"2000-01-01",3);
+    for (const remaining of [3,2,1,0]) {
+      const response = await get();
+      assert.equal(response.headers.get("Cache-Control"),"no-store");
+      const config = await response.json();
+      assert.equal(config.installation,"public");
+      assert.deepEqual(config.allowance,{limit:3,remaining,resetsAt:nextDay});
+      assert.deepEqual((await (await get()).json()).allowance,config.allowance);
+      assert.equal(await reserveDailyReview(binding,day,3),remaining > 0);
+    }
+  } finally { db.close(); }
+});
+
 test("an editor can review a comparison assignment on the ordinary hosted route", async () => {
   const assignment = "Explain what the gate counted for a library reader.";
   const request = new Request("https://example.org/api/review", {method:"POST",
@@ -483,7 +507,12 @@ test("the public endpoint exposes its provider, closes when its budget is missin
   const get = () => new Request(url);
   const config = await onRequest({request:get(),env});
   assert.equal(config.status,200);
-  assert.deepEqual(await config.json(),{provider:"OpenAI",siteKey:"test-public",maxCharacters:48000});
+  const metadata = await config.json();
+  assert.equal(metadata.provider,"OpenAI");
+  assert.equal(metadata.siteKey,"test-public");
+  assert.equal(metadata.maxCharacters,48000);
+  assert.equal(metadata.allowance.limit,3);
+  assert.equal(metadata.allowance.remaining,null);
   assert.equal((await onRequest({request:get(),env:{...env,SLOPCHECK_DAILY_LIMIT:""}})).status,503);
   const request = new Request(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft})});
   assert.equal((await onRequest({request,env})).status,403);

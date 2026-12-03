@@ -17,8 +17,11 @@ test("two servers share a cap while a separate usage scope counts independently"
   try {
     await db.query(await readFile(new URL("../quota.sql", import.meta.url), "utf8"));
     assert.equal(await second.ready(),true);
+    assert.equal((await first.allowance()).remaining,3);
+    assert.deepEqual(await staff.allowance(),{limit:null});
     const results = await Promise.all(Array.from({length:12}, (_,i)=>(i%2 ? first : second).reserve()));
     assert.equal(results.filter(Boolean).length,3);
+    assert.equal((await second.allowance()).remaining,0);
     assert.deepEqual(await Promise.all([staff.reserve(),staff.reserve()]),[true,true]);
     const rows = await db.query("SELECT scope, used FROM review_quota WHERE scope = ANY($1::text[])", [[scope,other]]);
     assert.deepEqual(Object.fromEntries(rows.rows.map(r=>[r.scope,Number(r.used)])),{[scope]:3,[other]:2});

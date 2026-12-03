@@ -12,7 +12,7 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="sitebar">
     <nav class="bar-inner" aria-label="SlopCheck">
-      <h1 class="brand">Synthesis SlopCheck</h1>
+      <h1 class="brand"><!-- installation-name -->Synthesis SlopCheck<!-- /installation-name --></h1>
       <div class="page-links">
         <a href="about.html" target="_blank" rel="noopener" aria-label="About (opens in a new tab)">About</a>
         <a href="tutorial.html" target="_blank" rel="noopener" aria-label="Tutorial (opens in a new tab)">Tutorial</a>
@@ -20,7 +20,7 @@
         <a href="faq.html" target="_blank" rel="noopener" aria-label="FAQ (opens in a new tab)">FAQ</a>
       </div>
       <a href="index.html" aria-current="page" class="editor-link">Review a draft</a>
-    </nav>
+    </nav><!-- installation-owner -->
   </header>
 
   <main id="main" class="container editor-main">
@@ -28,6 +28,16 @@
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
+      <div class="review-availability" id="review-availability">
+        <p id="allowance-summary" role="status" tabindex="-1">Checking today’s review availability…</p>
+        <div id="allowance-options" hidden>
+          <p id="allowance-detail"></p>
+          <p><a href="tutorial.html#practice" target="_blank" rel="noopener">Try a saved review</a>,
+            <button type="button" class="link-button" id="allowance-own-key">use your own provider key</button>, or
+            <a href="developers.html#install" target="_blank" rel="noopener">run the open-source editor yourself</a>.</p>
+          <button type="button" class="link-button" id="check-allowance">Check availability again</button>
+        </div>
+      </div>
       <div id="import-preview" class="import-preview" hidden>
         <p>Imported from <a id="import-site" target="_blank" rel="noopener noreferrer"></a></p>
         <p id="import-guidance"></p>
@@ -53,7 +63,7 @@
       <p class="form-help" id="provider-disclosure"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s page. You can edit the article before sending it for review.</p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
-      <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route">Review my draft</button>
+      <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route allowance-summary">Review my draft</button>
       <a id="example-button" class="example-link" href="article-example.html" target="_blank" rel="noopener">Explore a full article review</a>
       <p id="status" class="status" role="status"></p>
       <noscript>Enable JavaScript in your browser to review a draft.</noscript>

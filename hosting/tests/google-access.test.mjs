@@ -85,8 +85,10 @@ test("a protected request consults the current installation policy with identity
 });
 
 test("a Google account signs in once and returns to the requested page with a private session",async()=>{
-  const gate=googleAccess(nativeEnv,{google:googleKey});
+  const gate=googleAccess(nativeEnv,{google:googleKey,installation:{name:"Harbor Desk",operator:"Harbor Press"}});
   const {transaction,nonce,html}=await login(gate);
+  assert.match(html,/<h1>Sign in to Harbor Desk<\/h1>/);
+  assert.match(html,/Operated by Harbor Press/);
   assert.match(html,/https:\/\/accounts.google.com\/gsi\/client/);
   assert.match(html,/https:\/\/editor.example.org\/auth\/google/);
   const result=await gate.check(callback(transaction,await googleToken(nonce)),"/auth/google",false);

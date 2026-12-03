@@ -23,6 +23,16 @@
   white-space: nowrap;
 }
 .sitebar .brand { margin-right: auto; }
+.installation-brand { display: inline-flex; align-items: center; gap: .55rem; white-space: normal; overflow-wrap: anywhere; }
+.installation-brand img { width: auto; max-width: 4.5rem; height: 2rem; object-fit: contain; }
+.installation-credit {
+  width: min(100% - 3rem, 64rem);
+  margin: 0 auto;
+  padding-bottom: .6rem;
+  color: var(--text-muted);
+  font: .82rem/1.45 var(--font-sans);
+  overflow-wrap: anywhere;
+}
 .page-links,
 .choices,
 .lesson-jump {

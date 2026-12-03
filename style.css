@@ -452,6 +452,22 @@ textarea:focus {
 /* The writing desk and its passage notes */
 [hidden] { display: none !important; }
 .draft-panel h2 label { font: inherit; }
+.review-availability {
+  margin: 0 0 .75rem;
+  color: var(--text-muted);
+  font: .9rem/1.5 var(--font-sans);
+}
+.review-availability p { margin: 0; }
+.review-availability #allowance-summary { font-weight: 600; }
+.review-availability.low-allowance {
+  padding: .6rem .9rem;
+  border-left: .2rem solid #a47329;
+  background: #fff7e8;
+  color: #513b1d;
+}
+.review-availability #allowance-options p { margin: .3rem 0; }
+.review-availability .link-button { margin: 0; padding: 0; font: inherit; }
+.primary-button[aria-disabled="true"] { opacity: .65; cursor: default; }
 .draft-meta { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:.3rem 1rem; margin:.4rem 0 1rem; }
 .draft-meta .char-count { margin:0; text-align:left; }
 .draft-meta label { display:flex; align-items:center; gap:.5rem; margin:0; color:var(--text-muted); font:.85rem var(--font-sans); }

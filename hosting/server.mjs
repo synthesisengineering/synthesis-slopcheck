@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { privateAdmissions } from "./private-usage.mjs";
+import { readInstallation, renderInstallation } from "./installation.mjs";
 import { sponsoredReview, providerSettings, maxCharacters, json, generateReading, reviewerIdentity } from "./sponsored-review.mjs";
 import { dailyLimit } from "./usage.mjs";
 
@@ -31,6 +32,7 @@ if (!localModel && (process.env.SLOPCHECK_HOST_ACCESS !== "private" || !settings
   throw new Error("Configure a private authenticated ingress, SLOPCHECK_HOST_ACCESS=private and a server provider key. For a local model, set SLOPCHECK_LOCAL_MODEL.");
 }
 const admissions = await privateAdmissions(process.env);
+const installation = await readInstallation(process.env.SLOPCHECK_INSTALLATION_CONFIG);
 const articleTimeout = dailyLimit(process.env.SLOPCHECK_REVIEW_TIMEOUT_MS ?? (localModel ? "300000" : "85000"));
 if (!articleTimeout || articleTimeout > 3600000) throw new Error("Set an article review timeout of 1 to 3,600,000 milliseconds.");
 const token = process.env.SLOPCHECK_API_TOKEN;
@@ -49,7 +51,7 @@ if (token !== undefined) {
 }
 const authConfigured=Object.keys(process.env).some(key=>key==="SLOPCHECK_IAP_AUDIENCE" || (key.startsWith("SLOPCHECK_AUTH_") && key!=="SLOPCHECK_AUTH_MODE"));
 const auth=authConfigured || (process.env.SLOPCHECK_AUTH_MODE ?? "off")!=="off"
-  ? (await import("./google-access.mjs")).googleAccess(process.env) : null;
+  ? (await import("./google-access.mjs")).googleAccess(process.env, {installation}) : null;
 
 async function send(res,response) {
   const outgoing={...headers,...Object.fromEntries(response.headers)};
@@ -85,7 +87,10 @@ const server=createServer(async (req,res)=>{
       const request = new Request("http://localhost" + path,{method:req.method,headers:req.headers,...body,signal:controller.signal});
       response = await machine(request);
     }
-    else if (path === "/api/review" && req.method === "GET") response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout});
+    else if (path === "/api/review" && req.method === "GET") {
+      response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout,
+        installation:"self-hosted",allowance:await admissions.allowance()});
+    }
     else if (path === "/api/review" && req.method === "POST") {
       const controller = new AbortController();
       res.once("close",()=>{ if (!res.writableEnded) controller.abort(); });
@@ -94,11 +99,14 @@ const server=createServer(async (req,res)=>{
       response=await sponsoredReview(request,{...settings,reserve:admissions.reserve,timeoutMs:articleTimeout});
     } else {
       const file = path === "/" ? "index.html" : path.slice(1);
-      if (!assets.has(file)) response=json({error:"Page not found."},404);
+      const logo = installation?.logo;
+      if (!assets.has(file) && file !== logo?.file) response=json({error:"Page not found."},404);
       else if (!["HEAD","GET"].includes(req.method)) response=json({error:"Use GET."},405);
+      else if (file === logo?.file) response=new Response(req.method === "HEAD" ? null : logo.bytes,{headers:{"Content-Type":logo.type}});
       else {
         const mime=file.endsWith(".html") ? "text/html" : file.endsWith(".css") ? "text/css" : file.endsWith(".json") ? "application/json" : file.endsWith(".js") || file.endsWith(".mjs") ? "text/javascript" : "text/plain";
         let content=req.method==="HEAD"?null:await readFile(new URL("../"+file,import.meta.url));
+        if (content && installation && file.endsWith(".html")) content=renderInstallation(content.toString("utf8"), installation);
         if (content && file==="index.html" && auth?.mode==="google") {
           content=content.toString("utf8").replace("</nav>",'<form action="/auth/logout" method="post"><button class="link-button" type="submit">Sign out</button></form></nav>');
         }

@@ -1,6 +1,6 @@
 import { readArticle } from "./article-review.mjs";
 import { showArticle } from "./article-view.mjs";
-import { setupArticleIntake } from "./draft-intake.mjs";
+import { setupArticleIntake, isArticleLink } from "./draft-intake.mjs";
 import { installPageCapture } from "./page-capture.mjs";
 import { receiveComparisonDraft, sendToComparison } from "./compare-transfer.mjs";
 import "./providers.js";
@@ -29,18 +29,104 @@ let currentTier = "hosted";
 let activeRun = null;
 let sourcedReading = null;
 let sponsor = null;
+let sponsorRead = null;
+let refreshTimer;
+let availabilityRead = false;
 let handleLink;
 let comparisonDraftId;
 const reviewUrl = new URL("api/review", import.meta.url);
-async function sponsorSettings(signal) {
-  if (sponsor) return sponsor;
-  const response = await fetch(reviewUrl, {signal, cache:"no-store"});
-  if (!response.ok) throw new Error("Hosted review is unavailable.");
-  const config = await response.json();
-  if (typeof config.provider !== "string" || !Number.isSafeInteger(config.maxCharacters)) throw new Error("Invalid review configuration.");
-  sponsor = config;
-  populateModelOptions();
-  return sponsor;
+async function refreshSponsor() {
+  if (sponsorRead) return sponsorRead;
+  sponsorRead = (async () => {
+    try {
+      const response = await fetch(reviewUrl, {cache:"no-store", signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw new Error("Hosted review is unavailable.");
+      const config = await response.json();
+      if (typeof config.provider !== "string" || !Number.isSafeInteger(config.maxCharacters)) throw new Error("Invalid review configuration.");
+      sponsor = config;
+      updateReviewRoute();
+      return config;
+    } catch (error) {
+      if (!sponsor) throw error;
+      sponsor = {...sponsor, allowance:undefined};
+      return sponsor;
+    } finally {
+      availabilityRead = true;
+      sponsorRead = null;
+      renderAllowance();
+      scheduleAllowanceRead();
+    }
+  })();
+  return sponsorRead;
+}
+
+function scheduleAllowanceRead() {
+  clearTimeout(refreshTimer);
+  if (document.hidden || currentTier !== "hosted" || sponsor?.allowance?.limit === null) return;
+  const untilReset = Date.parse(sponsor?.allowance?.resetsAt) - Date.now();
+  const delay = untilReset >= 0 ? Math.min(60000, untilReset + 100) : 60000;
+  refreshTimer = setTimeout(() => refreshSponsor().catch(() => {}), delay);
+}
+
+function updateReviewButton() {
+  const exhausted = currentTier === "hosted" && sponsor?.allowance?.remaining === 0;
+  el.analyzeButton.setAttribute("aria-disabled", String(exhausted && !isArticleLink(el.content.value)));
+}
+
+function renderAllowance() {
+  const panel = $("review-availability");
+  panel.hidden = currentTier !== "hosted";
+  updateReviewButton();
+  if (panel.hidden) return;
+  const quota = sponsor?.allowance;
+  const isPublic = sponsor?.installation === "public";
+  const limited = Number.isSafeInteger(quota?.limit) && quota.limit > 0;
+  const known = limited && Number.isSafeInteger(quota.remaining) && quota.remaining >= 0 && quota.remaining <= quota.limit;
+  const low = known && quota.remaining <= Math.ceil(quota.limit / 10);
+  let summary, detail = "";
+  if (known) {
+    const reviews = isPublic ? "free reviews" : "hosted reviews";
+    summary = quota.remaining === 0
+      ? "All " + quota.limit + " " + reviews + " for today have been used."
+      : quota.remaining + " of " + quota.limit + " " + reviews + " left today.";
+    if (low) {
+      detail = isPublic ? "This site pays the model provider for each review. " : "This installation shares a daily allowance. ";
+      detail += "The allowance resets at midnight UTC.";
+      const reset = new Date(quota.resetsAt);
+      if (Number.isFinite(reset.getTime())) {
+        detail += " In your time zone, that’s " + reset.toLocaleString(undefined,{weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}) + ".";
+      }
+    }
+  } else if (quota?.limit === null && sponsor.installation === "self-hosted") {
+    summary = "This installation has no daily review cap.";
+  } else if (availabilityRead) {
+    summary = "We couldn’t check how many hosted reviews remain.";
+    detail = "You can still try a review. Your draft stays here if the service is unavailable.";
+  } else {
+    summary = "Checking today’s review availability…";
+  }
+  panel.classList.toggle("low-allowance", low);
+  if ($("allowance-summary").textContent !== summary) $("allowance-summary").textContent = summary;
+  $("allowance-options").hidden = !detail;
+  $("allowance-detail").textContent = detail;
+  $("check-allowance").hidden = known && quota.remaining > 0;
+}
+
+function setupAllowance() {
+  $("allowance-own-key").addEventListener("click", () => {
+    el.settings.open = true;
+    document.querySelector('input[name="tier"][value="byok"]').click();
+    el.apiKey.focus();
+  });
+  const refresh = () => {
+    if (!document.hidden && currentTier === "hosted") refreshSponsor().catch(() => {});
+    else scheduleAllowanceRead();
+  };
+  $("check-allowance").addEventListener("click", refresh);
+  el.content.addEventListener("input", updateReviewButton);
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  document.addEventListener("visibilitychange", refresh);
+  refresh();
 }
 
 function $(id) {
@@ -84,14 +170,14 @@ function init() {
   setupProviderSelect();
   setupModelSelect();
   setupKeyPersistence();
-  sponsorSettings().catch(() => {});
+  setupAllowance();
   $("article-genre").addEventListener("change", abandonReview);
   $("reader-assignment").addEventListener("input", () => {
     if (activeRun || !el.resultSection.hidden) abandonReview();
   });
   setupCharCount();
   handleLink = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,fetchPreview:async (url,signal) => {
-    const config = await sponsorSettings(signal).catch(() => null);
+    const config = sponsor || await refreshSponsor().catch(() => null);
     const token = await getTurnstileToken(signal, config?.siteKey || "");
     const response = await fetch(new URL("api/import",import.meta.url),{
       method:"POST",headers:{"Content-Type":"application/json","X-Turnstile-Token":token},
@@ -138,6 +224,7 @@ function setupTierSelect() {
         localStorage.setItem(STORAGE.tier, currentTier);
         applyTierUi();
         populateModelOptions();
+        if (currentTier === "hosted") refreshSponsor().catch(() => {});
       }
     });
   });
@@ -155,6 +242,8 @@ function applyTierUi() {
 
   if (currentTier === "hosted") el.hostedStatusText.textContent =
     "Your site provides the review. You can use your own provider key here if you prefer.";
+  renderAllowance();
+  scheduleAllowanceRead();
 }
 
 // ---------- Provider and model selects ----------
@@ -181,12 +270,18 @@ function setupProviderSelect() {
   populateModelOptions();
 }
 
-function populateModelOptions() {
+function updateReviewRoute() {
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
     ? (sponsor ? "This review sends your draft, any audience note and any attached source to " + sponsor.provider + ". No personal API key required." : "The hosted review needs no personal API key.")
     : `This review sends your draft, any audience note and any attached source directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
+}
+
+function populateModelOptions() {
+  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
+  if (!provider) return;
+  updateReviewRoute();
   el.model.innerHTML = "";
 
   // The operator selects the sponsored model. This selector is for personal keys.
@@ -503,6 +598,7 @@ async function runAnalysis(kind) {
   activeRun = run;
   el.analyzeButton.disabled = el.detailedButton.disabled = true;
   let deadline = kind === "writing" ? setTimeout(() => run.abort(), 90000) : null;
+  let sentSponsoredReview = false;
   const analyze = async request => {
     run.signal.throwIfAborted();
     return provider.analyze({ ...request, model, apiKey, signal:run.signal });
@@ -516,12 +612,19 @@ async function runAnalysis(kind) {
       let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
       const review = await readArticle(input, async request => {
         if (tier === "byok") return analyze(request);
-        const config = await sponsorSettings(run.signal);
+        const config = await refreshSponsor();
+        run.signal.throwIfAborted();
+        if (config.allowance?.remaining === 0) {
+          const error = new Error("Daily allowance used.");
+          error.status = 429;
+          throw error;
+        }
         const token = await getTurnstileToken(run.signal, config.siteKey);
         if (Number.isSafeInteger(config.timeoutMs) && config.timeoutMs > 0 && config.timeoutMs <= 3600000) {
           clearTimeout(deadline);
           deadline = setTimeout(() => run.abort(), config.timeoutMs + 5000);
         }
+        sentSponsoredReview = true;
         const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,
           headers:{"Content-Type":"application/json","X-Turnstile-Token":token},body:JSON.stringify(input)});
         if (!response.ok) {
@@ -590,7 +693,13 @@ async function runAnalysis(kind) {
     if (activeRun !== run) return;
     if (kind === "writing") {
       let notice = "The service couldn’t complete the reading. Try again in a moment.";
-      if (tier === "hosted" && error.status === 429) notice = "The free service has reached its daily limit. Its allowance resets at midnight UTC.";
+      if (tier === "hosted" && error.status === 429) {
+        if (sponsor?.allowance?.limit > 0) sponsor.allowance.remaining = 0;
+        renderAllowance();
+        setStatus("Today’s hosted reviews have been used. Your draft is still in this tab.");
+        $("allowance-summary").focus();
+        return;
+      }
       if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
       if (error instanceof UnreadableReview) notice = "The reader couldn’t match its notes to your words. You can request a new reading.";
       if (run.signal.aborted || error.status === 504) notice = "The reading timed out. You can try again.";
@@ -606,6 +715,7 @@ async function runAnalysis(kind) {
     }
   } finally {
     clearTimeout(deadline);
+    if (sentSponsoredReview) refreshSponsor().catch(() => {});
     if (activeRun === run) {
       activeRun = null;
       el.analyzeButton.disabled = el.detailedButton.disabled = false;
