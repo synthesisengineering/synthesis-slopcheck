@@ -66,6 +66,16 @@ class InstallationCopyTests(unittest.TestCase):
         self.assertIn("quote the draft's exact words", prompt)
         self.assertIn("Give factual claims a separate section", prompt)
 
+    def test_chatgpt_route_works_in_an_ordinary_account(self):
+        guide = (ROOT / "platforms/gpt-store.md").read_text()
+        route = self.html.split("<strong>ChatGPT.</strong>", 1)[1].split("</li>", 1)[0]
+        self.assertIn("platforms/gpt-store.md#try-a-complete-story", route)
+        self.assertIn("## Try a complete story", guide)
+        self.assertIn("(claude-project.md#instructions-to-copy)", guide)
+        for public_directions in (route, guide):
+            self.assertNotIn("chatgpt.com/g/g-", public_directions)
+            self.assertNotIn("chatgpt.com/plugins/plugin_", public_directions)
+
     def test_npm_package_version_is_the_cli_user_agent_version(self):
         version = json.loads((ROOT / "packages/npm/package.json").read_text())["version"]
         self.assertIn(f'"slopcheck-cli/{version}"', (ROOT / "cli/slopcheck.py").read_text())
