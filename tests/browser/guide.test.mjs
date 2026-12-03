@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -10,9 +12,9 @@ import { libraryStory } from "../../library-reading.mjs";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
-async function openSite(t) {
+async function openSite(t, env={}) {
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../hosting/server.mjs", import.meta.url))], {
-    env: { PORT: "0", SLOPCHECK_LOCAL_MODEL: "fixture" },
+    env: { PORT: "0", SLOPCHECK_LOCAL_MODEL: "fixture", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => server.kill());
@@ -25,6 +27,134 @@ async function openSite(t) {
   t.after(() => browser.close());
   return {browser, url: "http://127.0.0.1:" + port};
 }
+
+test("public visitors see a shared balance before typing and can keep the article when the last slot goes", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  let balance = 84, attempts = 0;
+  await page.route("**/api/review", async route => {
+    if (route.request().method() === "POST") {
+      attempts++;
+      balance = 0;
+      return route.fulfill({status:429,json:{code:"daily_allowance_exhausted",error:"Today's sponsored reviews have been used."}});
+    }
+    return route.fulfill({json:{installation:"public",provider:"OpenAI",siteKey:null,maxCharacters:48000,
+      allowance:{limit:100,remaining:balance,resetsAt:new Date(Date.now()+3600000).toISOString()}}});
+  });
+  await page.goto(url);
+  const quota = page.locator("#review-availability");
+  await quota.getByText("84 of 100 free reviews left today.").waitFor();
+  assert.equal(await quota.locator("#allowance-options").isVisible(),false);
+  assert.equal(attempts,0);
+  await page.locator("#content").fill(guide.input.draft);
+  await page.locator("#source-summary").click();
+  await page.getByLabel("Name of the record").fill(guide.input.source.name);
+  await page.getByLabel("Passage from the record").fill(guide.input.source.text);
+  balance = 1;
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await quota.getByText("1 of 100 free reviews left today.").waitFor();
+  assert.match(await quota.innerText(),/pays the model provider/);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await quota.getByText("All 100 free reviews for today have been used.").waitFor();
+  assert.equal(attempts,1);
+  assert.equal(await page.locator("#retry-review").isVisible(),false);
+  assert.match(await quota.innerText(),/midnight UTC/);
+  assert.equal(await quota.getByRole("link",{name:"Try a saved review"}).getAttribute("href"),"tutorial.html#practice");
+  assert.equal(await quota.getByRole("link",{name:"run the open-source editor yourself"}).getAttribute("href"),"developers.html#install");
+  // A keyboard activation also goes through the admission check when marked unavailable.
+  await page.locator("#analyze-button").evaluate(button => button.click());
+  await page.waitForFunction(() => document.activeElement?.id === "allowance-summary");
+  assert.equal(attempts,1);
+  await quota.getByRole("button",{name:"use your own provider key"}).click();
+  assert.equal(await page.locator("#content").inputValue(),guide.input.draft);
+  assert.equal(await page.locator("#source-text").inputValue(),guide.input.source.text);
+  assert.equal(await page.locator("#api-key").evaluate(input => input === document.activeElement),true);
+  assert.equal(await quota.isVisible(),false);
+  assert.equal(await page.locator("#analyze-button").isEnabled(),true);
+});
+
+test("temporary capacity on an uncapped host keeps the draft and offers a retry", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  let attempts = 0;
+  await page.route("**/api/review", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    attempts++;
+    return attempts === 1 ? route.fulfill({status:429,contentType:"text/plain",body:"Try again shortly."})
+      : route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.goto(url);
+  await page.getByText("This installation has no daily review cap.").waitFor();
+  await page.locator("#content").fill(guide.input.draft);
+  const submit = page.getByRole("button",{name:"Review my draft",exact:true});
+  await submit.click();
+  await page.waitForFunction(() => !document.querySelector("#analyze-button").disabled);
+  assert.match(await page.locator("#review-summary").innerText(),/busy/);
+  assert.doesNotMatch(await page.locator("#status").innerText(),/midnight|daily|used/);
+  assert.equal(await page.locator("#content").inputValue(),guide.input.draft);
+  await page.getByRole("button",{name:"Try review again"}).click();
+  await page.getByRole("heading",{name:"Your article review"}).waitFor();
+  assert.equal(attempts,2);
+});
+
+test("an unknown balance, UTC rollover and a successful review update without discarding the draft", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  await page.clock.install({time:new Date("2027-01-01T23:59:58Z")});
+  let balance = null, afterReset = false, attempts = 0;
+  await page.route("**/api/review", async route => {
+    if (route.request().method() === "POST") {
+      attempts++;
+      balance--;
+      return route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+    }
+    return route.fulfill({json:{installation:"public",provider:"OpenAI",siteKey:null,maxCharacters:48000,
+      allowance:{limit:100,remaining:balance,resetsAt:afterReset ? "2027-01-03T00:00:00Z" : "2027-01-02T00:00:00Z"}}});
+  });
+  await page.goto(url);
+  await page.getByText("We couldn’t check how many hosted reviews remain.").waitFor();
+  const draft = page.locator("#content");
+  await draft.fill(guide.input.draft);
+  balance = 0;
+  await page.getByRole("button",{name:"Check availability again"}).click();
+  await page.getByText("All 100 free reviews for today have been used.").waitFor();
+  await draft.fill("https://example.org/news");
+  assert.equal(await page.getByRole("button",{name:"Preview article"}).isEnabled(),true);
+  await draft.fill(guide.input.draft);
+  assert.equal(await page.getByRole("button",{name:"Review my draft",exact:true}).isEnabled(),false);
+  balance = 100;
+  afterReset = true;
+  await page.clock.fastForward(3000);
+  await page.getByText("100 of 100 free reviews left today.").waitFor();
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByText("99 of 100 free reviews left today.").waitFor();
+  await page.getByRole("heading",{name:"Your article review"}).waitFor();
+  assert.equal(attempts,1);
+  assert.equal(await draft.inputValue(),guide.input.draft);
+});
+
+test("a newsroom can identify its uncapped host and upstream project on a direct visit", async t => {
+  const dir = await mkdtemp(join(tmpdir(),"slopcheck-identity-"));
+  t.after(() => rm(dir,{recursive:true,force:true}));
+  const config = join(dir,"desk.json");
+  // A single transparent pixel is sufficient to verify the real image route and decoder.
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jrgoAAAAASUVORK5CYII=","base64");
+  await writeFile(join(dir,"desk.png"),png);
+  await writeFile(config,JSON.stringify({displayName:"Harbor Copy Desk",organization:"Harbor & Field",logo:"desk.png"}));
+  const {browser,url} = await openSite(t,{SLOPCHECK_INSTALLATION_CONFIG:config});
+  const page = await browser.newPage({viewport:{width:375,height:800}});
+  await page.goto(url + "/faq.html#quality");
+  const banner = page.getByRole("banner");
+  assert.match(await banner.innerText(),/Harbor Copy Desk/);
+  assert.match(await banner.innerText(),/Operated by Harbor & Field/);
+  assert.equal(await banner.getByRole("link",{name:"MIT license"}).getAttribute("href"),"LICENSE");
+  assert.equal(await banner.locator("img").evaluate(async img => {await img.decode(); return img.naturalWidth;}),1);
+  assert.equal((await page.request.get(url+"/desk.json")).status(),404);
+  assert.equal((await page.request.get(url+"/desk.png")).status(),404);
+  await banner.getByRole("link",{name:"Review a draft"}).click();
+  await page.getByText("This installation has no daily review cap.").waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
 
 async function openGuide(t, getReply) {
   const {browser, url} = await openSite(t);

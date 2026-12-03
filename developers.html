@@ -9,10 +9,10 @@
 <body class="guide-page">
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="sitebar"><nav class="bar-inner" aria-label="SlopCheck">
-    <a class="brand" href="index.html">Synthesis SlopCheck</a>
+    <a class="brand" href="index.html"><!-- installation-name -->Synthesis SlopCheck<!-- /installation-name --></a>
     <div class="page-links"><a href="tutorial.html">Tutorial</a><a href="quality-profile.html">Quality profile</a><a href="faq.html">FAQ</a></div>
     <a class="editor-link" href="index.html">Review a draft</a>
-  </nav></header>
+  </nav><!-- installation-owner --></header>
   <main class="guide-main" id="main">
     <header class="lesson-title"><h1>Evaluate writing models</h1>
       <p class="lead">Give two writing models the same assignment and sources. A separate language model applies the <a href="quality-profile.html#dimensions">same five writing criteria</a> to both drafts. Editors can then compare the passages behind each judgment before learning who wrote them.</p>
@@ -33,6 +33,8 @@
       <p><a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/evaluation/README.md">Follow the batch quickstart</a></p>
     </section>
     <section class="guide-section">
+      <h2 id="install">Run the editor for your team</h2>
+      <p>Host the same open-source editor on your own systems, give it a name your staff will recognize, and choose who can sign in. Your organization supplies the model or provider key and sets its review allowance. <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/hosting/README.md#private-organization-site">Set up a team installation</a>.</p>
       <h2>Connect a newsroom tool or an agent</h2>
       <p>Your installation holds its provider key. Applications call the authenticated HTTP API and receive passages, editorial recommendations and claim-level source findings as JSON. Agents can use the same operation through the Model Context Protocol. The public editor sponsors interactive reviews. Your operator chooses access, storage and limits for batch work.</p>
       <p><a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/hosting/MACHINE-REVIEW.md">Install the review service</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/hosting/schema/openapi.json">Read the OpenAPI contract</a></p>

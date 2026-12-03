@@ -1,5 +1,6 @@
 """Check the informational site's links against what both installations ship."""
 import shlex
+import json
 import tempfile
 import unittest
 from fnmatch import fnmatchcase
@@ -31,6 +32,23 @@ class PageLinks(HTMLParser):
 
 
 class LearningSiteTest(unittest.TestCase):
+    def test_operator_identity_is_visible_on_every_packaged_page(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            config = root / "installation.json"
+            config.write_text(json.dumps({"displayName": "Copy Desk", "organization": "Example & Co."}))
+            out = root / "build"
+            prepare(out, "00000000-0000-0000-0000-000000000000", "3", "test", installation_config=config)
+            for name in PAGES:
+                html = (out / "public" / name).read_text()
+                header = html.split('<header class="sitebar">', 1)[1].split('</header>', 1)[0]
+                with self.subTest(name=name):
+                    self.assertIn("Copy Desk", header)
+                    self.assertIn("Operated by Example &amp; Co.", header)
+                    self.assertIn("Synthesis SlopCheck", header)
+                    self.assertIn('href="LICENSE"', header)
+            self.assertFalse((out / "public/installation.json").exists())
+
     def test_pages_serves_html_links_in_place_behind_the_public_prefix(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)

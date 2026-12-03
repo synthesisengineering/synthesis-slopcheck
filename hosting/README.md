@@ -16,6 +16,24 @@ Operators can read daily totals with `SELECT scope, day, used FROM review_quota 
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
+## Give your installation a name and logo
+
+A reporter can recognize the site their publication operates from any page. The header shows the installation name, its operator and a credit linking to Synthesis SlopCheck and the MIT license. The original name appears if you omit these settings.
+
+Keep a JSON file outside the source repository. For example:
+
+```json
+{
+  "displayName": "Harbor Copy Desk",
+  "organization": "Harbor Press",
+  "logo": "newsroom.png"
+}
+```
+
+Set `SLOPCHECK_INSTALLATION_CONFIG` to the path to this file. On the Node server, mount its directory read-only and restart the service. For Cloudflare Pages, set the variable in the build environment when packaging the site. Inspect the resulting header before publishing. The two names are required. The logo is optional and must be a local PNG, JPEG or WebP up to 256 KiB in the same directory. The public pages receive the two names and the selected image.
+
+Set sign-in and usage limits separately. A branded public site still enforces its configured daily allowance. A self-hosted editor with no configured ceiling says so above the draft. The operator’s provider can still apply billing or rate limits.
+
 ## Optional Google sign-in
 
 A self-hosted editor can admit selected Google accounts, everyone in selected Google Workspace domains, or the people admitted by an installation’s existing access policy. The default `SLOPCHECK_AUTH_MODE=off` uses the existing hosting configuration. These settings apply to the Node server in this image. The public website requires no visitor account.
@@ -54,7 +72,9 @@ The Pages Function at `/api/review` takes one full article review per admitted r
 3. Use `python3 scripts/prepare_pages.py OUTPUT_DIRECTORY` to prepare the public assets, Functions and deployment bindings in an empty directory. The packager reads the non-secret settings above. Store secrets in Pages. The explicit site publish script uses the same package for deployment. Set the model and provider on the packaging process if overriding their defaults.
 4. At the permanent site, verify a full reading, independent source comparison, a refused browser check and the limit reached in a capped test environment. Monitor service errors and provider usage. The count bounds upstream attempts. The bill depends on the chosen model and input/output lengths.
 
-`GET /api/review` exposes the provider’s display name, browser-challenge site key and input limit. `POST /api/review` returns the completed reading. The public browser endpoint does not save the draft or response. The public counter stores the scope, UTC day and number of attempts. The separate integrations proxy uses its own keys and allowances.
+`GET /api/review` exposes the provider’s display name, browser-challenge site key, input limit and this installation’s current allowance. Reading it consumes no review. For a capped installation the response includes, for example, `"allowance":{"limit":100,"remaining":7,"resetsAt":"2027-01-02T00:00:00.000Z"}`. A zero balance means all attempts for the UTC day have been used. If the count cannot be read, `remaining` is null. An uncapped self-hosted installation returns `"allowance":{"limit":null}`. Each browser sees a shared balance. The server reserves the next available slot when it accepts a submission.
+
+`POST /api/review` returns the completed reading. An exhausted daily allowance returns HTTP 429 with the code `daily_allowance_exhausted`. A provider’s rate limit returns HTTP 429 with `reviewer_busy`. An unclassified 429 can also come from the installation’s gateway. Only an explicit exhaustion result tells a writer to wait for the UTC reset. The public browser endpoint does not save the draft or response. The public counter stores the scope, UTC day and number of attempts. The separate integrations proxy uses its own keys and allowances.
 
 ## Try the whole site locally
 

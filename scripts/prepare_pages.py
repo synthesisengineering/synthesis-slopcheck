@@ -16,7 +16,7 @@ PUBLIC = ("index.html", "faq.html", "about.html", "tutorial.html", "article-exam
           "draft-intake.mjs", "page-capture.mjs")
 
 
-def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public"):
+def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public", installation_config=None):
     if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", database_id):
         raise ValueError("Set the public installation's SLOPCHECK_REVIEW_DATABASE_ID.")
     if not daily_limit.isascii() or not daily_limit.isdecimal() or not 0 < int(daily_limit) <= 2**53 - 1:
@@ -35,6 +35,8 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
     for name in PUBLIC:
         (public / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, public / name)
+    if installation_config:
+        subprocess.run(["node", str(ROOT / "scripts/brand-pages.mjs"), str(installation_config), str(public)], check=True)
     # Pages normally redirects HTML filenames to root-relative URLs. Serve the
     # canonical asset in place so a site mounted at /slopcheck/ retains its prefix.
     rewrites = []
@@ -73,7 +75,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         prepare(args.output, *(os.environ.get(k,"") for k in ("SLOPCHECK_REVIEW_DATABASE_ID", "SLOPCHECK_DAILY_LIMIT",
-                "SLOPCHECK_SITE_KEY", "SLOPCHECK_REVIEW_PROVIDER", "SLOPCHECK_REVIEW_MODEL")), scope=os.environ.get("SLOPCHECK_USAGE_SCOPE","public"))
+                "SLOPCHECK_SITE_KEY", "SLOPCHECK_REVIEW_PROVIDER", "SLOPCHECK_REVIEW_MODEL")),
+                scope=os.environ.get("SLOPCHECK_USAGE_SCOPE","public"), installation_config=os.environ.get("SLOPCHECK_INSTALLATION_CONFIG"))
         subprocess.run(["npm", "ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"],
                        cwd=args.output / "article-input", check=True)
     except ValueError as error:

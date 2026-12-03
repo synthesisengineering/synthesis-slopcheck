@@ -8,6 +8,25 @@ export function validScope(value) {
   return typeof value === "string" && /^[a-z][a-z0-9_-]{0,63}$/u.test(value);
 }
 
+export function utcDay(now = new Date()) {
+  return now.toISOString().slice(0,10);
+}
+
+// A read never reserves a slot. A missing row is zero; a failed read is unknown.
+export async function reviewAllowance(limit, readUsed, now = new Date()) {
+  if (limit === null) return {limit:null};
+  const day = utcDay(now);
+  const resetsAt = new Date(Date.parse(day + "T00:00:00Z") + 86400000).toISOString();
+  let remaining = null;
+  try {
+    const used = await readUsed(day);
+    if (Number.isSafeInteger(used) && used >= 0) remaining = Math.max(0, limit - used);
+  } catch {
+    // The editor can still disclose the provider and offer other ways to review.
+  }
+  return {limit, remaining, resetsAt};
+}
+
 export function privateUsagePolicy(env) {
   const url = env.SLOPCHECK_USAGE_DATABASE_URL;
   const scope = env.SLOPCHECK_USAGE_SCOPE;

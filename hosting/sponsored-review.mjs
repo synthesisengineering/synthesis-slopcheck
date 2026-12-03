@@ -69,7 +69,7 @@ export async function sponsoredReview(request, settings) {
   }
   try {
     if (settings.verify && !(await settings.verify(request))) return json({error:"Please complete the browser check."},403);
-    if (!(await settings.reserve())) return json({error:"Today's sponsored reviews have been used."},429);
+    if (!(await settings.reserve())) return json({code:"daily_allowance_exhausted",error:"Today's sponsored reviews have been used."},429);
   } catch { return json({error:"Review admission is unavailable. Try again later."},503); }
   // An upstream timeout can still be billable. Keep its slot. No automatic paid retry.
   const deadline = AbortSignal.timeout(settings.timeoutMs ?? 85000);
@@ -78,8 +78,9 @@ export async function sponsoredReview(request, settings) {
     const signal = AbortSignal.any([request.signal, deadline]);
     const text = await generateReading(settings,job,signal);
     return json({text, reviewer:reviewerIdentity(settings)});
-  } catch {
+  } catch (error) {
     if (deadline.aborted) return json({error:"The provider ran out of time. Your draft is still in this tab."},504);
+    if (error?.status === 429) return json({code:"reviewer_busy",error:"The provider cannot accept this review right now."},429);
     return json({error:"The provider could not finish the review. Your draft is still in this tab."},502);
   }
 }

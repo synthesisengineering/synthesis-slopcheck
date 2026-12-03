@@ -101,9 +101,11 @@ async function formBody(request) {
 }
 
 function signInPage(config, nonce) {
-  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in to SlopCheck</title>'
+  const title = "Sign in to " + (config.installation?.name || "SlopCheck");
+  const operator = config.installation ? '<p>Operated by ' + config.installation.operator + ' · Built with open-source Synthesis SlopCheck.</p>' : "";
+  return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>'
     +'<style>body{font:1.1rem/1.6 system-ui,sans-serif;background:#faf9f5;color:#18382e;margin:0}main{max-width:30rem;margin:15vh auto;padding:2rem}h1{font:2.4rem/1.1 Georgia,serif}</style>'
-    +'<main><h1>Sign in to SlopCheck</h1><p>This installation is for approved accounts. Use your Google account to open the editor.</p>'
+    +'<main><h1>' + title + '</h1>' + operator + '<p>This installation is for approved accounts. Use your Google account to open the editor.</p>'
     +'<div id="g_id_onload" data-client_id="'+config.clientId+'" data-login_uri="'+config.origin+callbackPath+'" data-ux_mode="redirect" data-nonce="'+nonce+'" data-auto_prompt="false"></div>'
     +'<div class="g_id_signin" data-type="standard" data-text="signin_with"></div><noscript>Enable JavaScript to use Google sign-in.</noscript>'
     +'<script src="https://accounts.google.com/gsi/client" async></script></main></html>';
@@ -163,8 +165,9 @@ async function iapAccess(config,req,keys,fetchPolicy) {
   return response(503,"The access policy is unavailable. Try again later.");
 }
 
-export function googleAccess(env, {google=googleKeys,iap=iapKeys,fetchPolicy=fetch}={}) {
+export function googleAccess(env, {google=googleKeys,iap=iapKeys,fetchPolicy=fetch,installation=null}={}) {
   const config=accessSettings(env);
+  config.installation=installation;
   async function check(req,path,isPage) {
     if (config.mode==="off") return null;
     if (config.mode==="iap") return iapAccess(config,req,iap,fetchPolicy);
