@@ -400,6 +400,22 @@ function showWordingNotes(findings) {
   el.resultHeading.focus();
 }
 
+function focusArticleReview() {
+  const quoteBottom = el.result.querySelector(".quality-quote").getBoundingClientRect().bottom;
+  const viewportHeight = window.visualViewport?.height ?? document.documentElement.clientHeight;
+  const starts = [
+    el.resultHeading,
+    el.result.querySelector(".fact-panel > summary"),
+    el.result.querySelector(".review-profile > summary"),
+  ];
+  // Keep as much context above the chart as fits with its first quoted passage.
+  const start = starts.find(node => quoteBottom - node.getBoundingClientRect().top <= viewportHeight)
+    || el.result.querySelector(".quality-chart");
+  const focus = start === el.resultHeading ? start : el.result.querySelector('.quality-row[aria-pressed="true"]');
+  focus.focus({preventScroll:true});
+  start.scrollIntoView({block:"start"});
+}
+
 async function runAnalysis(kind) {
   abandonReview();
   const draft = el.content.value;
@@ -493,7 +509,7 @@ async function runAnalysis(kind) {
         setStatus("Edit saved to your draft.");
       });
       setStatus("");
-      el.resultHeading.focus();
+      focusArticleReview();
     } else {
       setStatus("Loading the writing and fact-checking guides…");
       if (!document.getElementById("report-markdown-renderer")) {

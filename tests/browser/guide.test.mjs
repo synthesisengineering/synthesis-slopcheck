@@ -157,6 +157,37 @@ test("a reporter's own complete story reaches sponsored review, with genre, reco
   assert.match(await page.getByRole("textbox",{name:"Your draft"}).evaluate(field=>field.value.slice(field.selectionStart,field.selectionEnd)), /clipboard/);
 });
 
+test("a completed review brings the chart, five ratings and first passage into the viewport", async t => {
+  const {browser, url} = await openSite(t);
+  for (const viewport of [{width:621,height:854}, {width:390,height:844}, {width:1280,height:720}, {width:320,height:740}, {width:320,height:568}]) {
+    const page = await browser.newPage({viewport});
+    await page.route("**/api/review", async route => {
+      if (route.request().method() !== "POST") return route.continue();
+      assert.deepEqual(route.request().postDataJSON(), {draft:libraryStory.input.draft, genre:"Auto", source:null});
+      await route.fulfill({json:{text:JSON.stringify(libraryStory.reply)}});
+    });
+    await page.goto(url);
+    await page.getByRole("textbox",{name:"Your draft"}).fill(libraryStory.input.draft);
+    await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+    const heading = page.getByRole("heading",{name:"Your article review",exact:true});
+    await heading.waitFor();
+    assert.ok(await heading.evaluate(el => el === document.activeElement ||
+      document.activeElement.matches('.quality-row[aria-pressed="true"]')));
+    const chart = page.getByRole("img",{name:"Writing quality profile"});
+    const ratings = await page.locator(".quality-row").all();
+    const quote = page.getByRole("region",{name:"Passage behind the rating"}).locator("blockquote");
+    assert.equal(ratings.length, 5);
+    assert.equal(await quote.innerText(), libraryStory.reply.profile.find(row => row.id === "clarity").quote);
+    for (const element of [chart, ...ratings, quote]) {
+      const bounds = await element.boundingBox();
+      // Scrolling snaps to a pixel while layout coordinates can be fractional.
+      assert.ok(bounds && Math.round(bounds.y) >= 0 && Math.round(bounds.y + bounds.height) <= viewport.height,
+        `The initial ${viewport.width}×${viewport.height} view must show ${await element.getAttribute("role") || await element.innerText()} (${JSON.stringify(bounds)}).`);
+    }
+    await page.close();
+  }
+});
+
 test("the full article and original record remain readable without scripts", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage({javaScriptEnabled:false});
