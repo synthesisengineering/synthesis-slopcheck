@@ -3,7 +3,7 @@ import {parseArgs} from "node:util";
 import {resolve} from "node:path";
 import {reviewMetadata} from "../review-contract.mjs";
 import {openRun,runBatch,writeRunFiles} from "./batch.mjs";
-import {readSavedReview,recording,secondRecording} from "./recorded-pair.mjs";
+import {capturedRubric,readSavedReview,recording,secondRecording} from "./recorded-pair.mjs";
 import {demoCases} from "./library-pair.mjs";
 
 try {
@@ -14,7 +14,7 @@ try {
     const dir=resolve(values.out);
     const capture=values.judge==="31b"?recording:values.judge==="12b"?secondRecording:null;
     if(!capture)throw new Error("Choose a saved judge with --judge 31b or --judge 12b.");
-    const spec={mode:"recorded-model",config:await reviewMetadata(capture.reviewer),captureDate:capture.captured,
+    const spec={mode:"recorded-model",config:await reviewMetadata(capture.reviewer,capturedRubric(capture)),captureDate:capture.captured,
       modelDigest:capture.reviewer.settings.modelDigest,captureReplies:capture.replies};
     const run=await openRun(dir,demoCases(),spec);
     try {

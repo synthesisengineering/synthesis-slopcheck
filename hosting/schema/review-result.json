@@ -203,6 +203,9 @@
       "items": {
         "type": "object",
         "properties": {
+          "category": {
+            "const": "reader-context"
+          },
           "paragraph": {
             "type": "integer",
             "minimum": 1

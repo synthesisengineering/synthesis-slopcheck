@@ -77,6 +77,7 @@ test("a comparison hands one draft to the normal editor and receives its new rev
     requests++;const input=route.request().postDataJSON();
     assert.equal(input.draft,libraryStory.input.draft);
     assert.equal(input.source.text,libraryStory.input.source.text);
+    assert.equal(input.assignment,"Local residents deciding whether to visit after six.");
     return route.fulfill({json:{text:JSON.stringify(libraryStory.reply)}});
   });
   await page.goto(url+"/compare.html#library");
@@ -88,6 +89,10 @@ test("a comparison hands one draft to the normal editor and receives its new rev
   const popup=await popupPromise;
   await popup.waitForFunction(()=>document.getElementById("content")?.value.includes("brass key"));
   assert.equal(await popup.getByRole("textbox",{name:"Your draft"}).inputValue(),libraryStory.input.draft);
+  await popup.locator("#review-settings > summary").click();
+  const audience=popup.getByLabel("Audience and publication (optional)");
+  assert.ok((await audience.inputValue()).length > 0);
+  await audience.fill("Local residents deciding whether to visit after six.");
   assert.ok(!popup.url().includes("key")&&!popup.url().includes("entries"));
   assert.equal(requests,0);
   await popup.getByRole("button",{name:"Review my draft",exact:true}).click();

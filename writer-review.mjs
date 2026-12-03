@@ -6,6 +6,7 @@ const revisionQuestions = {
   "name-source": "Who or what supports this claim? Name the source if you have it.",
   "identify-actor": "Who did this, or who was affected? Name them if it matters to this passage.",
   "explain-link": "What connects these two ideas? Supply the missing step if you can support it.",
+  "introduce-reference": "What does this reference mean here? Give the reader the name, detail or link they need to follow it.",
   "define-term": "How would you explain this term to someone encountering it for the first time?",
   "trim": "Read the sentence aloud without these words. Keep them if you miss their meaning, emphasis, or rhythm.",
 };
@@ -18,6 +19,7 @@ const instructions = [
   "Return only JSON with a findings array. Each finding has paragraph (the supplied number), quote (one exact, contiguous, uniquely locatable excerpt in that paragraph), reason (one sentence telling the writer what a reader cannot tell from these words), and action.",
   "When a sentence combines a reported fact with someone's preference, give each clause its own finding. Use kind fact-to-check for the factual premise and kind viewpoint for the attributed view, with speaker copied from the draft. No source was supplied. Leave the position in the writer's words. For these two kinds omit action.",
   "Choose one action: " + Object.keys(revisionQuestions).join(", ") + ", or use-detail. Use describe-action for a missing action and show-outcome for a missing result. The app will ask the writer for that detail.",
+  "Use introduce-reference if a reader landing on this answer or receiving this message could not identify the reference. Include repair with the smallest useful clarification. Credit earlier explanations in continuous prose and the normal vocabulary of a specialist audience.",
   "Use use-detail only to point to evidence already elsewhere in the draft. Include support with its own paragraph number and exact quote. Otherwise omit support. Write no replacement sentences or hypothetical examples anywhere in the response.",
   'For a draft that needs no change, return {"findings":[]}.',
 ].join("\n");
@@ -220,6 +222,7 @@ function addPassageNotes(findings, questions, views, limit) {
 }
 
 function revisionFor(source, item, passage) {
+  if (item.action === "introduce-reference" && typeof item.repair === "string" && item.repair.trim()) return item.repair.trim();
   if (typeof item.action === "string" && Object.hasOwn(revisionQuestions, item.action)) {
     return revisionQuestions[item.action];
   }
@@ -269,7 +272,8 @@ export function draftFindings(source, reply) {
       omitted++;
       continue;
     }
-    findings.push({ ...passage, reason: item.reason.trim(), revision });
+    findings.push({ ...passage, reason: item.reason.trim(), revision,
+      ...(item.action === "introduce-reference" ? {category:"reader-context"} : {}) });
     if (findings.length === 5) break;
   }
   omitted += addPassageNotes(findings, questions, views, 5);

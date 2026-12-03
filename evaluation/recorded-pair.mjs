@@ -5,6 +5,7 @@ const inputHashes={
   "library-before":"1730d8cf7727dd8840d803da668f24731a90f5018e3e66f041125c028b7fb290",
   "library-after":"79640235b12b0501ed9c8e169a4f0c6b3882b6e3bbaf99707777c0eea56b860b"
 };
+const rubricVersion="whole-article-2";
 const rubricHash="cf76db3c9327be84acda88e4517e1615962423adf372136bf16a33dea5bb5023";
 const captured="2026-12-03";
 function reviewer(model,modelDigest) {
@@ -14,7 +15,7 @@ function reviewer(model,modelDigest) {
 }
 export const recordedReviewer=reviewer("gemma4:31b","6316f0629137b426c9d9b853ffc4c8209589f30ee39aebede6285096c0ff47e7");
 export const recording={
-  captured,rubricHash,reviewer:recordedReviewer,filePrefix:"",
+  captured,rubricVersion,rubricHash,reviewer:recordedReviewer,filePrefix:"",
   fingerprint:"f10c755a70ef70eedd1665d83f886029bdb2303c625af06a8ab94f3b2104051d",
   replies:{
     "library-before":"73a593ed46fdd42886aeae423aa5ac2b3c86e187d13f2fd8104616d7923bdb4b",
@@ -22,7 +23,7 @@ export const recording={
   }
 };
 export const secondRecording={
-  captured,rubricHash,
+  captured,rubricVersion,rubricHash,
   reviewer:reviewer("gemma4:12b","6114515d63c17436a7c0417d82820ac65ad643e2806c5a3c89cb62846436ed0b"),
   filePrefix:"second-",
   fingerprint:"17e585af20050072e30a20b331f018684d6c73af1aed014971e6d96855f302cf",
@@ -44,10 +45,13 @@ export async function readSavedReview(row,capture,load=fetchText) {
   const raw=await load(new URL("./recordings/"+capture.filePrefix+draftId+".json",import.meta.url));
   if(await sha256(raw)!==capture.replies[draftId])throw new Error("The saved model response differs from the capture.");
   const reviewed=await readArticle(input,async()=>raw);
-  const result=await serializeReview(input,reviewed,capture.reviewer);
+  const result=await serializeReview(input,reviewed,capture.reviewer,capturedRubric(capture));
   if(result.rubricHash!==capture.rubricHash||result.fingerprint!==capture.fingerprint)
     throw new Error("Use the SlopCheck version and rubric identified with this recording.");
   return result;
+}
+export function capturedRubric(capture) {
+  return {version:capture.rubricVersion,hash:capture.rubricHash};
 }
 export function recordedJudge(row,load) {
   return readSavedReview(row,recording,load);

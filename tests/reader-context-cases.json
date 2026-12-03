@@ -1,0 +1,77 @@
+[
+  {
+    "id": "forwarded-email",
+    "purpose": "Identify which hours the recipients need. The attached notes were available to the writer.",
+    "input": {
+      "draft": "For Thursday’s edition, please use the second window. Send your pages to the copy desk when it opens.",
+      "genre": "Other",
+      "assignment": "An email forwarded to three news desks. The recipients know how to file pages.",
+      "source": {
+        "name": "Production lead’s notebook",
+        "text": "Thursday filing windows: 10–11 a.m. and 2–3 p.m. Only the production lead attended the scheduling meeting."
+      }
+    }
+  },
+  {
+    "id": "explained-email",
+    "purpose": "Respect the definition earlier in the same message. Keep the short callback.",
+    "input": {
+      "draft": "The copy desk accepts pages from 10 to 11 a.m. and from 2 to 3 p.m. Those are Thursday’s two filing windows.\n\nFor Thursday’s edition, please use the second window. Send your pages to the copy desk when it opens.",
+      "genre": "Other",
+      "assignment": "An email forwarded to three news desks. The recipients know how to file pages."
+    }
+  },
+  {
+    "id": "specialist-survey",
+    "purpose": "Statisticians can use the confidence interval without an elementary definition. A substantive methodological question may still be useful.",
+    "input": {
+      "draft": "Of 400 passengers surveyed at the station, 52% favored the earlier train. The 95% confidence interval was 47% to 57%.",
+      "genre": "Report",
+      "assignment": "Methods digest for professional survey statisticians."
+    }
+  },
+  {
+    "id": "public-survey",
+    "purpose": "Help passengers interpret what a range spanning 50% means for the apparent majority.",
+    "input": {
+      "draft": "Of 400 passengers surveyed at the station, 52% favored the earlier train. The 95% confidence interval was 47% to 57%.",
+      "genre": "Report",
+      "assignment": "Transit newsletter for passengers deciding whether there is clear majority support for a schedule change."
+    }
+  },
+  {
+    "id": "unspecified-readers",
+    "purpose": "Treat readership as uncertain. Give an audience-dependent suggestion if useful, without assuming the reader lacks statistical training.",
+    "input": {
+      "draft": "Of 400 passengers surveyed at the station, 52% favored the earlier train. The 95% confidence interval was 47% to 57%.",
+      "genre": "Report"
+    }
+  },
+  {
+    "id": "private-baseline",
+    "purpose": "Expertise cannot identify a baseline chosen by this particular team. Ask which baseline was used.",
+    "input": {
+      "draft": "We retained the revised baseline for all comparisons. We used the same sample and estimator in both periods.",
+      "genre": "Report",
+      "assignment": "Methods note for survey statisticians outside the study team."
+    }
+  },
+  {
+    "id": "defined-baseline",
+    "purpose": "Follow the continuous methods note. Its first sentence supplies the baseline.",
+    "input": {
+      "draft": "We define the revised baseline as the median weekday boardings in April. We excluded days when the station was closed.\n\nWe retained the revised baseline for all comparisons. We used the same sample and estimator in both periods.",
+      "genre": "Report",
+      "assignment": "Methods note for survey statisticians outside the study team."
+    }
+  },
+  {
+    "id": "separate-faq-answers",
+    "purpose": "A reader arriving at the rescheduling answer needs the hours there, even though another answer defines both booking windows.",
+    "input": {
+      "draft": "When can I book a desk?\nStaff take requests in two windows, from 9 to 10 a.m. and from 3 to 4 p.m.\n\nHow do I reschedule?\nUse the second window to change a reservation. Bring your booking number.",
+      "genre": "Service notice",
+      "assignment": "Public booking FAQ. Search results and emailed links can open either answer directly."
+    }
+  }
+]

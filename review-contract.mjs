@@ -2,7 +2,7 @@ import { articleInput, articleCharacterLimit, editorialInstructions, inputDigest
 import { locate, paragraphs } from "./writer-review.mjs";
 
 export const schemaVersion = "1.0";
-export const rubricVersion = "whole-article-2";
+export const rubricVersion = "whole-article-3";
 export const reviewEngineVersion = "1.0";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment"]);
@@ -24,14 +24,14 @@ export function reviewInput(raw) {
   return { draftId: raw.draftId, ...article };
 }
 
-export async function reviewMetadata(reviewer) {
+export async function reviewMetadata(reviewer, recordedRubric) {
   if (!reviewer || typeof reviewer.provider !== "string" || typeof reviewer.model !== "string") {
     throw new TypeError("Supply the reviewing provider and model.");
   }
   const settings = Object.fromEntries(Object.entries(reviewer.settings ?? {}).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0));
   const identity = { provider: reviewer.provider, model: reviewer.model, settings };
-  const rubricHash = await sha256(editorialInstructions);
-  const data = { schemaVersion, rubricVersion, rubricHash, engineVersion: reviewEngineVersion, reviewer: identity };
+  const rubric = recordedRubric ?? {version:rubricVersion, hash:await sha256(editorialInstructions)};
+  const data = { schemaVersion, rubricVersion:rubric.version, rubricHash:rubric.hash, engineVersion: reviewEngineVersion, reviewer: identity };
   return { ...data, fingerprint: await sha256(JSON.stringify(data)) };
 }
 
@@ -47,7 +47,7 @@ function passage(record, lines, original) {
 
 // The regular editor and the service both obtain 'reading' through readArticle.
 // Keep private source text and any client-side editing state outside this result.
-export async function serializeReview(raw, reading, reviewer) {
+export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   const input = reviewInput(raw);
   const draftLines = paragraphs(input.draft);
   const sourceLines = input.source ? paragraphs(input.source.text) : [];
@@ -73,11 +73,12 @@ export async function serializeReview(raw, reading, reviewer) {
     incomplete, sourceName: input.source?.name ?? null, claims };
   const findings = reading.findings.filter(note => note.kind === "editorial").map(note => ({
     ...draftPassage(note), reason: note.reason, nextStep: note.revision ?? null,
+    ...(note.category ? {category:note.category} : {}),
   }));
   const structure = reading.structure ? { reason: reading.structure.reason,
     passages: reading.structure.passages.map(draftPassage) } : null;
   const [meta, inputHash, draftHash] = await Promise.all([
-    reviewMetadata(reviewer), inputDigest(input), sha256(input.draft),
+    reviewMetadata(reviewer, recordedRubric), inputDigest(input), sha256(input.draft),
   ]);
   if (reading.inputHash !== inputHash) throw new Error("This reading belongs to a different draft, assignment or source.");
   return { ...meta, draftId: input.draftId, inputHash, draftHash, genre: reading.genre,

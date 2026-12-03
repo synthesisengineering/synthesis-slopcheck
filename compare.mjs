@@ -163,8 +163,8 @@ async function library(recorded=false) {
     const rows=demoCases(),packets=await Promise.all(rows.map(async row=>portableDraft(row,await judge(row))));
     if(turn!==changes)return;
     packets.forEach((p,i)=>setSide(i,p));draw();status.textContent=recorded
-      ? "Two saved model readings · gemma4:31b. The corrected gate count gains source support. Open Clarity to see why the reviewer chose a different passage."
-      : "Worked library example · two editorial readings supplied with the story.";
+      ? "Two saved model readings · gemma4:31b. A library gate counted entries. The first draft says twice as many people came. The revision reports what the gate could count. Open Clarity to compare the passages the reviewer chose."
+      : "Worked library example · two editorial readings supplied with the story. The first opening counts people. The revised opening counts entries, including return visits. Open Clarity to inspect that edit.";
   }catch(error){status.textContent=error.message;}
 }
 function chooseLibrary(recorded) {

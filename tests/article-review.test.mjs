@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { editorialRecord, setSourceMatch } from "../writer-review.mjs";
 import { onRequest } from "../functions/api/review.js";
 import { readArticle, axes } from "../article-review.mjs";
+import { serializeReview } from "../review-contract.mjs";
 import { modelCatalog, callModel } from "../model-api.mjs";
 import { sponsoredReview, reserveDailyReview } from "../hosting/sponsored-review.mjs";
 import { privateUsagePolicy, quotaStatement } from "../hosting/usage.mjs";
@@ -19,6 +20,32 @@ function reply() {
 
 const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
 const guideFacts = JSON.parse(readFileSync(new URL("./footbridge-facts.json", import.meta.url), "utf8"));
+
+test("a reader-context finding and source evidence can address the same words independently", async () => {
+  const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url), "utf8"));
+  const {input} = cases.find(item => item.id === "forwarded-email");
+  const quote = "the second window";
+  const reason = "A forwarded reader needs the hours meant by this phrase.";
+  const citation = {paragraph:1, quote};
+  const reading = await readArticle(input, async () => JSON.stringify({
+    genre:"Other",
+    profile:ids.map(id => ({id, rating:"Mixed", ...citation, reason, nextStep:"Give the filing hours."})),
+    structure:null,
+    findings:[{...citation, reason, action:"introduce-reference"}],
+    facts:[{...citation, kind:"supported", reason:"The notebook lists two filing windows.",
+      evidence:{paragraph:1, quote:"10–11 a.m. and 2–3 p.m."}}]
+  }));
+  const note = reading.findings.find(item => item.kind === "editorial");
+  assert.ok(note, "a source match must not absorb an editorial context finding");
+  assert.equal(note.category, "reader-context");
+  assert.equal(input.draft.slice(note.start, note.end), quote);
+  assert.equal(reading.facts.length, 1);
+  assert.equal(reading.facts[0].sourceMatch, "pending");
+  const exported = await serializeReview({...input, draftId:"desk"}, reading, {provider:"test",model:"fixture"});
+  assert.equal(exported.findings[0].category, "reader-context");
+  assert.equal(exported.findings[0].reason, reason);
+  assert.equal(exported.factCheck.claims[0].quote, quote);
+});
 
 test("five editorial levels preserve distinct passage decisions", async () => {
   const sample = reply();

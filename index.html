@@ -45,7 +45,7 @@
         <summary id="source-summary">Add a source to check facts (optional)</summary>
         <p class="form-help">Use a document you reported from, such as a public notice or meeting transcript. SlopCheck can compare a claim with the words you paste here.</p>
         <label for="source-name">Name of the record</label>
-        <input id="source-name" type="text" maxlength="180" placeholder="For example, Thursday’s gate log">
+        <input id="source-name" type="text" maxlength="180" placeholder="For example, April 9 library gate log">
         <label for="source-text">Passage from the record</label>
         <textarea id="source-text" rows="3"></textarea>
         <p class="form-help">Include the dates, place and any qualifications that affect the claim. The same AI service reads your article and this excerpt.</p>
@@ -81,6 +81,11 @@
 
     <details class="review-options" id="review-settings">
       <summary>Review options</summary>
+      <div class="form-row">
+        <label for="reader-assignment">Audience and publication (optional)</label>
+        <textarea id="reader-assignment" rows="2" maxlength="4000" aria-describedby="reader-help" placeholder="For example, a transit newsletter for passengers choosing a route"></textarea>
+        <p class="form-help" id="reader-help">Who will read this, and where might they start? This note goes to the writing reviewer with your draft. It stays outside the article.</p>
+      </div>
       <button type="button" id="local-button" class="note-button">Check wording on this device</button>
       <p class="form-help">Looks for common English phrases that can hide a result, a source, or the point of a sentence. Your draft stays in this browser during this check.</p>
       <fieldset class="mode-fieldset">
@@ -144,7 +149,7 @@
     <details class="review-options">
       <summary>How SlopCheck reads and handles your draft</summary>
       <p>The writing review looks for specific claims, supporting details, and words a reader could lose without losing meaning. Each note quotes the draft. You decide which edits to make.</p>
-      <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends the text in the editor and any attached reporting record to the named provider. The public site counts sponsored reviews against its daily allowance. SlopCheck discards the draft and reply after the request. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The worked example runs entirely in this tab.</p>
+      <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends your draft, any audience note and any attached reporting record to the named provider. The public site counts sponsored reviews against its daily allowance. SlopCheck discards the draft and reply after the request. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The worked example runs entirely in this tab.</p>
       <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. Its assessments of writing quality and possible AI signals are separate.</p>
     </details>
 

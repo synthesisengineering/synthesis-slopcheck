@@ -30,7 +30,7 @@ let activeRun = null;
 let sourcedReading = null;
 let sponsor = null;
 let handleLink;
-let comparisonContext = null;
+let comparisonDraftId;
 const reviewUrl = new URL("api/review", import.meta.url);
 async function sponsorSettings(signal) {
   if (sponsor) return sponsor;
@@ -86,6 +86,9 @@ function init() {
   setupKeyPersistence();
   sponsorSettings().catch(() => {});
   $("article-genre").addEventListener("change", abandonReview);
+  $("reader-assignment").addEventListener("input", () => {
+    if (activeRun || !el.resultSection.hidden) abandonReview();
+  });
   setupCharCount();
   handleLink = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,fetchPreview:async (url,signal) => {
     const config = await sponsorSettings(signal).catch(() => null);
@@ -107,7 +110,8 @@ function init() {
     $("source-name").value = input.source?.name || "";
     $("source-text").value = input.source?.text || "";
     $("source-text").dispatchEvent(new Event("input",{bubbles:true}));
-    comparisonContext = {draftId:input.draftId,assignment:input.assignment};
+    $("reader-assignment").value = input.assignment ?? "";
+    comparisonDraftId = input.draftId;
     setStatus("Draft loaded from the comparison. Review it when you’re ready.");
   });
   for (const id of ["source-name", "source-text"]) {
@@ -485,9 +489,11 @@ async function runAnalysis(kind) {
     return;
   }
 
-  const inputLength = draft.length + sourceText.length + (sourceText ? sourceName.length : 0) + (comparisonContext?.assignment?.length || 0);
+  const audience = $("reader-assignment").value;
+  const assignment = kind === "writing" && audience.trim() ? audience : "";
+  const inputLength = draft.length + sourceText.length + (sourceText ? sourceName.length : 0) + assignment.length;
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
-    const notice = "The free service takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft and any reporting record. You can review a shorter excerpt.";
+    const notice = "The free service takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across your draft, audience note and reporting record. You can review a shorter excerpt.";
     setStatus(notice, true);
     el.content.focus();
     return;
@@ -506,7 +512,7 @@ async function runAnalysis(kind) {
     if (kind === "writing") {
       setStatus("Reading your draft…");
       const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
-      if (comparisonContext?.assignment) input.assignment = comparisonContext.assignment;
+      if (assignment) input.assignment = assignment;
       let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
       const review = await readArticle(input, async request => {
         if (tier === "byok") return analyze(request);
@@ -551,7 +557,7 @@ async function runAnalysis(kind) {
       const compare = $("compare-reviewed");
       compare.textContent = "Compare a revision";
       compare.hidden = false;
-      compare.onclick = () => sendToComparison({...input,draftId:comparisonContext?.draftId},review,reviewer)
+      compare.onclick = () => sendToComparison({...input,draftId:comparisonDraftId},review,reviewer)
         .catch(error=>setStatus(error.message,true));
       setStatus("");
       focusArticleReview();
