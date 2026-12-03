@@ -1,0 +1,108 @@
+{
+  "genre": "Feature or review",
+  "profile": [
+    {
+      "id": "reader-value",
+      "rating": "Strong",
+      "paragraph": 8,
+      "quote": "The answers may give the board some idea of which errands fit into an evening that do not fit into a lunch break",
+      "reason": "The reader understands the practical tension between quantitative gate logs and qualitative user needs.",
+      "nextStep": "Keep the phrasing as it clarifies the purpose of the clipboard without overstating its impact."
+    },
+    {
+      "id": "contribution",
+      "rating": "Strong",
+      "paragraph": 4,
+      "quote": "Only the inward crossing went into the log",
+      "reason": "The writer observes a technical limitation of the gate that complicates the board's data.",
+      "nextStep": "Keep this detail as it provides the necessary bridge between the raw numbers and the reality of the room."
+    },
+    {
+      "id": "specificity",
+      "rating": "Standout",
+      "paragraph": 3,
+      "quote": "He had an interview shirt folded over the back of his chair",
+      "reason": "This small detail vividly conveys the stakes of the visitor's errand without explicit exposition.",
+      "nextStep": "Keep this specific image as it anchors the human value of the extended hours."
+    },
+    {
+      "id": "clarity",
+      "rating": "Mixed",
+      "paragraph": 2,
+      "quote": "What it knows about the first Thursday depends on which side of the front door you were standing",
+      "reason": "The metaphor is evocative but leaves the reader to guess exactly what the 'two sides' represent until several paragraphs later.",
+      "nextStep": "Clarify the distinction between the digital log and the human observation earlier in the narrative."
+    },
+    {
+      "id": "engagement",
+      "rating": "Strong",
+      "paragraph": 1,
+      "quote": "the branch librarian took the brass key out of her cardigan pocket, looked at it and put it back",
+      "reason": "The opening action creates immediate curiosity about the change in routine.",
+      "nextStep": "Keep the pacing of this sequence to maintain the quiet, observational tone."
+    }
+  ],
+  "structure": {
+    "passages": [
+      {
+        "paragraph": 2,
+        "quote": "The gate logged 12 entries in one hour the previous Thursday and 24 entries in three hours on the first late Thursday"
+      },
+      {
+        "paragraph": 5,
+        "quote": "The counter has no way to tell whether either entry belonged to someone who had never used the branch before"
+      }
+    ],
+    "reason": "The writer introduces the quantitative data in paragraph 2 and then systematically dismantles its reliability in paragraph 5, moving the reader from a statistical view to a critical one."
+  },
+  "findings": [
+    {
+      "paragraph": 2,
+      "quote": "The branch is trying an eight o’clock closing for six weeks",
+      "reason": "The text implies this is a trial for a specific day, but doesn't explicitly state it is only Thursdays until the next sentence.",
+      "action": "explain-link"
+    }
+  ],
+  "facts": [
+    {
+      "paragraph": 2,
+      "quote": "The gate logged 12 entries in one hour the previous Thursday and 24 entries in three hours on the first late Thursday",
+      "kind": "supported",
+      "reason": "Matches gate log data for April 2 and April 9.",
+      "evidence": {
+        "paragraph": 1,
+        "quote": "Thursday gate log: 12 entries from 5 p.m. to the 6 p.m. close on April 2. On April 9, the first late Thursday, 24 entries from 5 p.m. to the 8 p.m. close."
+      }
+    },
+    {
+      "paragraph": 2,
+      "quote": "The branch is trying an eight o’clock closing for six weeks",
+      "kind": "supported",
+      "reason": "Matches board trial notice duration.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "The branch will close at 8 p.m. on Thursdays for six weeks."
+      }
+    },
+    {
+      "paragraph": 6,
+      "quote": "That covers the second person the branch needs to keep the doors open after dark",
+      "kind": "supported",
+      "reason": "Matches board approval for staffing.",
+      "evidence": {
+        "paragraph": 2,
+        "quote": "Money for a second staff member on those six evenings is approved."
+      }
+    },
+    {
+      "paragraph": 5,
+      "quote": "A reader who went out for dinner and came back made two entries",
+      "kind": "supported",
+      "reason": "Matches the log's counting method.",
+      "evidence": {
+        "paragraph": 1,
+        "quote": "The gate counts each inward crossing, including a return by the same visitor."
+      }
+    }
+  ]
+}

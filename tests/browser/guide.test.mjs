@@ -407,3 +407,75 @@ test("a journalist can verify the hours and route independently and compare the 
     assert.equal(await page.locator(".quality-row").count(),5);
   }
 });
+
+test("library article shows distinct ratings and a single decision for the opening claim", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto(url + "/article-example.html");
+  const evidence = page.getByRole("region",{name:"Passage behind the rating"});
+  await evidence.waitFor();
+  const clarity = page.getByRole("button",{name:"Clarity Developing (2/5)"});
+  const strength = page.getByRole("button",{name:"Engagement Standout (5/5)"});
+  assert.equal(await clarity.getAttribute("data-band"),"developing");
+  assert.equal(await strength.getAttribute("data-band"),"strong");
+  const color = row => row.locator(".quality-word").evaluate(el=>getComputedStyle(el).color);
+  assert.notEqual(await color(clarity),await color(strength));
+  assert.match(await evidence.innerText(),/twice as many people/);
+  assert.equal(await page.locator(".structure-note blockquote:visible").filter({hasText:"Longer Thursday hours brought twice as many people"}).count(),0);
+  await strength.focus();
+  await strength.press("Enter");
+  assert.match(await evidence.innerText(),/brass key/);
+  assert.equal(await strength.getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator(".radar-selection[data-axis=engagement]").isVisible(),true);
+});
+
+test("pasting a URL previews its editable text and never sends a model review on import", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  let imports=0,reviews=0;
+  await page.route("**/api/import",async route=>{
+    imports++;
+    assert.equal(route.request().postDataJSON().url,"https://news.example.org/library");
+    await route.fulfill({json:{title:"Thursday after six",site:"Example Gazette",url:"https://news.example.org/library",text:libraryStory.input.draft,warning:""}});
+  });
+  await page.route("**/api/review",async route=>{
+    if (route.request().method() === "POST") reviews++;
+    await route.continue();
+  });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill("https://news.example.org/library");
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  await page.getByText("Example Gazette",{exact:true}).waitFor();
+  assert.match(await draft.inputValue(),/^Thursday after six\n\nAt six on Thursday/);
+  assert.match(await draft.inputValue(),/nobody was still standing at the copier\.$/);
+  assert.equal(await page.locator("#source-text").inputValue(),"");
+  assert.ok(await page.getByRole("button",{name:"Review my draft",exact:true}).isVisible());
+  assert.equal(imports,1); assert.equal(reviews,0);
+  await draft.fill("My unpublished revision.");
+  assert.equal(await draft.inputValue(),"My unpublished revision.");
+});
+
+test("a shared public link shows a partial article explicitly until the reporter confirms the ending", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const link = "https://news.example.org/library";
+  const posted = [];
+  page.on("request",r=>{ if (r.method()==="POST") posted.push(new URL(r.url()).pathname); });
+  await page.route("**/api/import",route=>route.fulfill({json:{url:link,title:"Thursday after six",site:"Example Gazette",
+    text:"The library opened for its first evening shift.",warning:"This article continues on another page. Check the ending."}}));
+  await page.goto(url + "/#url=" + encodeURIComponent(link));
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  const excerpt = page.getByRole("button",{name:"Review this excerpt",exact:true});
+  await excerpt.waitFor();
+  assert.equal(new URL(page.url()).hash,"");
+  const draft=page.getByRole("textbox",{name:"Your draft"});
+  await draft.press("ControlOrMeta+End");
+  await draft.press("End");
+  await draft.press("Enter");
+  await draft.pressSequentially("At eight, the librarian turned the brass key.");
+  assert.equal(await excerpt.isVisible(),true);
+  await page.getByRole("button",{name:"I’ve checked the whole article"}).click();
+  assert.equal(await page.getByRole("button",{name:"Review my draft",exact:true}).isVisible(),true);
+  assert.deepEqual(posted,["/api/import"]);
+});

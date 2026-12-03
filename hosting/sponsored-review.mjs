@@ -1,8 +1,8 @@
 import { quotaStatement } from "./usage.mjs";
-import { articleInput, articleRequest } from "../article-review.mjs";
+import { articleCharacterLimit, articleInput, articleRequest } from "../article-review.mjs";
 import { callModel, modelCatalog } from "../model-api.mjs";
 
-export const maxCharacters = 48000;
+export const maxCharacters = articleCharacterLimit;
 const maximumBytes = maxCharacters * 6 + 4096;
 export const json = (body, status = 200) => Response.json(body, {status, headers:{"Cache-Control":"no-store"}});
 export function providerSettings(env) {
@@ -10,7 +10,15 @@ export function providerSettings(env) {
   const catalog = Object.hasOwn(modelCatalog, provider) && modelCatalog[provider];
   const model = env.SLOPCHECK_REVIEW_MODEL || catalog?.defaultModel;
   if (!catalog || !catalog.models.some(m => m.id === model)) return null;
-  return {provider, model, key:env.SLOPCHECK_REVIEW_KEY, label:catalog.name};
+  return {provider, model, key:env.SLOPCHECK_REVIEW_KEY, label:catalog.name, revision:env.SLOPCHECK_REVIEW_REVISION};
+}
+
+export function reviewerIdentity(settings) {
+  const generation = {maxOutputTokens:8192};
+  if (settings.provider === "ollama") Object.assign(generation, {contextTokens:32768, temperature:0, think:false, format:"json"});
+  if (settings.provider === "anthropic") Object.assign(generation, {thinking:"adaptive", apiVersion:"2026-10-21"});
+  if (settings.revision) generation.operatorRevision = settings.revision;
+  return {provider:settings.provider, model:settings.model, settings:generation};
 }
 // Admission is shared across all instances of each public site. No article or visitor identifier is stored.
 export async function reserveDailyReview(database, day, limit, scope = "public") {
@@ -19,7 +27,7 @@ export async function reserveDailyReview(database, day, limit, scope = "public")
   return !!row;
 }
 
-async function readInput(request) {
+export async function readReviewJson(request) {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) throw new Error("Use JSON.");
   const stream = request.body?.getReader();
   if (!stream) throw new Error("Paste a draft.");
@@ -32,11 +40,22 @@ async function readInput(request) {
     if (bytes > maximumBytes) { await stream.cancel(); throw new RangeError(); }
     text += decoder.decode(value, {stream:true});
   }
-  const raw = JSON.parse(text + decoder.decode());
-  if (!raw || Object.keys(raw).some(k => !["draft","source","genre"].includes(k))) throw new Error("Unexpected input.");
+  return JSON.parse(text + decoder.decode());
+}
+
+async function readInput(request) {
+  const raw = await readReviewJson(request);
+  if (!raw || Object.keys(raw).some(k => !["draft","source","genre","assignment"].includes(k))) throw new Error("Unexpected input.");
   const input = articleInput(raw);
-  if (input.draft.length + (input.source?.text.length || 0) + (input.source?.name.length || 0) > maxCharacters) throw new RangeError();
+  const size = input.draft.length + (input.source?.text.length || 0) + (input.source?.name.length || 0) + (input.assignment?.length || 0);
+  if (size > maxCharacters) throw new RangeError();
   return input;
+}
+
+export function generateReading(settings, job, signal) {
+  return settings.generate ? settings.generate(job,signal) : callModel({
+    ...job, provider:settings.provider, model:settings.model, apiKey:settings.key, fetcher:settings.fetcher, signal,
+  });
 }
 
 export async function sponsoredReview(request, settings) {
@@ -53,12 +72,14 @@ export async function sponsoredReview(request, settings) {
     if (!(await settings.reserve())) return json({error:"Today's sponsored reviews have been used."},429);
   } catch { return json({error:"Review admission is unavailable. Try again later."},503); }
   // An upstream timeout can still be billable. Keep its slot. No automatic paid retry.
+  const deadline = AbortSignal.timeout(settings.timeoutMs ?? 85000);
   try {
     const job = articleRequest(input);
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(85000)]);
-    const text = settings.generate ? await settings.generate(job,signal) : await callModel({
-      ...job, provider:settings.provider, model:settings.model, apiKey:settings.key, fetcher:settings.fetcher, signal,
-    });
-    return json({text});
-  } catch { return json({error:"The provider could not finish the review. Your draft is still in this tab."},502); }
+    const signal = AbortSignal.any([request.signal, deadline]);
+    const text = await generateReading(settings,job,signal);
+    return json({text, reviewer:reviewerIdentity(settings)});
+  } catch {
+    if (deadline.aborted) return json({error:"The provider ran out of time. Your draft is still in this tab."},504);
+    return json({error:"The provider could not finish the review. Your draft is still in this tab."},502);
+  }
 }

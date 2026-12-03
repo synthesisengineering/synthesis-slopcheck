@@ -56,34 +56,35 @@
           </line>
           <polygon class="radar-profile" points="200,59 253.2591649125286,97.69504831500295 241.14496766047313,171.63118960624632 175.31301940371614,148.9787137637478 146.7408350874714,97.69504831500295">
           </polygon>
-          <circle class="radar-dot" data-axis="reader-value" cx="200" cy="59" r="3.6">
+          <circle class="radar-dot" data-band="strong" data-axis="reader-value" cx="200" cy="59" r="3.6">
           </circle>
           <text class="radar-label" x="200" y="16" text-anchor="middle">Reader value</text>
           <text class="radar-rating" x="200" y="33" text-anchor="middle">Strong (4/5)</text>
-          <circle class="radar-dot" data-axis="contribution" cx="253.2591649125286" cy="97.69504831500295" r="3.6">
+          <circle class="radar-dot" data-band="strong" data-axis="contribution" cx="253.2591649125286" cy="97.69504831500295" r="3.6">
           </circle>
           <text class="radar-label" x="291" y="81" text-anchor="start">Contribution</text>
           <text class="radar-rating" x="291" y="98" text-anchor="start">Strong (4/5)</text>
-          <circle class="radar-dot" data-axis="specificity" cx="241.14496766047313" cy="171.63118960624632" r="3.6">
+          <circle class="radar-dot" data-band="strong" data-axis="specificity" cx="241.14496766047313" cy="171.63118960624632" r="3.6">
           </circle>
           <text class="radar-label" x="263" y="208" text-anchor="middle">Specificity</text>
           <text class="radar-rating" x="263" y="225" text-anchor="middle">Standout (5/5)</text>
-          <circle class="radar-dot selected" data-axis="clarity" cx="175.31301940371614" cy="148.9787137637478" r="3.6">
+          <circle class="radar-selection selected" cx="175.31301940371614" cy="148.9787137637478" r="8"></circle>
+          <circle class="radar-dot selected" data-band="mixed" data-axis="clarity" cx="175.31301940371614" cy="148.9787137637478" r="3.6">
           </circle>
           <text class="radar-label" x="137" y="208" text-anchor="middle">Clarity</text>
           <text class="radar-rating" x="137" y="225" text-anchor="middle">Mixed (3/5)</text>
-          <circle class="radar-dot" data-axis="engagement" cx="146.7408350874714" cy="97.69504831500295" r="3.6">
+          <circle class="radar-dot" data-band="strong" data-axis="engagement" cx="146.7408350874714" cy="97.69504831500295" r="3.6">
           </circle>
           <text class="radar-label" x="109" y="81" text-anchor="end">Engagement</text>
           <text class="radar-rating" x="109" y="98" text-anchor="end">Strong (4/5)</text>
           </svg>
-        <p>The inner point is <strong>Clarity · Mixed (3/5)</strong>. The opening says “Walking across Mill Street” and leaves out the footbridge. The outer point for <strong>Specificity · Standout (5/5)</strong> credits the directions for telling walkers to look for signs on Dock Street.</p>
+        <p>The outlined point is <strong>Clarity · Mixed (3/5)</strong>. The opening says “Walking across Mill Street” and leaves out the footbridge. The outer point for <strong>Specificity · Standout (5/5)</strong> credits the directions for telling walkers to look for signs on Dock Street.</p>
       </figure>
     </div>
 
     <section class="guide-section" aria-labelledby="rings">
       <h2 id="rings">What does a number out of five mean?</h2>
-      <p>Each spoke of the radar chart stands for one quality. Count the rings from the center outward. A point on the second ring means Developing (2/5). Select the matching rating to see why it landed there.</p>
+      <p>Each spoke of the radar chart stands for one quality. Count the rings from the center outward. A point on the second ring means Developing (2/5). Select the matching rating to see the passage and a possible edit. In the editor, amber marks levels 1 and 2, gray marks 3, and blue marks 4 and 5. The words and numbers carry the same information. An outline identifies the passage you have open.</p>
       <dl class="scale-key">
         <div><dt>Limited (1/5)</dt><dd>The reader is missing something essential. A closure guide leaves out which crossing is closed and how to get around it.</dd></div>
         <div><dt>Developing (2/5)</dt><dd>There is useful material, but a major gap gets in the way. The library feature has gate counts, yet its main claim counts people.</dd></div>
@@ -118,7 +119,7 @@
   <footer class="guide-footer">
     <div class="bar-inner">
       <span>Synthesis SlopCheck</span>
-      <div><a href="https://github.com/synthesisengineering/synthesis-slopcheck">GitHub repository</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/issues/new">Suggest an improvement</a> · <a href="LICENSE">MIT license</a></div>
+      <div><a href="developers.html">For developers</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck">GitHub repository</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/issues/new">Suggest an improvement</a> · <a href="LICENSE">MIT license</a></div>
     </div>
   </footer>
 </body>

@@ -43,6 +43,12 @@ jobs:
       - run: sh -n packages/curl/install.sh
       - run: node --check packages/npm/bin/slopcheck.js
       - run: node --test tests/writer-review.test.cjs tests/article-review.test.mjs
+      - name: Installed article import, versioned API, MCP and batch comparison
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          npm ci --prefix article-input --ignore-scripts --no-audit --no-fund
+          npm ci --prefix hosting --ignore-scripts --no-audit --no-fund
+          node --test tests/article-input.test.mjs tests/service-contract.test.mjs tests/batch-compare.test.mjs
       - name: Journalist guide in Chromium
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         working-directory: tests/browser
@@ -86,7 +92,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --prefix hosting --ignore-scripts --no-audit --no-fund
-      - run: node --test hosting/tests/usage.test.mjs
+      - run: node --test hosting/tests/*.test.mjs
         env:
           SLOPCHECK_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/slopcheck_test
 

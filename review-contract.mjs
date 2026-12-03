@@ -1,0 +1,85 @@
+import { articleInput, articleCharacterLimit, editorialInstructions, inputDigest, ratingDecision, ratings, sha256 } from "./article-review.mjs";
+import { locate, paragraphs } from "./writer-review.mjs";
+
+export const schemaVersion = "1.0";
+export const rubricVersion = "whole-article-2";
+export const reviewEngineVersion = "1.0";
+export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
+const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment"]);
+
+export function reviewInput(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
+      Object.keys(raw).some(key => !allowedInput.has(key))) throw new TypeError("Supply a supported review object.");
+  if (typeof raw.draftId !== "string" || !raw.draftId.trim() || raw.draftId.length > 160) {
+    throw new TypeError("Supply a draftId of 1 to 160 characters.");
+  }
+  if (raw.source != null && (typeof raw.source !== "object" || Array.isArray(raw.source) ||
+      Object.keys(raw.source).some(key => key !== "name" && key !== "text"))) {
+    throw new TypeError("Supply a source with a name and text.");
+  }
+  const article = articleInput(raw);
+  const characters = article.draft.length + (article.source?.text.length ?? 0)
+    + (article.source?.name.length ?? 0) + (article.assignment?.length ?? 0);
+  if (characters > articleCharacterLimit) throw new RangeError("The draft, assignment and source exceed 48,000 UTF-16 code units.");
+  return { draftId: raw.draftId, ...article };
+}
+
+export async function reviewMetadata(reviewer) {
+  if (!reviewer || typeof reviewer.provider !== "string" || typeof reviewer.model !== "string") {
+    throw new TypeError("Supply the reviewing provider and model.");
+  }
+  const settings = Object.fromEntries(Object.entries(reviewer.settings ?? {}).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0));
+  const identity = { provider: reviewer.provider, model: reviewer.model, settings };
+  const rubricHash = await sha256(editorialInstructions);
+  const data = { schemaVersion, rubricVersion, rubricHash, engineVersion: reviewEngineVersion, reviewer: identity };
+  return { ...data, fingerprint: await sha256(JSON.stringify(data)) };
+}
+
+function passage(record, lines, original) {
+  const paragraph = 1 + lines.findIndex(line =>
+    record.start >= line.start && record.end <= line.start + line.text.length);
+  if (!paragraph || (record.paragraph != null && paragraph !== record.paragraph) ||
+      !record.quote || original.slice(record.start, record.end) !== record.quote) {
+    throw new Error("A cited passage does not match the original text.");
+  }
+  return { paragraph, quote: record.quote, start: record.start, end: record.end };
+}
+
+// The regular editor and the service both obtain 'reading' through readArticle.
+// Keep private source text and any client-side editing state outside this result.
+export async function serializeReview(raw, reading, reviewer) {
+  const input = reviewInput(raw);
+  const draftLines = paragraphs(input.draft);
+  const sourceLines = input.source ? paragraphs(input.source.text) : [];
+  const draftPassage = row => passage(row, draftLines, input.draft);
+  const profile = reading.profile.map(row => {
+    const rank = ratings.indexOf(row.rating);
+    return { id: row.id, label: row.label, rating: row.rating, position: rank < 0 ? null : rank + 1,
+      ...draftPassage(row), reason: row.reason, nextStep: row.nextStep, recommendation:ratingDecision(row) };
+  });
+  const claims = reading.facts.map(note => {
+    let evidence = null;
+    if (note.evidence) {
+      const anchored = locate(sourceLines, note.evidence);
+      if (!anchored) throw new Error("A factual citation does not match the reporting record.");
+      evidence = { name: input.source.name, paragraph: note.evidence.paragraph, ...anchored };
+    }
+    return { ...draftPassage(note), kind: note.kind, reason: note.reason, evidence,
+      proposal: note.proposal ?? null, sourceMatch: note.sourceMatch ?? null,
+      speaker: note.speaker ?? null, independentClaim: note.independentClaim === true };
+  });
+  const incomplete = reading.factCheckIncomplete === true;
+  const factCheck = { status: !input.source ? "no-source" : incomplete ? "partial" : "complete",
+    incomplete, sourceName: input.source?.name ?? null, claims };
+  const findings = reading.findings.filter(note => note.kind === "editorial").map(note => ({
+    ...draftPassage(note), reason: note.reason, nextStep: note.revision ?? null,
+  }));
+  const structure = reading.structure ? { reason: reading.structure.reason,
+    passages: reading.structure.passages.map(draftPassage) } : null;
+  const [meta, inputHash, draftHash] = await Promise.all([
+    reviewMetadata(reviewer), inputDigest(input), sha256(input.draft),
+  ]);
+  if (reading.inputHash !== inputHash) throw new Error("This reading belongs to a different draft, assignment or source.");
+  return { ...meta, draftId: input.draftId, inputHash, draftHash, genre: reading.genre,
+    paragraphCount: reading.paragraphCount, profile, factCheck, findings, structure };
+}

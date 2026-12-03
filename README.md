@@ -6,6 +6,14 @@ The quality judgment applies the same editorial questions whether you wrote alon
 
 **Support the open-source work:** https://github.com/sponsors/rajivpant (voluntary, any amount, not a gate on anything).
 
+## Review a published story or compare drafts
+
+Paste a public article link into the editor to preview the extracted headline and text. Check the opening and ending, make any corrections, then choose **Review my draft**. The reporting record for fact checking is a separate input. **Compare a revision** opens the earlier and revised passages side by side. The [complete library example](article-example.html) shows a changed lead and a closing detail worth keeping.
+
+For bulk reviews, a team installs SlopCheck and supplies its own provider credentials. The [operator guide](hosting/MACHINE-REVIEW.md) covers the authenticated HTTP API and agent tools. The [batch quickstart](evaluation/README.md) includes two saved model readings, a resumable run and an offline report where editors can record their own judgments before seeing the reviewer’s.
+
+In the installed command-line program, `slopcheck --preview URL` prints the public article that would be reviewed, without a provider key. Use a text file or standard input when the site gives you only a teaser.
+
 ## What it does
 
 Paste your writing and select **Review my draft**. The free review takes one provider request. Each note highlights words from your draft, explains their effect on a reader, and offers a specific edit or a question only you can answer. **Edit passage** changes those words when you save. **Keep as written** records your choice for the current review. An exact quote must match once in its numbered paragraph to become a note.

@@ -1,5 +1,8 @@
 import { readArticle } from "./article-review.mjs";
 import { showArticle } from "./article-view.mjs";
+import { setupArticleIntake } from "./draft-intake.mjs";
+import { installPageCapture } from "./page-capture.mjs";
+import { receiveComparisonDraft, sendToComparison } from "./compare-transfer.mjs";
 import "./providers.js";
 import { editorialRecord, checkWording, paragraphs, UnreadableReview } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
@@ -26,6 +29,8 @@ let currentTier = "hosted";
 let activeRun = null;
 let sourcedReading = null;
 let sponsor = null;
+let handleLink;
+let comparisonContext = null;
 const reviewUrl = new URL("api/review", import.meta.url);
 async function sponsorSettings(signal) {
   if (sponsor) return sponsor;
@@ -82,6 +87,29 @@ function init() {
   sponsorSettings().catch(() => {});
   $("article-genre").addEventListener("change", abandonReview);
   setupCharCount();
+  handleLink = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,fetchPreview:async (url,signal) => {
+    const config = await sponsorSettings(signal).catch(() => null);
+    const token = await getTurnstileToken(signal, config?.siteKey || "");
+    const response = await fetch(new URL("api/import",import.meta.url),{
+      method:"POST",headers:{"Content-Type":"application/json","X-Turnstile-Token":token},
+      body:JSON.stringify({url}),signal
+    });
+    const preview = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(preview.error || "Link preview is unavailable. Paste the article text.");
+    return preview;
+  }});
+  installPageCapture(el.content,setStatus);
+  receiveComparisonDraft(input => {
+    if (el.content.value) return;
+    el.content.value = input.draft;
+    el.content.dispatchEvent(new Event("input",{bubbles:true}));
+    $("article-genre").value = input.genre || "Auto";
+    $("source-name").value = input.source?.name || "";
+    $("source-text").value = input.source?.text || "";
+    $("source-text").dispatchEvent(new Event("input",{bubbles:true}));
+    comparisonContext = {draftId:input.draftId,assignment:input.assignment};
+    setStatus("Draft loaded from the comparison. Review it when you’re ready.");
+  });
   for (const id of ["source-name", "source-text"]) {
     $(id).addEventListener("input", () => {
       if (activeRun || !el.resultSection.hidden) abandonReview();
@@ -366,6 +394,8 @@ function setupAnalyze() {
 
 function abandonReview() {
   sourcedReading = null;
+  $("compare-reviewed").hidden = true;
+  $("compare-reviewed").onclick = null;
   $("reading-record").hidden = true;
   $("reading-record").open = false;
   $("record-miss").value = "";
@@ -418,6 +448,7 @@ function focusArticleReview() {
 
 async function runAnalysis(kind) {
   abandonReview();
+  if (await handleLink()) return;
   const draft = el.content.value;
   if (!draft.trim()) {
     setStatus("Paste or write a draft to review.", true);
@@ -454,7 +485,7 @@ async function runAnalysis(kind) {
     return;
   }
 
-  const inputLength = draft.length + sourceText.length + (sourceText ? sourceName.length : 0);
+  const inputLength = draft.length + sourceText.length + (sourceText ? sourceName.length : 0) + (comparisonContext?.assignment?.length || 0);
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
     const notice = "The free service takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft and any reporting record. You can review a shorter excerpt.";
     setStatus(notice, true);
@@ -465,7 +496,7 @@ async function runAnalysis(kind) {
   const run = new AbortController();
   activeRun = run;
   el.analyzeButton.disabled = el.detailedButton.disabled = true;
-  const deadline = kind === "writing" ? setTimeout(() => run.abort(), 90000) : null;
+  let deadline = kind === "writing" ? setTimeout(() => run.abort(), 90000) : null;
   const analyze = async request => {
     run.signal.throwIfAborted();
     return provider.analyze({ ...request, model, apiKey, signal:run.signal });
@@ -475,10 +506,16 @@ async function runAnalysis(kind) {
     if (kind === "writing") {
       setStatus("Reading your draft…");
       const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
+      if (comparisonContext?.assignment) input.assignment = comparisonContext.assignment;
+      let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
       const review = await readArticle(input, async request => {
         if (tier === "byok") return analyze(request);
         const config = await sponsorSettings(run.signal);
         const token = await getTurnstileToken(run.signal, config.siteKey);
+        if (Number.isSafeInteger(config.timeoutMs) && config.timeoutMs > 0 && config.timeoutMs <= 3600000) {
+          clearTimeout(deadline);
+          deadline = setTimeout(() => run.abort(), config.timeoutMs + 5000);
+        }
         const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,
           headers:{"Content-Type":"application/json","X-Turnstile-Token":token},body:JSON.stringify(input)});
         if (!response.ok) {
@@ -486,7 +523,9 @@ async function runAnalysis(kind) {
           failure.status = response.status;
           throw failure;
         }
-        return (await response.json()).text;
+        const answer = await response.json();
+        reviewer = answer.reviewer || null;
+        return answer.text;
       });
       if (activeRun !== run) return;
       el.resultSection.hidden = false;
@@ -506,8 +545,14 @@ async function runAnalysis(kind) {
       showArticle(el.result,review,el.content,()=>{
         updateDraftCount();
         el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
+        $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
         setStatus("Edit saved to your draft.");
       });
+      const compare = $("compare-reviewed");
+      compare.textContent = "Compare a revision";
+      compare.hidden = false;
+      compare.onclick = () => sendToComparison({...input,draftId:comparisonContext?.draftId},review,reviewer)
+        .catch(error=>setStatus(error.message,true));
       setStatus("");
       focusArticleReview();
     } else {
@@ -542,7 +587,7 @@ async function runAnalysis(kind) {
       if (tier === "hosted" && error.status === 429) notice = "The free service has reached its daily limit. Its allowance resets at midnight UTC.";
       if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
       if (error instanceof UnreadableReview) notice = "The reader couldn’t match its notes to your words. You can request a new reading.";
-      if (run.signal.aborted) notice = "The reading timed out. You can try again.";
+      if (run.signal.aborted || error.status === 504) notice = "The reading timed out. You can try again.";
       setStatus("");
       el.resultSection.hidden = false;
       el.resultHeading.textContent = "Your review couldn’t finish";

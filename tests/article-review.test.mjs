@@ -307,6 +307,17 @@ test("public admission reserves one shared daily slot before a paid call, even a
   db.close();
 });
 
+test("an editor can review a comparison assignment on the ordinary hosted route", async () => {
+  const assignment = "Explain what the gate counted for a library reader.";
+  const request = new Request("https://example.org/api/review", {method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({draft,assignment})});
+  let submitted;
+  const result = await sponsoredReview(request, {provider:"ollama",model:"local-test",
+    reserve:async () => true, generate:async job => { submitted = JSON.parse(job.userPrompt); return "saved review"; }});
+  assert.equal(result.status,200);
+  assert.equal(submitted.assignment,assignment);
+});
+
 test("sponsored transport selects its own model and sends only a server key upstream", async () => {
   let calls=0;
   const options={provider:"openai",model:"gpt-6.2-sol",key:"fixture-server-only", reserve:async()=>true,

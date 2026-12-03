@@ -1,4 +1,4 @@
-import { genreGuides, ratings } from "./article-review.mjs";
+import { genreGuides, ratingDecision, ratings } from "./article-review.mjs";
 import { currentFinding, paragraphs } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
 
@@ -21,6 +21,13 @@ function svgNode(tag, attrs, text) {
 function ratingLabel(word) {
   const position = ratings.indexOf(word) + 1;
   return position ? word + " (" + position + "/" + ratings.length + ")" : word;
+}
+
+function ratingBand(word) {
+  const position = ratings.indexOf(word) + 1;
+  if (!position) return "unrated";
+  if (position <= 2) return "developing";
+  return position === 3 ? "mixed" : "strong";
 }
 
 function radar(profile) {
@@ -51,8 +58,10 @@ function radar(profile) {
   profile.forEach((row,i)=>{
     const p=points[i];
     if (p) {
-      svg.append(svgNode("circle",{class:"radar-hit","data-axis":row.id,cx:p[0],cy:p[1],r:10}));
-      svg.append(svgNode("circle",{class:"radar-dot","data-axis":row.id,cx:p[0],cy:p[1],r:3.6}));
+      const metadata={"data-axis":row.id,"data-band":ratingBand(row.rating)};
+      svg.append(svgNode("circle",{class:"radar-hit",...metadata,cx:p[0],cy:p[1],r:11}));
+      svg.append(svgNode("circle",{class:"radar-selection",...metadata,cx:p[0],cy:p[1],r:8}));
+      svg.append(svgNode("circle",{class:"radar-dot",...metadata,cx:p[0],cy:p[1],r:4.4}));
     }
     const [x,y,anchor]=labels[i];
     svg.append(svgNode("text",{class:"radar-label",x,y,"text-anchor":anchor},row.label));
@@ -72,7 +81,7 @@ function findPassage(textarea, passage) {
   textarea.setSelectionRange(passage.start, passage.end);
 }
 
-function quality(reading, textarea, openFact) {
+function quality(reading, textarea, openFact, onSelect) {
   const {profile, genre} = reading;
   const box = el("details", null, "review-profile review-section");
   box.open = true;
@@ -101,18 +110,17 @@ function quality(reading, textarea, openFact) {
   const buttons = new Map();
   function select(row, first = false) {
     for (const [id, control] of buttons) control.setAttribute("aria-pressed", String(id === row.id));
-    for (const dot of chart.querySelectorAll(".radar-dot")) {
+    for (const dot of chart.querySelectorAll(".radar-dot, .radar-selection")) {
       dot.classList.toggle("selected", dot.dataset.axis === row.id);
     }
+    evidence.dataset.band = ratingBand(row.rating);
+    onSelect(row);
     selected.textContent = (first ? "Start here · " : "") + row.label + " · Paragraph " + row.paragraph;
     question.textContent = row.question;
     mark.textContent = row.quote;
     reason.textContent = row.reason;
-    const rank = ratings.indexOf(row.rating);
-    const prompt = row.nextStep || (rank < 0 ? "What other reporting or passage would help you judge this?" :
-      rank >= 3 ? "What would your reader lose if you cut these words?" : "What would help your reader follow this passage?");
-    const label = !row.nextStep ? "Ask yourself" : rank < 0 ? "What would help" : rank >= 3 ? "Worth keeping" : "An edit to consider";
-    action.replaceChildren(el("strong", label + ". "), document.createTextNode(prompt));
+    const decision = ratingDecision(row);
+    action.replaceChildren(el("strong", decision.label + ". "), document.createTextNode(decision.text));
     const edit = button("Edit in draft", "link-button");
     edit.addEventListener("click", () => findPassage(textarea, row));
     const keep = button("", "link-button");
@@ -135,6 +143,7 @@ function quality(reading, textarea, openFact) {
   for (const row of profile) {
     const control = button("", "quality-row");
     control.dataset.axis = row.id;
+    control.dataset.band = ratingBand(row.rating);
     control.setAttribute("aria-controls", evidence.id);
     control.append(el("span", row.label), el("span", ratingLabel(row.rating), "quality-word"));
     control.addEventListener("click", () => select(row));
@@ -201,9 +210,13 @@ function structureNote(structure, textarea) {
   panel.append(el("summary", "Across the article"), el("p", structure.reason));
   for (const passage of structure.passages) {
     const line = el("div", null, "structure-passage");
+    line.dataset.paragraph = passage.paragraph;
     const jump = button("Find paragraph " + passage.paragraph, "link-button");
     jump.addEventListener("click", () => findPassage(textarea, passage));
-    line.append(jump, el("blockquote", passage.quote, "quality-quote"));
+    const existing = el("a","See the selected passage","structure-evidence-link");
+    existing.href = "#quality-evidence";
+    existing.hidden = true;
+    line.append(jump, existing, el("blockquote", passage.quote, "quality-quote"));
     panel.append(line);
   }
   return panel;
@@ -211,8 +224,19 @@ function structureNote(structure, textarea) {
 
 export function showArticle(container, reading, textarea, onEdit, {expandStructure = false} = {}) {
   container.replaceChildren();
-  const profile=quality(reading,textarea,openFact);
   const structure = reading.structure && structureNote(reading.structure, textarea);
+  let selectedPassage;
+  const profile=quality(reading,textarea,openFact,row => {
+    selectedPassage = row;
+    if (!structure) return;
+    for (const line of structure.querySelectorAll(".structure-passage")) {
+      const quote = line.querySelector("blockquote");
+      const shared = Number(line.dataset.paragraph) === row.paragraph &&
+        (quote.textContent.includes(row.quote) || row.quote.includes(quote.textContent));
+      quote.hidden = shared;
+      line.querySelector("a").hidden = !shared;
+    }
+  });
   if (structure) structure.open = expandStructure;
   const scopeLine = el("p", reading.paragraphCount === 1 ? "Review covers one paragraph." :
     "Review covers all " + reading.paragraphCount + " paragraphs.", "reading-scope");
@@ -230,9 +254,14 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
   if (manual) facts.append(manual);
   const notes=el("div",null,"article-passages"); notes.id="article-passages";
   const title=el("h3","Passages to review"); title.tabIndex=-1;
+  const firstNote=reading.findings[0];
+  const repeatsOpening=firstNote && selectedPassage.quote &&
+    firstNote.start < selectedPassage.end && firstNote.end > selectedPassage.start;
+  const decisions=repeatsOpening ? el("details",null,"review-section passage-decisions") : null;
   let selectNote;
   function openFact(note) {
     facts.open=true;
+    if (decisions) decisions.open=true;
     selectNote?.(note);
     title.focus();
   }
@@ -283,5 +312,8 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
   updateFacts();
   container.append(scopeLine, facts, profile);
   if (structure) container.append(structure);
-  if(reading.findings.length) container.append(title,notes);
+  if (decisions) {
+    decisions.append(el("summary","Review passage decisions (" + reading.findings.length + ")"),title,notes);
+    container.append(decisions);
+  } else if (reading.findings.length) container.append(title,notes);
 }

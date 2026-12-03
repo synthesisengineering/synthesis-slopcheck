@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SlopCheck article review request",
+  "description": "Keep generator identity outside the assignment and draft. Draft, source and assignment together are limited to 48,000 UTF-16 code units.",
+  "type": "object",
+  "properties": {
+    "draftId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "\\S"
+    },
+    "draft": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\S"
+    },
+    "genre": {
+      "enum": [
+        "Auto",
+        "Report",
+        "Explainer",
+        "Service notice",
+        "Feature or review",
+        "Opinion",
+        "Essay",
+        "Fiction or satire",
+        "Other"
+      ]
+    },
+    "assignment": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 4000
+    },
+    "source": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 180
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "name",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "draftId",
+    "draft"
+  ],
+  "additionalProperties": false
+}

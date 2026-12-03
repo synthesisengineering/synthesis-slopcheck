@@ -1,0 +1,104 @@
+{
+  "genre": "Feature or review",
+  "profile": [
+    {
+      "id": "reader-value",
+      "rating": "Strong",
+      "paragraph": 2,
+      "quote": "The branch is trying an eight o’clock closing for six weeks.",
+      "reason": "The reader immediately understands the specific logistical change and the timeframe of the trial.",
+      "nextStep": "Keep this sentence as the primary anchor for the reader's understanding of the stakes."
+    },
+    {
+      "id": "contribution",
+      "rating": "Standout",
+      "paragraph": 1,
+      "quote": "the branch librarian took the brass key out of her cardigan pocket, looked at it and put it back.",
+      "reason": "This observation captures the internal tension of a routine being disrupted by a policy change.",
+      "nextStep": "Retain this opening to establish the human element of the administrative trial."
+    },
+    {
+      "id": "specificity",
+      "rating": "Strong",
+      "paragraph": 3,
+      "quote": "He had an interview shirt folded over the back of his chair.",
+      "reason": "This detail provides a concrete image of the visitor's purpose and the library's role as a workspace.",
+      "nextStep": "Keep this detail to ground the narrative in the reality of the patrons."
+    },
+    {
+      "id": "clarity",
+      "rating": "Strong",
+      "paragraph": 5,
+      "quote": "A reader who went out for dinner and came back made two entries.",
+      "reason": "It clearly explains a potential flaw in the data collection method for the reader.",
+      "nextStep": "Ensure this explanation remains linked to the gate log's limitations."
+    },
+    {
+      "id": "engagement",
+      "rating": "Strong",
+      "paragraph": 9,
+      "quote": "This time when the librarian pulled out the brass key, nobody was still standing at the copier.",
+      "reason": "The closing image provides a satisfying narrative arc by mirroring the opening's tension.",
+      "nextStep": "Maintain the symmetry between the first and last paragraphs."
+    }
+  ],
+  "structure": {
+    "passages": [
+      {
+        "paragraph": 2,
+        "quote": "The branch is trying an eight o’clock closing for six weeks."
+      },
+      {
+        "paragraph": 5,
+        "quote": "The gate logged 24 entries on the first late Thursday and 12 the Thursday before."
+      }
+    ],
+    "reason": "The second paragraph introduces the trial's scope, which is then quantified by the specific data points in the fifth paragraph."
+  },
+  "findings": [
+    {
+      "paragraph": 5,
+      "quote": "The gate logged 24 entries on the first late Thursday and 12 the Thursday before.",
+      "reason": "The draft correctly identifies the jump from 12 to 24 entries as the primary data point for the trial's success.",
+      "action": "describe-action"
+    },
+    {
+      "paragraph": 6,
+      "quote": "The librarian can move other work to her evening shift.",
+      "reason": "The draft implies a shift in workload that isn't explicitly detailed in the board notice.",
+      "action": "explain-link"
+    }
+  ],
+  "facts": [
+    {
+      "paragraph": 5,
+      "quote": "The gate logged 24 entries on the first late Thursday and 12 the Thursday before.",
+      "kind": "supported",
+      "reason": "The source confirms 12 entries on April 2 and 24 entries on April 9."
+    },
+    {
+      "paragraph": 2,
+      "quote": "The branch is trying an eight o’clock closing for six weeks.",
+      "kind": "supported",
+      "reason": "The board trial notice confirms an 8 p.m. close for six weeks."
+    },
+    {
+      "paragraph": 5,
+      "quote": "A reader who went out for dinner and came back made two entries.",
+      "kind": "supported",
+      "reason": "The source states the gate counts each inward crossing, including a return by the same visitor."
+    },
+    {
+      "paragraph": 6,
+      "quote": "That covers the second person the branch needs to keep the doors open after dark.",
+      "kind": "supported",
+      "reason": "The board notice confirms money for a second staff member is approved."
+    },
+    {
+      "paragraph": 5,
+      "quote": "The counter has no way to tell whether either entry belonged to someone who had never used the branch before.",
+      "kind": "supported",
+      "reason": "The source states the gate does not identify people."
+    }
+  ]
+}

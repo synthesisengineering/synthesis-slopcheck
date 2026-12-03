@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evaluate writing models | Synthesis SlopCheck</title>
+  <meta name="description" content="Compare anonymous article drafts against the same assignment and reporting. Run SlopCheck on your own infrastructure and inspect the passages behind every judgment.">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="learn.css">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="sitebar"><nav class="bar-inner" aria-label="SlopCheck">
+    <a class="brand" href="index.html">Synthesis SlopCheck</a>
+    <div class="page-links"><a href="tutorial.html">Tutorial</a><a href="quality-profile.html">Quality profile</a><a href="faq.html">FAQ</a></div>
+    <a class="editor-link" href="index.html">Review a draft</a>
+  </nav></header>
+  <main class="guide-main" id="main">
+    <header class="lesson-title"><h1>Evaluate writing models</h1>
+      <p class="lead">Give two models the same reporting assignment. Which draft helps its reader more, and which sentence convinced you?</p>
+      <div class="choices"><a class="editor-link" href="compare.html#recorded">Explore two recorded reviews</a><a href="compare.html#library">Try the editor’s worked example</a></div>
+    </header>
+    <section class="guide-section">
+      <h2>Start with one change to a library story</h2>
+      <p>The first draft says that longer hours brought twice as many people to the library. The revision says what the gate counted and how long each count lasted. Both keep the brass key in the closing scene. In the recorded example, a local model reviewed both complete drafts against the same reporting. You can compare its passages with your own reading without a provider key.</p>
+      <p>To open an offline editor’s report from a checkout, use Node.js 22.13 or newer. From the repository root, run:</p>
+      <pre><code>node evaluation/replay.mjs --out library-recorded</code></pre>
+      <p>Open <code>blind-report.html</code> in the output directory. Read Draft A and Draft B, mark a passage in each, then reveal the two saved model readings. The private answer key stays with the person running the study.</p>
+    </section>
+    <section class="guide-section">
+      <h2>Run a comparison with your own models</h2>
+      <p>Bring the drafts your writing models produced. Each input line identifies the assignment and draft, its full text and any independent source. Use the same rubric and reviewing model across both versions. A batch can resume after interruption, writes one result per draft and keeps unresolved attempts visible.</p>
+      <p>Compare reader value, contribution, specificity, clarity and engagement separately. Open the exact passage behind a change. Examine source fidelity alongside the ratings. Independent editors can return their own judgments before seeing the automated review.</p>
+      <p>A second recorded reviewer read the same two library drafts. The two reviewers agreed on five of the ten ratings. On the revised story, one marked Clarity as Mixed and pointed to a metaphor about a door. The other chose Strong and cited the example of a reader who returned after dinner. The quickstart lets you inspect both passages and repeat the comparison with your own reviewers.</p>
+      <p><a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/evaluation/README.md">Follow the batch quickstart</a></p>
+    </section>
+    <section class="guide-section">
+      <h2>Connect a newsroom tool or an agent</h2>
+      <p>Your installation holds its provider key. Applications call the authenticated HTTP API and receive passages, editorial recommendations and claim-level source findings as JSON. Agents can use the same operation through the Model Context Protocol. The public editor sponsors interactive reviews. Your operator chooses access, storage and limits for batch work.</p>
+      <p><a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/hosting/MACHINE-REVIEW.md">Install the review service</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/hosting/schema/openapi.json">Read the OpenAPI contract</a></p>
+    </section>
+  </main>
+  <footer class="guide-footer"><div class="bar-inner"><span>Synthesis SlopCheck</span><div><a href="https://github.com/synthesisengineering/synthesis-slopcheck">GitHub repository</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck/issues/new">Suggest an improvement</a> · <a href="LICENSE">MIT license</a></div></div></footer>
+</body></html>

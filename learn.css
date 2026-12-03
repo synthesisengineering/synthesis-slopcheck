@@ -203,8 +203,7 @@
 .guide-footer span { font-weight: 650; }
 .profile-plate { padding: 1.1rem 1.3rem; }
 .profile-plate svg { display: block; width: 100%; height: auto; }
-.profile-plate .radar-grid { stroke: #bccabd; }
-.profile-plate .radar-profile { fill: #5189563d; }
+.profile-plate .radar-grid { stroke: #c3c9ce; }
 .scale-key { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); margin-bottom: 1.25rem; }
 .scale-key div { padding-left: .9rem; border-left: 2px solid #82a28b; }
 .scale-key dt, .axis-question, .lesson-steps h3 { font-weight: 650; }
