@@ -33,6 +33,8 @@ test("five editorial levels preserve distinct passage decisions", async () => {
   });
   assert.deepEqual(reading.profile.map(row => row.rating), labels);
   assert.deepEqual(reading.profile.map(row => row.nextStep), sample.profile.map(row => row.nextStep));
+  reading.profile[0].kept = true;
+  assert.deepEqual(editorialRecord(reading).keptWording, [{dimension:"Reader value",paragraph:2,reviewedQuote:"carried the mail"}]);
 });
 
 test("a written rating can repeat its matching position but cannot contradict it", async () => {

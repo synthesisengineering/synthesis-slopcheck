@@ -495,6 +495,9 @@ export function editorialRecord(reading) {
     factCheckIncomplete: reading.factCheckIncomplete,
     sourceName: reading.sourceName, takeaway: reading.takeaway, omitted: reading.omitted,
     unmatchedEvidence: reading.unmatchedEvidence, reportedMiss: reading.reportedMiss || "",
+    keptWording: reading.profile?.filter(row => row.kept).map(row => ({
+      dimension:row.label, paragraph:row.paragraph, reviewedQuote:row.quote,
+    })),
     findings: reading.findings.map(note => {
       const current = currentFinding(note);
       const edited = note.decision === "edited";

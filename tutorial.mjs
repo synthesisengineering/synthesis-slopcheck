@@ -1,5 +1,6 @@
 import { readArticle } from "./article-review.mjs";
 import { showArticle } from "./article-view.mjs";
+import { paragraphs } from "./writer-review.mjs";
 import { footbridge } from "./footbridge-reading.mjs";
 
 const isStory = document.body.dataset.example === "library";
@@ -8,6 +9,20 @@ const workspace = document.getElementById("practice-workspace");
 const draft = document.getElementById("practice-draft");
 const result = document.getElementById("practice-result");
 const status = document.getElementById("practice-status");
+
+function updateStoryLength() {
+  if (!isStory) return;
+  const count = paragraphs(draft.value).length;
+  const words = draft.value.trim() ? draft.value.trim().split(/\s+/u).length : 0;
+  document.getElementById("story-scope").textContent = count + (count === 1 ? " paragraph" : " paragraphs") +
+    " · " + words + (words === 1 ? " word" : " words");
+}
+
+draft.addEventListener("input", () => {
+  updateStoryLength();
+  result.replaceChildren();
+  status.textContent = "Practice draft changed. Restart practice review to restore the original article and its ratings.";
+});
 
 async function openReview() {
   start.disabled = true;
@@ -20,10 +35,10 @@ async function openReview() {
     if (isStory) {
       const source = document.getElementById("practice-source");
       source.textContent = example.input.source.text;
-      document.getElementById("story-scope").textContent = reading.paragraphCount + " paragraphs · " +
-        example.input.draft.split(/\s+/u).length + " words";
+      updateStoryLength();
     }
     showArticle(result, reading, draft, () => {
+      updateStoryLength();
       status.textContent = "Practice edit saved. Restart to explore the original reading again.";
     }, {expandStructure:isStory});
     workspace.hidden = false;

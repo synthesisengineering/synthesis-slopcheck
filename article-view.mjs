@@ -72,7 +72,7 @@ function findPassage(textarea, passage) {
   textarea.setSelectionRange(passage.start, passage.end);
 }
 
-function quality(reading, textarea, openFact, openNote) {
+function quality(reading, textarea, openFact) {
   const {profile, genre} = reading;
   const box = el("details", null, "review-profile review-section");
   box.open = true;
@@ -113,20 +113,23 @@ function quality(reading, textarea, openFact, openNote) {
       rank >= 3 ? "What would your reader lose if you cut these words?" : "What would help your reader follow this passage?");
     const label = !row.nextStep ? "Ask yourself" : rank < 0 ? "What would help" : rank >= 3 ? "Worth keeping" : "An edit to consider";
     action.replaceChildren(el("strong", label + ". "), document.createTextNode(prompt));
-    const jump = button("Find in draft", "link-button");
-    jump.addEventListener("click", () => findPassage(textarea, row));
-    controls.replaceChildren(jump);
+    const edit = button("Edit in draft", "link-button");
+    edit.addEventListener("click", () => findPassage(textarea, row));
+    const keep = button("", "link-button");
+    function showDecision() {
+      keep.textContent = row.kept ? "Wording kept" : "Keep this wording";
+      keep.setAttribute("aria-pressed", String(!!row.kept));
+    }
+    keep.addEventListener("click", () => {
+      row.kept = !row.kept;
+      showDecision();
+    });
+    showDecision();
+    controls.replaceChildren(edit, keep);
     if (row.relatedFact) {
       const check = button("Review this claim in Fact check", "link-button");
       check.addEventListener("click", () => openFact(row.relatedFact));
       controls.append(check);
-    } else {
-      const note = reading.findings.find(item => item.kind === "editorial" && row.start < item.end && item.start < row.end);
-      if (note) {
-        const edit = button("Edit or keep this passage", "link-button");
-        edit.addEventListener("click", () => openNote(note));
-        controls.append(edit);
-      }
     }
   }
   for (const row of profile) {
@@ -208,7 +211,7 @@ function structureNote(structure, textarea) {
 
 export function showArticle(container, reading, textarea, onEdit, {expandStructure = false} = {}) {
   container.replaceChildren();
-  const profile=quality(reading,textarea,openFact,openNote);
+  const profile=quality(reading,textarea,openFact);
   const structure = reading.structure && structureNote(reading.structure, textarea);
   if (structure) structure.open = expandStructure;
   const scopeLine = el("p", reading.paragraphCount === 1 ? "Review covers one paragraph." :
@@ -228,13 +231,10 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
   const notes=el("div",null,"article-passages"); notes.id="article-passages";
   const title=el("h3","Passages to review"); title.tabIndex=-1;
   let selectNote;
-  function openNote(note) {
-    selectNote?.(note);
-    title.focus();
-  }
   function openFact(note) {
     facts.open=true;
-    openNote(note);
+    selectNote?.(note);
+    title.focus();
   }
   function updateFacts() {
     list.replaceChildren();
@@ -274,6 +274,7 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
     onDecision:updateFacts,onEdit:()=>{
       if (manual) manual.open = false;
       structure?.remove();
+      for (const row of reading.profile) row.kept = false;
       scopeLine.textContent = "These notes refer to the submitted version.";
       profile.replaceChildren(el("summary","Quality profile"),el("p","The draft has changed. Review it again for current ratings."));
       profile.open=true;

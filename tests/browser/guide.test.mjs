@@ -79,7 +79,7 @@ test("the editor's full-article example opens a usable offline reading without r
   await page.keyboard.press("Enter");
   assert.equal(await engagement.getAttribute("aria-pressed"), "true");
   assert.match(await evidence.locator(".quality-action").innerText(), /key/);
-  await evidence.getByRole("button",{name:"Find in draft"}).click();
+  await evidence.getByRole("button",{name:"Edit in draft"}).click();
   assert.match(await selection(), /brass key/);
   await page.locator(".fact-panel > summary").click();
   const unsupported = page.locator(".fact-link").filter({hasText:"twice as many people"});
@@ -100,6 +100,31 @@ test("the editor's full-article example opens a usable offline reading without r
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await original.inputValue(),"Copy still being reported.");
   assert.deepEqual(requests,[]);
+});
+
+test("a writer can keep a chart passage or edit its exact words without confirming a source", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  await page.goto(url + "/article-example.html");
+  const evidence = page.getByRole("region",{name:"Passage behind the rating"});
+  const factStatus = page.locator(".fact-panel > summary");
+  const before = await factStatus.innerText();
+  assert.equal(await evidence.getByRole("button",{name:"Keep this wording"}).count(),1);
+  await evidence.getByRole("button",{name:"Keep this wording"}).click();
+  await page.getByRole("button",{name:"Engagement Standout (5/5)"}).click();
+  await page.getByRole("button",{name:"Clarity Developing (2/5)"}).click();
+  assert.equal(await evidence.getByRole("button",{name:"Wording kept"}).getAttribute("aria-pressed"),"true");
+  assert.equal(await factStatus.innerText(),before);
+  await evidence.getByRole("button",{name:"Edit in draft"}).click();
+  const draft = page.getByLabel("Practice draft");
+  assert.equal(await draft.evaluate(box=>box.value.slice(box.selectionStart,box.selectionEnd)), libraryStory.reply.profile[3].quote);
+  await page.keyboard.insertText("The gate logged 12 entries in one hour and 24 in three.");
+  assert.ok((await draft.inputValue()).includes("The gate logged 12 entries in one hour and 24 in three."));
+  assert.equal(await page.locator(".quality-row, .fact-panel").count(),0);
+  await page.getByRole("button",{name:"Restart practice review"}).click();
+  await page.getByText("Original draft and review restored.",{exact:true}).waitFor();
+  assert.equal(await draft.inputValue(),libraryStory.input.draft);
+  assert.ok(await evidence.getByRole("button",{name:"Keep this wording"}).isVisible());
 });
 
 test("a reporter's own complete story reaches sponsored review, with genre, record and ending intact", async t => {
@@ -196,7 +221,7 @@ test("a reporter can learn, rehearse a review and return to an untouched draft",
   const clarity = page.getByRole("button", {name:"Clarity Mixed (3/5)"});
   assert.equal(await clarity.getAttribute("aria-pressed"), "true");
   const evidence = page.getByRole("region", {name:"Passage behind the rating"});
-  await evidence.getByRole("button", {name:"Find in draft"}).click();
+  await evidence.getByRole("button", {name:"Edit in draft"}).click();
   assert.equal(await draft.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), "Walking across Mill Street on Tuesday morning?");
   const chart = page.getByRole("img", {name:"Writing quality profile"});
   assert.ok(await chart.isVisible());
@@ -273,7 +298,7 @@ test("a journalist can inspect all five ratings and both outstanding claims afte
     assert.equal(await row.locator(".quality-word").innerText(), item.rating + " (" + position + "/5)");
     assert.equal(await evidence.locator("mark").innerText(), item.quote);
     assert.equal(await evidence.locator(".quality-reason").innerText(), item.reason);
-    await evidence.getByRole("button", {name:"Find in draft"}).click();
+    await evidence.getByRole("button", {name:"Edit in draft"}).click();
     assert.equal(await draft.evaluate(box => box.value.slice(box.selectionStart, box.selectionEnd)), item.quote);
   }
   assert.ok(await page.getByRole("img", { name: "Writing quality profile" }).isVisible());
