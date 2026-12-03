@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { axes } from "../../article-review.mjs";
 import { libraryStory } from "../../library-reading.mjs";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
@@ -109,6 +110,29 @@ test("clarity opens the missing reference without opening the source decision", 
   assert.equal(await facts.getAttribute("open"),null);
   await facts.locator("summary").first().click();
   assert.match(await facts.innerText(),/source match/i);
+});
+
+test("the direct quality question defines the rubric and leads to the illustrated radar chart", async t => {
+  const { browser, url } = await openSite(t);
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
+  await page.goto(url + "/faq.html#quality");
+  const answer = page.getByRole("region", { name: "What does SlopCheck mean by quality?" });
+  const opening = await answer.locator("p").first().innerText();
+  assert.match(opening.split(/[.!?]/, 1)[0], /quality.*readers/i);
+  assert.deepEqual(await answer.locator("dt").allTextContents(), axes.map(axis => axis.label));
+  for (const meaning of await answer.locator("dd").allTextContents()) {
+    assert.match(meaning, /\S.*\?/);
+  }
+  const explanation = await answer.innerText();
+  assert.match(explanation, /passage/i);
+  assert.match(explanation, /fact check/i);
+  assert.doesNotMatch(explanation, /the librarian|atlases|library door/i);
+  await answer.getByRole("link", { name: /radar chart/i }).click();
+  assert.equal(new URL(page.url()).hash, "#radar-chart");
+  const chart = page.locator("figure:target");
+  assert.match(await chart.locator("figcaption").innerText(), /fictional.*footbridge/i);
+  assert.ok(await chart.getByRole("img").isVisible());
+  await page.getByRole("heading", { name: "The five dimensions" }).waitFor();
 });
 
 test("a reader can open the scoring answer directly and understand the separate ratings before an example", async t => {
