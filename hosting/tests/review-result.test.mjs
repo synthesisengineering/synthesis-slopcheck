@@ -58,9 +58,25 @@ test("independently readable FAQ entries retain original paragraph anchors, incl
     assert.equal(draft.answers[1].question.paragraph,3);
     assert.deepEqual(draft.answers[1].visibleToThisReader.map(p=>p.paragraph),[4]);
     assert.ok(!JSON.stringify(draft.answers[1]).includes("3 to 4"));
+    assert.equal(JSON.parse(articleRequest(input).userPrompt).readingSequence,undefined);
   }
   const single=cases.find(c=>c.id==="explained-email").input;
-  assert.ok(Array.isArray(JSON.parse(articleRequest(single).userPrompt).draft));
+  const continuous=JSON.parse(articleRequest(single).userPrompt);
+  assert.ok(Array.isArray(continuous.draft));
+  assert.match(continuous.readingSequence,/first use/);
+  assert.equal(continuous.draft[0].paragraph,1);
+});
+
+test("a proposed replacement in a context note needs its quoted example in the draft or sources",async()=>{
+  const quote="both periods";
+  const proposed="Name the comparison periods (e.g., 'April and October').";
+  const profile=libraryStory.reply.profile.map(row=>({...row,paragraph:1,quote,rating:"Mixed",reason:"Which two periods?",nextStep:proposed}));
+  const reply=JSON.stringify({genre:"Report",profile,findings:[],facts:[],readerContext:{paragraph:1,quote,reason:"The second period needs a name.",repair:proposed}});
+  for (const [source,expected] of [[null,"Name the comparison periods."],[{name:"Field notes",text:"April and October were compared."},proposed]]) {
+    const reading=await readArticle({genre:"Report",draft:"We looked at both periods.",source},async()=>reply);
+    assert.equal(reading.profile.find(row=>row.id==="clarity").nextStep,expected);
+    assert.equal(reading.findings.find(row=>row.category==="reader-context").revision,expected);
+  }
 });
 
 test("a lower Clarity rating on the same missing reference shows the anchored explanation and repair",async()=>{

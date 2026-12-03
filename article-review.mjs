@@ -127,8 +127,11 @@ function articleForReader(draft, assignment) {
   };
 }
 export function articleRequest({draft, genre, source, assignment}) {
+  const submitted = articleForReader(draft, assignment);
+  const continuous = Array.isArray(submitted) && submitted.length > 1;
   return {systemPrompt:editorialInstructions, userPrompt:JSON.stringify({
-    genre:genre === "Auto" ? "Identify the genre" : genre, draft:articleForReader(draft, assignment),
+    genre:genre === "Auto" ? "Identify the genre" : genre, draft:submitted,
+    ...(continuous ? {readingSequence:"Read these numbered paragraphs in order unless the assignment identifies another entry point. Before flagging a missing reference, locate its first use in the paragraphs this reader sees. If the writer defines the term, keep that definition and its later callbacks. If a different fact is missing, quote those different words. A request for the history or purpose of an already defined term belongs in another dimension when relevant."} : {}),
     ...(assignment ? {assignment} : {}),
     source:source ? {name:source.name, paragraphs:numbered(source.text)} : null,
   }), userContent:[draft, ...(source ? [source.name,source.text] : []), ...(assignment ? [assignment] : [])].join("\n"), maxTokens:8192};
@@ -200,6 +203,16 @@ async function checkArticleFacts(article, lines, raw) {
   return { ...factual, factCheckIncomplete: incomplete || factual.omitted > 0 || factual.unmatchedEvidence > 0 };
 }
 
+// A model can answer a legitimate editing question with an invented example of
+// the words the author might insert. Keep the instruction and ground quoted examples.
+function groundedContextAdvice(advice, material) {
+  if (!advice) return null;
+  const quotedExample = /\s*\(\s*(?:e\.g\.|for example|for instance),?\s*["'“‘]([^()]+?)["'”’]\s*\)/giu;
+  const checked = advice.replace(quotedExample, (whole, example) =>
+    material.some(text => text.includes(comparable(example).toLowerCase())) ? whole : "");
+  return checked.trim() || null;
+}
+
 export async function readArticle(input, analyze) {
   const article = articleInput(input);
   // anchoredProfile validates both representations and all five citations.
@@ -226,7 +239,12 @@ export async function readArticle(input, analyze) {
   }
   const notes = craft.findings.filter(note => !note.kind && (note.category === "reader-context" || !overlappingFact(note)))
     .map(note => ({...note, original:note.quote, kind:"editorial", title:note.category === "reader-context" ? "Context the reader needs" : "Editorial note", decision:"open"}));
+  const material = [article.draft, article.source?.text].filter(Boolean).map(text => comparable(text).toLowerCase());
+  for (const note of notes.filter(note => note.category === "reader-context")) {
+    note.revision = groundedContextAdvice(note.revision, material) ?? "Ask the author for the missing detail and include it here.";
+  }
   const clarity = profile.find(row => row.id === "clarity");
+  clarity.nextStep = groundedContextAdvice(clarity.nextStep, material);
   const contextNote = notes.find(note => note.category === "reader-context" && note.start === clarity.start && note.end === clarity.end);
   if (contextNote && ["Limited","Developing","Mixed"].includes(clarity.rating)) {
     clarity.reason = contextNote.reason;
