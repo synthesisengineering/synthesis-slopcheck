@@ -38,7 +38,7 @@ bun add -g @synthesiswork/slopcheck
 curl -fsSL https://github.com/synthesisengineering/synthesis-slopcheck/releases/latest/download/install.sh | sh
 ~~~
 
-Run `slopcheck --help` and `slopcheck --list-models` to check the commands and models in your installed version. Website and CLI releases ship independently. The tagged 0.2.0 CLI predates the article-preview option in this checkout. [CLI guide](cli/README.md) · [Published releases](https://github.com/synthesisengineering/synthesis-slopcheck/releases)
+Run `slopcheck --help` and `slopcheck --list-models` to check the commands and models in your installed version. Website and CLI releases ship independently. CLI 0.3.0 includes an article preview. Run `slopcheck --preview article.txt` to inspect a local draft without sending it to a model. [CLI guide](cli/README.md) · [Published releases](https://github.com/synthesisengineering/synthesis-slopcheck/releases)
 
 ## Other places to review writing
 

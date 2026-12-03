@@ -31,6 +31,30 @@ const sourceRecord = { name: "Desk log", text: "The door closes at nine.\nMay 14
 const sourceRun = (items) => async () => JSON.stringify({ takeaway: "When to arrive and what the gate counts.", findings: items });
 const countFinding = { paragraph: 1, quote: "42 entries", kind: "contradicted", reason: "The log gives a different count.", evidence: { paragraph: 2, quote: "May 14: 24 entries." } };
 
+test("instrument counts in either word order keep their source; a real closing time still needs hours", async () => {
+  const cases = [
+    ["Readings arrived from all four instruments.", "All four instruments sent readings."],
+    ["All four instruments sent readings again.", "All four instruments sent readings."],
+    ["The lab receives readings from four to six instruments.", "Four to six instruments send readings."],
+    ["The exhibit opens with four instruments.", "The first display holds four instruments."]
+  ];
+  for (const [text, evidence] of cases) {
+    const record = {name:"Exhibit and instrument log", text:evidence};
+    const item = {paragraph:1, quote:text, kind:"supported", reason:"Compare the count.", evidence:{paragraph:1, quote:record.text}};
+    const reading = await review.recordFindings(text, record, {findings:[item]});
+    assert.equal(reading.findings[0].kind, "source-match", text);
+  }
+  const record = {name:"Instrument log", text:"All four instruments sent readings."};
+  for (const text of ["The library closes at six.", "The counter is open from four to six.",
+    "The fair runs from seven until nine.", "The doors open at 6:15 p.m."]) {
+    const item = {paragraph:1, quote:text, kind:"supported", reason:"Compare the schedule.", evidence:{paragraph:1, quote:record.text}};
+    const reading = await review.recordFindings(text, record, {findings:[item]});
+    assert.equal(reading.findings[0].kind, "unconfirmed", text);
+    assert.match(reading.findings[0].reason, /hours/);
+  }
+});
+
+
 const closing = "The library closes at six";
 const opinion = "the steward thinks it should stay open later.";
 const mixedDraft = closing + ", but " + opinion;

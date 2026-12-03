@@ -35,6 +35,8 @@ Both records are invented. Give the reviewer access to the named record when tes
 
 4. **Report and satire.** Submit “The library will charge admission after six.” as a straight report about Thursday, with the branch notice. Then put the same line in a satire whose next sentence is “The moon, a longtime patron, has asked for a family discount.” Confirm or correct the suggested genre. The report conflicts with the free-admission notice. Assess the satirical premise for its effect on the reader. If either piece also makes a genuine claim about opening hours, check that claim separately. A fiction or satire with no checkable real-world premise can receive a complete craft review.
 
+   For a reported scoop, pair “Ours is the first published account of the loose board” with a town notice giving a bridge’s closure hours and detour. Keep the reporter’s eyewitness detail separate. The notice gives no comparison of publication dates. Ask what earlier coverage the desk checked. In a satire about the bridge applying for a desk job, keep the joke. Compare a real 8 a.m. warning with the notice’s 7 a.m. start and verify the detour on its own.
+
 5. **Service notice and opinion.** Compare “After six on Thursday, use the south entrance. It stays open until nine.” with “The north entrance closes at six on Thursday. Put a sign there so nobody makes the walk for nothing.” The first succeeds if a reader knows where to go and when. Personal perspective can be marked inapplicable. In the opinion, check the first sentence against the notice and identify the second as the author's recommendation. Leave a well-chosen imperative alone.
 
 ## Does the reader have the context the reviewer has?

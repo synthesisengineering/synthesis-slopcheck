@@ -71,7 +71,13 @@ const preferenceVerb = /\b(?:want(?:s|ed)?(?=\s+(?:[^,;.!?]*?\s)?to\b)|would (?:
 const reportedPosition = /\b(?:prefers?|preferred|favou?rs?|favou?red|urges?|urged|recommends?|recommended)\b/iu;
 const divideClauses = /\s*[,;:—]\s*(?:(?:but|yet|and|because|although|while|whereas)\s+)?|\s+(?:but|whereas|although|because|even though|and(?=\s+(?:the|an?|she|he|they|it|we|I)\b))\s+/giu;
 const clockTime = /\b(?:\d{1,2}:\d{2}|\d{1,2}\s*[ap]\.?m\b|noon|midnight|o[’']clock)/iu;
-const scheduleTime = /\b(?:opens?|closes?|leaves?|arrives?|until|from)\b[^,;.!?]*?\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d{1,2})\b/iu;
+// An hour without a clock marker needs a scheduling construction. A count
+// after "from" (or after an opening verb) can describe almost anything.
+const bareHour = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|0?[1-9]|1[0-2])";
+const endOfHour = "\\b(?=\\s*(?:[.,;!?—]|$)|\\s+(?:on|each|every|today|tonight|tomorrow|in\\s+the\\s+(?:morning|evening|afternoon))\\b)";
+const scheduleTime = new RegExp("\\b(?:(?:opens?|closes?|leaves?|departs?|arrives?)\\s+(?:(?:at|by)\\s+)?"
+  + "|(?:open|closed|runs?|hours)\\s+(?:from|until|at)\\s+)" + bareHour + endOfHour
+  + "|\\b(?:from|between)\\s+" + bareHour + "\\s+(?:to|until|and)\\s+" + bareHour + endOfHour, "iu");
 const scheduleTerms = /\b(?:hours of operation|business hours|open(?:s|ing)?|clos(?:e[sd]?|ing|ure)|all day|all night|around the clock|cancelled|canceled|suspended)\b|24\/7/iu;
 const amountWord = "a|an|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred";
 const durationAmount = new RegExp("\\b(?:\\d+(?:[.,]\\d+)?|(?:" + amountWord + ")(?:[ -](?:" + amountWord + "))*)[ -]+(?:(?:extra|additional|more|fewer|working|business)[ -]+)?(?:seconds?|minutes?|hours?|days?|weeks?)\\b", "giu");
@@ -183,6 +189,43 @@ export function uncheckedLeadComparison(lines, findings) {
     }
   }
   return null;
+}
+
+// English nonfiction has a few explicit ways of claiming a reporting first.
+// The model handles other languages and phrasings. This check can open a
+// reporting question even when the model used all its findings on other facts.
+const priorityCue = /\b(?:the\s+first\s+(?:published|public|independent|known|news)\s+(?:account|report|coverage)\s+(?:of|on|about)\b|(?:published|filed|broke)\s+the\s+first\s+(?:account|report|story)\b|(?:the\s+)?first\s+(?:(?:newspaper|outlet|newsroom|journalist|reporter|publication|site)\s+)?to\s+(?:report|publish|break|cover|reveal|disclose)\b|(?:we|our\s+(?:paper|newsroom|publication))\s+(?:broke|reported|published)\b[^.!?;]{1,60}\bfirst\b)/iu;
+const prospectivePriority = /\?|\b(?:if|might|could|would|hope[ds]?|aim(?:s|ed)?|try|trying|want(?:s|ed)?)\b[^.!?;]*\bfirst\b/iu;
+const publicationEvidence = /\b(?:publish(?:ed|ing)?|publication|report(?:ed|ing)?|news\s+outlets?|coverage|edition|stories|story|broadcast|posted|appeared)\b/iu;
+const orderEvidence = /\b(?:before|after|earl(?:ier|iest)|preced(?:ed|es|ing)|first|later|previously|predat(?:e[sd]?|ing))\b/iu;
+
+export function checkPublicationPriority(lines, facts, {source, genre}) {
+  const checked = [...facts];
+  for (const line of lines) {
+    for (const {segment, index} of sentences(line.text)) {
+      const cue = priorityCue.exec(segment);
+      if (!cue || prospectivePriority.test(segment)) continue;
+      const cueStart = line.start + index + cue.index;
+      const cueEnd = cueStart + cue[0].length;
+      const match = checked.findIndex(note => note.start < cueEnd && cueStart < note.end);
+      // A fictional narrator can claim a scoop. Only check a factual premise in
+      // satire if the genre-aware reading has identified it as such.
+      if (match < 0 && genre === "Fiction or satire") continue;
+      const existing = checked[match];
+      if (existing?.kind === "viewpoint") continue;
+      const evidence = existing?.evidence?.quote || "";
+      if (existing?.kind === "source-match" && publicationEvidence.test(evidence) && orderEvidence.test(evidence)) continue;
+      const quote = segment.trim();
+      const start = line.start + index + segment.indexOf(quote);
+      const note = {quote, start, end:start + quote.length, original:quote, decision:"open",
+        kind:"unconfirmed", title:"Needs reporting",
+        reason:(source ? "No comparison of publication times is cited for this claim. " : "No publication record was supplied. ")
+          + "Check earlier coverage of the same story by other outlets. Compare their publication dates and times, then narrow the claim to what you can document or leave it out."};
+      if (match < 0) checked.push(note);
+      else checked[match] = note;
+    }
+  }
+  return checked;
 }
 
 function adjacentTimeClaims(lines, views, hasRecord) {

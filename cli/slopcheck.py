@@ -102,7 +102,7 @@ PROVIDERS = {
 
 def fetch_text(url: str) -> str:
     """Fetch a URL and return the body as text."""
-    req = urllib.request.Request(url, headers={"User-Agent": "slopcheck-cli/0.2.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "slopcheck-cli/0.3.0"})
     with urllib.request.urlopen(req, timeout=30) as response:
         return response.read().decode("utf-8")
 

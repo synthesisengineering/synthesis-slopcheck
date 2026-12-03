@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>SlopCheck | Review your draft</title>
-  <meta name="description" content="Review your draft for substance and clarity. Find the exact passage, read the editor’s reasoning, and choose what to change or keep.">
+  <meta name="description" content="Review your draft for substance and clarity. Find the exact passage, see why the reviewer flagged it, and choose what to change or keep.">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="learn.css">
 </head>
@@ -24,7 +24,7 @@
   </header>
 
   <main id="main" class="container editor-main">
-    <p class="editor-deck">See which passages work for your reader and what you might change.</p>
+    <p class="editor-deck">Get a second reading of your article. See which passages work for your reader and decide what to change or keep.</p>
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
@@ -48,7 +48,7 @@
         <input id="source-name" type="text" maxlength="180" placeholder="For example, April 9 library gate log">
         <label for="source-text">Passage from the record</label>
         <textarea id="source-text" rows="3"></textarea>
-        <p class="form-help">Include the dates, place and any qualifications that affect the claim. The same AI service reads your article and this excerpt.</p>
+        <p class="form-help">Include the dates, place and any qualifications that affect the claim. This excerpt goes to the reviewer with your draft.</p>
       </details>
       <p class="form-help" id="provider-disclosure"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s page. You can edit the article before sending it for review.</p>
@@ -151,7 +151,7 @@
       <summary>How SlopCheck reads and handles your draft</summary>
       <p>SlopCheck asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
       <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends your draft, any audience note and any attached reporting record to the named provider. The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
-      <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. Its assessments of writing quality and possible AI signals are separate.</p>
+      <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. It explains which wording prompted each observation. Its discussion of possible authorship signals is separate from the five writing ratings.</p>
     </details>
 
     <details class="review-options install-paths">
@@ -167,7 +167,7 @@
 
       <h3>Review from a browser or phone</h3>
       <ul class="install-list">
-        <li><strong>Public web editor.</strong> Paste a draft here for a sponsored review. You can also use an account you have with an AI provider.</li>
+        <li><strong>Public web editor.</strong> Paste a draft here for a sponsored review. If you prefer to pay through your own account, choose your provider under <strong>Review options</strong>.</li>
         <li>Drag <a class="bookmarklet" href="#analyze-heading">Review in SlopCheck</a> to your bookmarks bar.
           On a published story, click the bookmark to bring its link into the editor. Select words first to review a particular passage, including text on a page you have opened with your own sign-in.
         </li>
