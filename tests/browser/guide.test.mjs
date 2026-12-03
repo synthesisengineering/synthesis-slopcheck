@@ -36,7 +36,7 @@ test("public visitors see a shared balance before typing and can keep the articl
     if (route.request().method() === "POST") {
       attempts++;
       balance = 0;
-      return route.fulfill({status:429,json:{error:"Today's sponsored reviews have been used."}});
+      return route.fulfill({status:429,json:{code:"daily_allowance_exhausted",error:"Today's sponsored reviews have been used."}});
     }
     return route.fulfill({json:{installation:"public",provider:"OpenAI",siteKey:null,maxCharacters:48000,
       allowance:{limit:100,remaining:balance,resetsAt:new Date(Date.now()+3600000).toISOString()}}});
@@ -71,6 +71,30 @@ test("public visitors see a shared balance before typing and can keep the articl
   assert.equal(await page.locator("#api-key").evaluate(input => input === document.activeElement),true);
   assert.equal(await quota.isVisible(),false);
   assert.equal(await page.locator("#analyze-button").isEnabled(),true);
+});
+
+test("temporary capacity on an uncapped host keeps the draft and offers a retry", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  let attempts = 0;
+  await page.route("**/api/review", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    attempts++;
+    return attempts === 1 ? route.fulfill({status:429,contentType:"text/plain",body:"Try again shortly."})
+      : route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.goto(url);
+  await page.getByText("This installation has no daily review cap.").waitFor();
+  await page.locator("#content").fill(guide.input.draft);
+  const submit = page.getByRole("button",{name:"Review my draft",exact:true});
+  await submit.click();
+  await page.waitForFunction(() => !document.querySelector("#analyze-button").disabled);
+  assert.match(await page.locator("#review-summary").innerText(),/busy/);
+  assert.doesNotMatch(await page.locator("#status").innerText(),/midnight|daily|used/);
+  assert.equal(await page.locator("#content").inputValue(),guide.input.draft);
+  await page.getByRole("button",{name:"Try review again"}).click();
+  await page.getByRole("heading",{name:"Your article review"}).waitFor();
+  assert.equal(attempts,2);
 });
 
 test("an unknown balance, UTC rollover and a successful review update without discarding the draft", async t => {

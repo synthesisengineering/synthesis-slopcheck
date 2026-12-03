@@ -616,7 +616,7 @@ async function runAnalysis(kind) {
         run.signal.throwIfAborted();
         if (config.allowance?.remaining === 0) {
           const error = new Error("Daily allowance used.");
-          error.status = 429;
+          error.code = "daily_allowance_exhausted";
           throw error;
         }
         const token = await getTurnstileToken(run.signal, config.siteKey);
@@ -630,6 +630,7 @@ async function runAnalysis(kind) {
         if (!response.ok) {
           const failure = new Error("The sponsored review could not finish.");
           failure.status = response.status;
+          if (response.status === 429) failure.code = (await response.json().catch(() => null))?.code;
           throw failure;
         }
         const answer = await response.json();
@@ -693,13 +694,14 @@ async function runAnalysis(kind) {
     if (activeRun !== run) return;
     if (kind === "writing") {
       let notice = "The service couldn’t complete the reading. Try again in a moment.";
-      if (tier === "hosted" && error.status === 429) {
+      if (tier === "hosted" && error.code === "daily_allowance_exhausted") {
         if (sponsor?.allowance?.limit > 0) sponsor.allowance.remaining = 0;
         renderAllowance();
         setStatus("Today’s hosted reviews have been used. Your draft is still in this tab.");
         $("allowance-summary").focus();
         return;
       }
+      if (tier === "hosted" && error.status === 429) notice = "The hosted reviewer may be busy or at its provider limit. Try again later.";
       if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
       if (error instanceof UnreadableReview) notice = "The reader couldn’t match its notes to your words. You can request a new reading.";
       if (run.signal.aborted || error.status === 504) notice = "The reading timed out. You can try again.";

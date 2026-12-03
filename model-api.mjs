@@ -49,7 +49,11 @@ export async function callModel({provider, model, apiKey, systemPrompt, userProm
       generationConfig:{maxOutputTokens:maxTokens}};
   }
   const response = await fetcher(url, {method:"POST", headers, body:JSON.stringify(body), signal});
-  if (!response.ok) throw new Error(modelCatalog[provider].name + " could not complete the request (HTTP " + response.status + ").");
+  if (!response.ok) {
+    const error = new Error(modelCatalog[provider].name + " could not complete the request (HTTP " + response.status + ").");
+    error.status = response.status;
+    throw error;
+  }
   const data = await response.json();
   let text;
   if (provider === "openai") text = data.choices?.[0]?.message?.content;

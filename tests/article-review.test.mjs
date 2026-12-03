@@ -466,7 +466,12 @@ test("sponsored transport selects its own model and sends only a server key upst
   const response=await sponsoredReview(request(),options);
   assert.equal(response.status,200); assert.equal(calls,1);
   assert.ok(!(await response.text()).includes("fixture-server-only"));
-  assert.equal((await sponsoredReview(request(),{...options,reserve:async()=>false})).status,429);
+  const exhausted = await sponsoredReview(request(),{...options,reserve:async()=>false});
+  assert.equal(exhausted.status,429);
+  assert.equal((await exhausted.json()).code,"daily_allowance_exhausted");
+  const busy = await sponsoredReview(request(),{...options,fetcher:async()=>new Response(null,{status:429})});
+  assert.equal(busy.status,429);
+  assert.equal((await busy.json()).code,"reviewer_busy");
   assert.equal((await sponsoredReview(request(),{...options,key:""})).status,503);
   assert.equal(calls,1);
 });
