@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { editorialRecord, setSourceMatch } from "../writer-review.mjs";
 import { onRequest } from "../functions/api/review.js";
-import { readArticle, axes } from "../article-review.mjs";
+import { readArticle, articleRequest, axes } from "../article-review.mjs";
 import { serializeReview } from "../review-contract.mjs";
 import { modelCatalog, callModel } from "../model-api.mjs";
 import { sponsoredReview, reserveDailyReview } from "../hosting/sponsored-review.mjs";
@@ -45,6 +45,22 @@ test("a reader-context finding and source evidence can address the same words in
   assert.equal(exported.findings[0].category, "reader-context");
   assert.equal(exported.findings[0].reason, reason);
   assert.equal(exported.factCheck.claims[0].quote, quote);
+});
+
+
+test("a labeled single FAQ retains its question and local evidence, while a feature keeps its reading order", () => {
+  const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url)));
+  const submitted = id => JSON.parse(articleRequest(cases.find(row => row.id === id).input).userPrompt);
+  const faq = submitted("definition-by-examples").draft;
+  assert.equal(faq.answers.length, 1);
+  assert.equal(faq.answers[0].question.text, "What do you mean by quality?");
+  assert.equal(faq.answers[0].visibleToThisReader[0].paragraph, 2);
+  assert.ok(faq.answers[0].visibleToThisReader[0].text.startsWith("A good service story"));
+  const feature = submitted("continuous-profile");
+  assert.ok(Array.isArray(feature.draft));
+  assert.equal(feature.draft.length, 2);
+  const standalone = submitted("specific-answer").draft;
+  assert.equal(standalone.answers[0].visibleToThisReader[0].text, "The last Friday ferry leaves East Pier at 9:40 p.m.");
 });
 
 test("five editorial levels preserve distinct passage decisions", async () => {

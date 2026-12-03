@@ -63,6 +63,7 @@ export const editorialInstructions = [
   ...axes.map(axis => axis.id + ": " + axis.question),
   "Read every numbered draft paragraph before deciding. Consider the opening promise, development, transitions, what later reporting qualifies and what the ending delivers. Choose the most telling evidence for each dimension wherever it occurs. A short excerpt can only support judgments about what is present.",
   "Judge clarity from where the intended reader begins. An FAQ answer, linked help section or forwarded message may be read alone. Another answer, the assignment, earlier correspondence and a private reporting record are unavailable to that reader unless the draft introduces them. In a continuous article, credit explanations already in the reader’s path and purposeful narrative reveals.",
+  "A standalone FAQ answer, news alert, live update, photo caption, chart caption, correction or forwarded instruction may reach readers on its own. Read its heading and visible words with the rest of the publication set aside. Can these particular readers answer the question or make the decision promised there? For a definition, state the rule a reader could apply to a different example. A vivid illustration, a restated heading and a functioning link do not supply a missing answer. A direct time or example that actually answers the question can be sufficient. Credit familiar field knowledge and concise descriptive links for supporting detail. In an ordinary newspaper or magazine article, retain context established earlier in the continuous story and allow deliberate narrative reveals.",
   "When a reader cannot identify a particular person, decision, example, baseline or instruction, quote the smallest exact passage that creates the gap. Explain what this audience cannot understand or do and give the smallest repair (e.g., name which interval to use). Do not invent a missing fact. A fact supported by the editor’s source can still need this editorial note.",
   "Allow specialists their shared vocabulary. Expertise cannot identify a particular team's unstated comparison or prior decision. Test what the draft itself explains. If an explicitly general audience needs to make a decision from a technical result, the reviewer being able to infer the answer does not give the reader that explanation. For instance, when an uncertainty range straddles the threshold for the decision, check whether the draft tells lay readers which conclusions are still possible. If it leaves the main question unresolved for them, quote that result in readerContext and Clarity and name the implication to add. Credit specialists with their ability to interpret the same result. If the intended audience is unknown and the need turns on their expertise, make advice conditional; uncertainty about who reads this is no basis for a lower rating or a definite missing-context finding. Do not require a definition for every unfamiliar word.",
   "Use the genre's editorial priorities when reading, while assessing each of the five dimensions on its own evidence. Favor the writer's stated genre, including in a piece that blends forms.",
@@ -114,7 +115,7 @@ function articleForReader(draft, assignment) {
   const questionAnswerLayout = blocks.length >= 2 && blocks.every(questionWithAnswer);
   const isFAQ = questionAnswerLayout || /\bfaq\b|frequently asked questions|independently (?:linked|opened) answers/i.test((assignment ?? "") + "\n" + (lines[0]?.text ?? ""));
   const headings = lines.filter(line => line.text.length <= 180 && /\?$/.test(line.text) && (isFAQ || /^Q(?:uestion)?\s*[:.]/i.test(line.text)));
-  if (headings.length < 2) return lines;
+  if (!headings.length || (headings.length === 1 && !isFAQ)) return lines;
   const answers = headings.map((heading,i) => {
     const end = headings[i+1]?.paragraph ?? lines.length+1;
     return {question:heading, visibleToThisReader:lines.slice(heading.paragraph,end-1)};
@@ -123,7 +124,7 @@ function articleForReader(draft, assignment) {
     form:"Independent FAQ entries. Each visitor sees only the question and its own answer, including when an earlier answer supplies exactly the missing information. Judge each visible text from that visitor's position.",
     introduction:lines.slice(0,headings[0].paragraph-1),
     answers,
-    editorialCheck:"Inspect each answer for a phrase whose meaning can only be recovered from a different answer. If a visitor cannot act on it, give its paragraph, exact quote, reason and repair in readerContext. Use that isolated passage when rating Clarity."
+    editorialCheck:"For each answer, restate what the heading asks and point to the words that supply it. When examples stand in for a missing definition or the reader needs another entry to act, quote the passage, explain the missing criterion or fact, and suggest the smallest editorial repair. Assess the gap under Reader value or Clarity. Keep source verification separate."
   };
 }
 export function articleRequest({draft, genre, source, assignment}) {
