@@ -79,7 +79,7 @@ test("a protected request consults the current installation policy with identity
     assert.equal(call.url.href,"https://policy.example.org/decision");
     assert.equal(call.init.method,"GET");
     assert.equal(call.init.body,undefined);
-    assert.deepEqual(call.init.headers,{"X-Goog-IAP-JWT-Assertion":token,Accept:"application/json"});
+    assert.deepEqual(call.init.headers,{Authorization:`Bearer ${token}`,Accept:"application/json"});
     assert.equal(call.init.redirect,"error");
   }
 });

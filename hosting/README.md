@@ -31,7 +31,7 @@ A self-hosted editor can admit selected Google accounts, everyone in selected Go
 
 Set `SLOPCHECK_AUTH_MODE=iap` and `SLOPCHECK_IAP_AUDIENCE` to the exact signed-header audience of the protected service. The server verifies Google’s signed assertion for that service. The user signs in at the proxy once. Apply at least one allowed account, hosted domain or installation policy. Keep the platform’s access rules on all routes to the service. [Google’s signed-header configuration](https://docs.cloud.google.com/iap/docs/signed-headers-howto)
 
-To use an existing access list, configure `SLOPCHECK_AUTH_POLICY_URL` with the HTTPS address of your trusted policy service. For every protected browser request SlopCheck sends a GET carrying the verified `X-Goog-IAP-JWT-Assertion` to that fixed address. The policy receives an identity assertion only. SlopCheck sends none of the article, browser cookies or model credentials. The policy service can verify the assertion and consult its own active-account, domain or block records.
+To use an existing access list, configure `SLOPCHECK_AUTH_POLICY_URL` with the HTTPS address of your trusted policy service. SlopCheck reads `X-Goog-IAP-JWT-Assertion` at its own gateway and verifies it. On each protected browser request SlopCheck sends a GET to the configured policy address with that same signed assertion in `Authorization: Bearer <assertion>`. The request carries only the identity assertion and follows no redirects. The policy service validates Google’s signature and the original SlopCheck service audience, then consults its own access rules.
 
 | Policy response | What the editor receives |
 | --- | --- |

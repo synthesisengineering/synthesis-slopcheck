@@ -150,7 +150,7 @@ async function iapAccess(config,req,keys,fetchPolicy) {
   if (claims.aud!==config.audience || claims.exp<=claims.iat || claims.exp-claims.iat>660 || !allowed(config,claims)) return response(403,"This account does not have access to this SlopCheck installation.");
   if (!config.policy) return null;
   try {
-    const result=await fetchPolicy(config.policy,{method:"GET",headers:{"X-Goog-IAP-JWT-Assertion":assertion,Accept:"application/json"},
+    const result=await fetchPolicy(config.policy,{method:"GET",headers:{Authorization:`Bearer ${assertion}`,Accept:"application/json"},
       redirect:"error",signal:AbortSignal.timeout(policyTimeout)});
     if (result.status===204) return null;
     if (result.status===200 && result.headers.get("content-type")?.includes("application/json")) {
