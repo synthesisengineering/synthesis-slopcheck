@@ -193,6 +193,31 @@ test("the editor's full-article example opens a usable offline reading without r
   assert.deepEqual(requests,[]);
 });
 
+test("a writer can inspect the selected criterion and challenge a reading while keeping their draft", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  await page.goto(url + "/article-example.html");
+  const evidence = page.getByRole("region",{name:"Passage behind the rating"});
+  const original = await page.getByLabel("Practice draft").inputValue();
+  for (const [label,id] of [["Clarity","clarity"],["Engagement","engagement"]]) {
+    await page.getByRole("button",{name:new RegExp("^"+label+" ")}).click();
+    const link = evidence.getByRole("link",{name:new RegExp(label+" criterion")});
+    assert.equal(await link.count(),1);
+    const popup = page.waitForEvent("popup");
+    await link.click();
+    const guide = await popup;
+    await guide.waitForURL("**/quality-profile.html#"+id);
+    assert.equal(await guide.locator("#"+id+" h3").innerText(),label);
+    await guide.close();
+  }
+  await evidence.getByRole("button",{name:"Keep this wording"}).click();
+  assert.equal(await page.getByLabel("Practice draft").inputValue(),original);
+  await page.goto(url+"/faq.html#challenge-reading");
+  const answer = page.locator('[aria-labelledby="challenge-reading"]');
+  assert.match(await answer.innerText(),/ten minutes/);
+  assert.equal(await answer.getByRole("link",{name:"Report a mistaken reading"}).getAttribute("href"),"https://github.com/synthesisengineering/synthesis-slopcheck/issues/new");
+});
+
 test("a writer can keep a chart passage or edit its exact words without confirming a source", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage({viewport:{width:390,height:844}});
