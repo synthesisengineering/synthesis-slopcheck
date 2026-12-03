@@ -56,6 +56,18 @@ test("instrument counts in either word order keep their source; a real closing t
 
 
 const closing = "The library closes at six";
+test("a change in station counts and a room's staffing hours require different evidence", async () => {
+  const compare = async (text, cited) => {
+    const record = {name:"Desk record", text:cited};
+    const finding = {kind:"supported", paragraph:1, quote:text, reason:"Compare the desk record.", evidence:{paragraph:1, quote:cited}};
+    return (await review.recordFindings(text, record, {findings:[finding]})).findings[0];
+  };
+  const count = "The number of reporting stations rose from four to six.";
+  assert.equal((await compare(count, "Four stations reported last week; six reported this week.")).kind, "source-match");
+  const staffed = "The reading room is staffed until six.";
+  assert.equal((await compare(staffed, "The gate recorded four entries.")).kind, "unconfirmed");
+  assert.equal((await compare(staffed, "Staff at the reading room go off duty at 6 p.m.")).kind, "source-match");
+});
 const opinion = "the steward thinks it should stay open later.";
 const mixedDraft = closing + ", but " + opinion;
 const noticeLine = "The library closes at six on Thursdays.";

@@ -75,9 +75,11 @@ const clockTime = /\b(?:\d{1,2}:\d{2}|\d{1,2}\s*[ap]\.?m\b|noon|midnight|o[’']
 // after "from" (or after an opening verb) can describe almost anything.
 const bareHour = "(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|0?[1-9]|1[0-2])";
 const endOfHour = "\\b(?=\\s*(?:[.,;!?—]|$)|\\s+(?:on|each|every|today|tonight|tomorrow|in\\s+the\\s+(?:morning|evening|afternoon))\\b)";
+const scheduleActivity = "(?:open|closed|staffed|on duty|runs?|operates?|hours(?: are)?)";
 const scheduleTime = new RegExp("\\b(?:(?:opens?|closes?|leaves?|departs?|arrives?)\\s+(?:(?:at|by)\\s+)?"
-  + "|(?:open|closed|runs?|hours)\\s+(?:from|until|at)\\s+)" + bareHour + endOfHour
-  + "|\\b(?:from|between)\\s+" + bareHour + "\\s+(?:to|until|and)\\s+" + bareHour + endOfHour, "iu");
+  + "|" + scheduleActivity + "\\s+(?:until|at|by)\\s+)" + bareHour + endOfHour
+  + "|\\b" + scheduleActivity + "\\s+(?:from|between)\\s+" + bareHour + "\\s+(?:to|until|and)\\s+" + bareHour + endOfHour
+  + "|\\bfrom\\s+" + bareHour + "\\s+until\\s+" + bareHour + endOfHour, "iu");
 const scheduleTerms = /\b(?:hours of operation|business hours|open(?:s|ing)?|clos(?:e[sd]?|ing|ure)|all day|all night|around the clock|cancelled|canceled|suspended)\b|24\/7/iu;
 const amountWord = "a|an|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred";
 const durationAmount = new RegExp("\\b(?:\\d+(?:[.,]\\d+)?|(?:" + amountWord + ")(?:[ -](?:" + amountWord + "))*)[ -]+(?:(?:extra|additional|more|fewer|working|business)[ -]+)?(?:seconds?|minutes?|hours?|days?|weeks?)\\b", "giu");

@@ -47,7 +47,8 @@ export async function sha256(text) {
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
-// The input that the judge read. The caller's ID and the author stay outside the prompt.
+// Bind the saved reading to the submitted draft, brief and source, including any
+// provenance label removed from the judge’s copy of the brief.
 export function inputDigest(input) {
   return sha256(JSON.stringify([input.draft, input.genre ?? "Auto", input.assignment ?? null,
     input.source?.name.trim() ?? null, input.source?.text ?? null]));
