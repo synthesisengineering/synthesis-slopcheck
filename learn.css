@@ -261,17 +261,6 @@
 .lesson-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
 .lesson-end > div { flex: 1 1 26rem; }
 .guide-main.faq { max-width: 72ch; }
-.faq .quality-questions > div {
-  display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
-  gap: .15rem 1rem;
-  margin: .65rem 0;
-}
-.quality-questions dt { font-weight: 650; }
-.quality-questions dd { margin: 0; }
-@media (max-width: 32rem) {
-  .faq .quality-questions > div { grid-template-columns: 1fr; }
-}
 @media (max-width: 50rem) {
   .sitebar .bar-inner {
     display: grid;

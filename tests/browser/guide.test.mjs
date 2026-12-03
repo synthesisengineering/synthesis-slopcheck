@@ -119,11 +119,8 @@ test("the direct quality question defines the rubric and leads to the illustrate
   const answer = page.getByRole("region", { name: "What does SlopCheck mean by quality?" });
   const opening = await answer.locator("p").first().innerText();
   assert.match(opening.split(/[.!?]/, 1)[0], /quality.*readers/i);
-  assert.deepEqual(await answer.locator("dt").allTextContents(), axes.map(axis => axis.label));
-  for (const meaning of await answer.locator("dd").allTextContents()) {
-    assert.match(meaning, /\S.*\?/);
-  }
   const explanation = await answer.innerText();
+  for (const { label } of axes) assert.ok(explanation.toLowerCase().includes(label.toLowerCase()), label);
   assert.match(explanation, /passage/i);
   assert.match(explanation, /fact check/i);
   assert.match(explanation, /center.*farther|farther.*center/is);
@@ -134,6 +131,11 @@ test("the direct quality question defines the rubric and leads to the illustrate
   assert.match(await chart.locator("figcaption").innerText(), /fictional.*footbridge/i);
   assert.ok(await chart.getByRole("img").isVisible());
   await page.getByRole("heading", { name: "The five dimensions" }).waitFor();
+  for (const { id, label } of axes) {
+    const dimension = page.locator("article#" + id);
+    assert.equal(await dimension.getByRole("heading").innerText(), label);
+    assert.match(await dimension.locator(".axis-question").innerText(), /\?$/);
+  }
 });
 
 test("a reader can open the scoring answer directly and understand the separate ratings before an example", async t => {
@@ -224,7 +226,8 @@ test("a writer can inspect the selected criterion and challenge a reading while 
   await page.goto(url + "/article-example.html");
   const evidence = page.getByRole("region",{name:"Passage behind the rating"});
   const original = await page.getByLabel("Practice draft").inputValue();
-  for (const [label,id] of [["Clarity","clarity"],["Engagement","engagement"]]) {
+  assert.match(await page.locator(".profile-intro-copy").innerText(), /serve its readers/i);
+  for (const {label,id} of axes) {
     await page.getByRole("button",{name:new RegExp("^"+label+" ")}).click();
     const link = evidence.getByRole("link",{name:new RegExp(label+" criterion")});
     assert.equal(await link.count(),1);

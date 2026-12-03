@@ -86,7 +86,7 @@ function quality(reading, textarea, openPassage, onSelect) {
   const box = el("details", null, "review-profile review-section");
   box.open = true;
   box.append(el("summary", "Quality profile"));
-  const intro = el("p", "Select a quality on the chart to see its passage and what you could change or keep.", "profile-intro-copy");
+  const intro = el("p", "How well does this draft serve its readers? Select a rating to see which words you might keep or change.", "profile-intro-copy");
   const overview = el("div", null, "profile-overview");
   const chart = radar(profile);
   const rows = el("div", null, "quality-rows");
