@@ -26,7 +26,7 @@ Give factual claims a separate section. For each material claim you check, quote
 
 ## Save the instructions for future drafts
 
-1. Open [Projects in Claude](https://claude.ai/projects) and create a classic project. Give it a name you will recognize, such as **SlopCheck article reviews**.
+1. Sign in to your Claude account, open [Projects in Claude](https://claude.ai/projects) and create a classic project. Give it a name you will recognize, such as **SlopCheck article reviews**.
 2. Choose **Set project instructions**, paste the instructions above and save. The instructions are what Claude reads for each new chat.
 3. Start a fresh chat inside the project for each article. Put a story's individual reporting record in its chat. Files added to **project knowledge** can be available across that project's chats.
 
@@ -34,6 +34,6 @@ If you plan to share a project with colleagues, check the sharing options for yo
 
 ## Check the reading
 
-Suppose a draft says a library had twice as many visitors. Its gate log says it counted 12 entries on one evening and 24 on another, and that one person could enter twice. A useful review should ask whether the reporter can establish how many distinct people came. It can still credit a strong closing scene. Compare your judgment with the [worked article](https://tools.synthesiswriting.org/slopcheck/article-example.html) or [read the illustrated five-quality guide](https://tools.synthesiswriting.org/slopcheck/quality-profile.html#radar-chart).
+Suppose a draft says a library had twice as many visitors. Its gate log says it counted 12 entries in one hour and 24 in three hours. A returning visitor could count twice. A useful review should ask whether the reporter can establish how many distinct people came. It can still credit a strong closing scene. Compare your judgment with the [worked article](https://tools.synthesiswriting.org/slopcheck/article-example.html) or [read the illustrated five-quality guide](https://tools.synthesiswriting.org/slopcheck/quality-profile.html#radar-chart).
 
 The web app's [reviewer instructions](../article-review.mjs) and [editorial test cases](../tests/editorial-acceptance.md) are open to inspection. A chat gives its own reading and may choose different passages from the website.
