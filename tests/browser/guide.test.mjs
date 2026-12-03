@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { axes } from "../../article-review.mjs";
 import { libraryStory } from "../../library-reading.mjs";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
@@ -111,6 +112,32 @@ test("clarity opens the missing reference without opening the source decision", 
   assert.match(await facts.innerText(),/source match/i);
 });
 
+test("the direct quality question defines the rubric and leads to the illustrated radar chart", async t => {
+  const { browser, url } = await openSite(t);
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
+  await page.goto(url + "/faq.html#quality");
+  const answer = page.getByRole("region", { name: "What does SlopCheck mean by quality?" });
+  const opening = await answer.locator("p").first().innerText();
+  assert.match(opening.split(/[.!?]/, 1)[0], /quality.*readers/i);
+  const explanation = await answer.innerText();
+  for (const { label } of axes) assert.ok(explanation.toLowerCase().includes(label.toLowerCase()), label);
+  assert.match(explanation, /passage/i);
+  assert.match(explanation, /fact check/i);
+  assert.match(explanation, /center.*farther|farther.*center/is);
+  assert.doesNotMatch(explanation, /the librarian|atlases|library door/i);
+  await answer.getByRole("link", { name: /radar chart/i }).click();
+  assert.equal(new URL(page.url()).hash, "#radar-chart");
+  const chart = page.locator("figure:target");
+  assert.match(await chart.locator("figcaption").innerText(), /fictional.*footbridge/i);
+  assert.ok(await chart.getByRole("img").isVisible());
+  await page.getByRole("heading", { name: "The five dimensions" }).waitFor();
+  for (const { id, label } of axes) {
+    const dimension = page.locator("article#" + id);
+    assert.equal(await dimension.getByRole("heading").innerText(), label);
+    assert.match(await dimension.locator(".axis-question").innerText(), /\?$/);
+  }
+});
+
 test("a reader can open the scoring answer directly and understand the separate ratings before an example", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage();
@@ -191,6 +218,32 @@ test("the editor's full-article example opens a usable offline reading without r
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await original.inputValue(),"Copy still being reported.");
   assert.deepEqual(requests,[]);
+});
+
+test("a writer can inspect the selected criterion and challenge a reading while keeping their draft", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  await page.goto(url + "/article-example.html");
+  const evidence = page.getByRole("region",{name:"Passage behind the rating"});
+  const original = await page.getByLabel("Practice draft").inputValue();
+  assert.match(await page.locator(".profile-intro-copy").innerText(), /serve its readers/i);
+  for (const {label,id} of axes) {
+    await page.getByRole("button",{name:new RegExp("^"+label+" ")}).click();
+    const link = evidence.getByRole("link",{name:new RegExp(label+" criterion")});
+    assert.equal(await link.count(),1);
+    const popup = page.waitForEvent("popup");
+    await link.click();
+    const guide = await popup;
+    await guide.waitForURL("**/quality-profile.html#"+id);
+    assert.equal(await guide.locator("#"+id+" h3").innerText(),label);
+    await guide.close();
+  }
+  await evidence.getByRole("button",{name:"Keep this wording"}).click();
+  assert.equal(await page.getByLabel("Practice draft").inputValue(),original);
+  await page.goto(url+"/faq.html#challenge-reading");
+  const answer = page.locator('[aria-labelledby="challenge-reading"]');
+  assert.match(await answer.innerText(),/ten minutes/);
+  assert.equal(await answer.getByRole("link",{name:"Report a mistaken reading"}).getAttribute("href"),"https://github.com/synthesisengineering/synthesis-slopcheck/issues/new");
 });
 
 test("a writer can keep a chart passage or edit its exact words without confirming a source", async t => {

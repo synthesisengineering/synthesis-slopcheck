@@ -86,7 +86,7 @@ function quality(reading, textarea, openPassage, onSelect) {
   const box = el("details", null, "review-profile review-section");
   box.open = true;
   box.append(el("summary", "Quality profile"));
-  const intro = el("p", "Select a quality on the chart to see its passage and what you could change or keep.", "profile-intro-copy");
+  const intro = el("p", "How well does this draft serve its readers? Select a rating to see which words you might keep or change.", "profile-intro-copy");
   const overview = el("div", null, "profile-overview");
   const chart = radar(profile);
   const rows = el("div", null, "quality-rows");
@@ -99,6 +99,10 @@ function quality(reading, textarea, openPassage, onSelect) {
   const selected = el("h4");
   selected.setAttribute("aria-live", "polite");
   const question = el("p", null, "quality-question");
+  const criterion = el("a");
+  criterion.target = "_blank";
+  criterion.rel = "noopener";
+  question.append(criterion);
   const quote = el("blockquote", null, "quality-quote");
   const mark = el("mark");
   quote.append(mark);
@@ -116,7 +120,9 @@ function quality(reading, textarea, openPassage, onSelect) {
     evidence.dataset.band = ratingBand(row.rating);
     onSelect(row);
     selected.textContent = (first ? "Start here · " : "") + row.label + " · Paragraph " + row.paragraph;
-    question.textContent = row.question;
+    criterion.textContent = row.question;
+    criterion.href = "quality-profile.html#" + row.id;
+    criterion.setAttribute("aria-label", row.question + " Read the " + row.label + " criterion in a new tab.");
     mark.textContent = row.quote;
     reason.textContent = row.reason;
     const decision = ratingDecision(row);

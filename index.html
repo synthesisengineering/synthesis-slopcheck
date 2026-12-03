@@ -122,6 +122,7 @@
 
       <details class="provider-help byok-only">
         <summary>How do I get an API key?</summary>
+        <p>An API key lets the provider charge a review to your account. On the public site you can use Free hosted review without one. If you prefer to use your own account, create a key with the provider you chose.</p>
         <ul>
           <li><strong>Anthropic (Claude):</strong> <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com/settings/keys</a>. Create an API key, then come back and paste it here.</li>
           <li><strong>OpenAI:</strong> <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">platform.openai.com/api-keys</a>.</li>
@@ -131,12 +132,12 @@
       </details>
 
       <div class="hosted-status hosted-only" id="hosted-status" hidden>
-        <p id="hosted-status-text">Hosted tier ready.</p>
+        <p id="hosted-status-text">The sponsored review is available.</p>
       </div>
 
       <div class="byok-only">
       <h3>Detailed analysis</h3>
-      <p>Get the original report on substance, writing patterns, possible AI signals and claims to check. It may use several provider requests.</p>
+      <p>With your own provider key, you can request a longer report on substance, writing patterns and claims to investigate. It also discusses traits associated with AI writing. Those traits alone cannot establish authorship. This report may use several requests to your provider.</p>
       <fieldset class="mode-fieldset">
         <legend>What are you reviewing?</legend>
         <label><input type="radio" name="mode" value="artifact" checked> A piece of writing</label>
@@ -149,7 +150,7 @@
     <details class="review-options">
       <summary>How SlopCheck reads and handles your draft</summary>
       <p>The writing review looks for specific claims, supporting details, and words a reader could lose without losing meaning. Each note quotes the draft. You decide which edits to make.</p>
-      <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends your draft, any audience note and any attached reporting record to the named provider. The public site counts sponsored reviews against its daily allowance. SlopCheck discards the draft and reply after the request. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The worked example runs entirely in this tab.</p>
+      <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends your draft, any audience note and any attached reporting record to the named provider. The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
       <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. Its assessments of writing quality and possible AI signals are separate.</p>
     </details>
 
@@ -164,9 +165,9 @@
         <li><strong>Prompt template</strong> for any chatbot with web fetch. Copy <a href="https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/tools/slop-detection/prompt-template.md">the prompt template</a> and paste it into ChatGPT, Claude, Gemini, or Perplexity along with your content.</li>
       </ul>
 
-      <h3>Browser-side, no install</h3>
+      <h3>Review from a browser or phone</h3>
       <ul class="install-list">
-        <li><strong>This web app</strong>. The page you are on. BYOK or hosted tier. No account.</li>
+        <li><strong>Public web editor.</strong> Paste a draft here for a sponsored review. You can also use an account you have with an AI provider.</li>
         <li>Drag <a class="bookmarklet" href="#analyze-heading">Review in SlopCheck</a> to your bookmarks bar.
           On a published story, click the bookmark to bring its link into the editor. Select words first to review a particular passage, including text on a page you have opened with your own sign-in.
         </li>
@@ -189,8 +190,8 @@
       <h3>For engineers and teams</h3>
       <ul class="install-list">
         <li><strong>Install the skills</strong> in your AI agent (Claude Code, Codex, Cursor, etc.) for free. See <a href="https://github.com/synthesisengineering/synthesis-skills#install">install instructions</a>.</li>
-        <li><strong>Self-host</strong>: clone <a href="https://github.com/synthesisengineering/synthesis-slopcheck">synthesis-slopcheck</a> and deploy your own copy. Cloudflare Pages is the reference host.</li>
-        <li><strong>Slack / Discord bot scaffold</strong>: self-host instructions for newsrooms and teams. (Scaffolded in the repo.)</li>
+        <li><strong>Run your own copy.</strong> A newsroom can use its own provider key and review articles in batches. <a href="developers.html">Install the review service or compare writing models</a>.</li>
+        <li>Teams building a chat integration can start with the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/integrations/slack">Slack bot</a> or <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/integrations/discord">Discord bot</a> and follow its setup instructions.</li>
         <li><strong>GitHub Action</strong> (planned, post-launch): run slopcheck on a PR diff and post a review comment.</li>
       </ul>
     </details>
