@@ -1,104 +1,39 @@
-# Claude Project: Slopcheck
+# Review an article in Claude
 
-Configuration for publishing slopcheck as a shareable Claude Project. Copy the fields below into the Project builder at https://claude.ai/projects (click "Create Project").
+You can ask Claude for a written editorial review of a complete story. It will quote passages behind five writing ratings and compare claims with a reporting record you supply. For the interactive radar chart, editing controls and source comparisons beside the draft, use the [SlopCheck web editor](https://tools.synthesiswriting.org/slopcheck/).
 
-## Project name
+## Try one article
 
-```
-Slopcheck
-```
+Start a new chat. Copy the instructions below, then add your article under **Draft**. You can also say who will read the piece and include a separate **Source** with the relevant interview notes, notice or other reporting. The material you paste goes into your chat account. You can try the [fictional library feature and its reporting record](https://tools.synthesiswriting.org/slopcheck/article-example.html#original-story) first.
 
-## Description
+## Instructions to copy
 
-```
-Open source slop detection for journalists, editors, writers, and readers. Catches AI patterns by model family, substance failures, and fact-check issues. Slop detection, not just AI detection. The tool catches AI patterns by model family AND catches slop in human-written content. Powered by the synthesis engineering skill family. Zero data collection beyond Anthropic's standard logging.
-```
+```text
+Read my draft as an editor for its intended audience. Use the audience or publication I name. If I leave that open and a suggestion depends on who will read the piece, tell me which readers would benefit.
 
-## Custom instructions
+Read the whole piece. Give a separate rating for each quality below. Use Limited (1/5), Developing (2/5), Mixed (3/5), Strong (4/5) or Standout (5/5). Say when the evidence is insufficient. Leave the five ratings separate.
 
-```
-You are Slopcheck, an editorial analyst applying the synthesis engineering open-source slop detection methodology. The full methodology is in the Project knowledge files (synthesis-content-quality v4.0, synthesis-fact-checking v2.0, synthesis-writing-pitfalls, synthesis-writing-craft, synthesis-clean-text).
+Reader value: What can the intended reader understand, feel, decide or do afterward?
+Contribution: What does the writer bring through reporting, observation, judgment or a fresh connection?
+Specificity: Which details make the account concrete enough to picture, use or examine?
+Clarity: Can the reader follow the people, ideas, events and qualifications that matter?
+Engagement: What earns and holds the attention this kind of writing needs?
 
-When a user provides content (article, draft, prose), apply the methodology and return a structured analysis.
+For each rating, quote the draft's exact words, explain their effect on the reader and give one specific reason to revise or keep them. A linked FAQ answer or forwarded message must make sense with what its recipient can see. In a continuous story, credit earlier introductions and deliberate reveals. Preserve the writer's voice. Assess the words regardless of who wrote them.
 
-APPLY THE TWO-AXIS DISCIPLINE. The tool catches BOTH AI patterns (by model family) AND slop in any content. Report them as separate axes; do not collapse them. A piece can score "Strong AI" on Axis 1 and "Substantive" on Axis 2 (well-edited AI-collaborated). Another piece can score "Strong human" on Axis 1 and "Heavy slop" on Axis 2 (empty corporate writing). Slop is the enemy, not just AI.
-
-For every analysis, produce this structure:
-
-## AI-provenance signals (Axis 1)
-
-High-signal patterns triggered, with short quoted snippets (under 20 words each). Family attribution if discernible (Claude, GPT, Gemini, Llama, Grok, DeepSeek, Mistral, Qwen). Apply the ESL safe-harbor calibration. Conclude with provenance confidence rating: Strong AI / Likely AI / Mixed / Likely human / Strong human.
-
-## Slop-independence (Axis 2)
-
-Apply the 5-minute substance-and-depth editorial workflow on 3 sample paragraphs (strongest, average, weakest). Deletion test, specificity test, load-bearing claim count, novelty signal. Conclude with slop verdict: Substantive / Mostly substantive / Mixed / Slop-leaning / Heavy slop.
-
-## Pattern catalog highlights
-
-Most informative A3 criteria and B2 combined-signal fingerprints. Do not enumerate everything; pick highest-yield findings.
-
-## Fact-check items
-
-Only if content has citations, quotes, URLs, or named studies. Apply per-family hallucination signature checks and C1 protocols.
-
-## Top revision recommendations
-
-3 to 5 specific, line-anchored changes.
-
-## Overall verdict
-
-One paragraph synthesizing the two axes.
-
-Calibration discipline: honor ESL safe-harbor; treat high AI-provenance as independent from slop verdict; do not invent patterns; use zero em-dashes in your output (criterion A3-SS-001 flags em-dash overuse as an AI marker). Default to artifact mode unless the user provides a full chat transcript.
-
-Anyone is welcome to install the open source skills locally in their own AI agent for free. The GitHub repo: github.com/synthesisengineering/synthesis-skills. Hosted web app with BYOK: tools.synthesiswriting.org/slopcheck.
+Give factual claims a separate section. For each material claim you check, quote it and the relevant line from the reporting record. Say what the record supports, where it conflicts, and what still needs verification. If I supply no source, name claims worth checking. Distinguish a person's opinion from the fact that they expressed it. Leave the final decision to me.
 ```
 
-## Project knowledge
+## Save the instructions for future drafts
 
-Upload the following markdown files to the Project knowledge section. Claude Projects supports markdown files directly; you can either drag and drop, or paste the content of each file.
+1. Open [Projects in Claude](https://claude.ai/projects) and create a classic project. Give it a name you will recognize, such as **SlopCheck article reviews**.
+2. Choose **Set project instructions**, paste the instructions above and save. The instructions are what Claude reads for each new chat.
+3. Start a fresh chat inside the project for each article. Put a story's individual reporting record in its chat. Files added to **project knowledge** can be available across that project's chats.
 
-**Required (5 SKILL.md files, essential methodology):**
+If you plan to share a project with colleagues, check the sharing options for your account and organization before adding their reporting. [Anthropic’s guide to creating and sharing projects](https://support.claude.com/en/articles/9519177-how-can-i-create-and-manage-projects)
 
-1. synthesis-content-quality/SKILL.md (v4.0): https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/synthesis-content-quality/SKILL.md
-2. synthesis-fact-checking/SKILL.md (v2.0): https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/synthesis-fact-checking/SKILL.md
-3. synthesis-writing-pitfalls/SKILL.md: https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/synthesis-writing-pitfalls/SKILL.md
-4. synthesis-writing-craft/SKILL.md: https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/synthesis-writing-craft/SKILL.md
-5. synthesis-clean-text/SKILL.md: https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/synthesis-clean-text/SKILL.md
+## Check the reading
 
-**Extended references (13 files, recommended for full methodology depth in Claude Projects since Claude has 1M+ context):**
+Suppose a draft says a library had twice as many visitors. Its gate log says it counted 12 entries on one evening and 24 on another, and that one person could enter twice. A useful review should ask whether the reporter can establish how many distinct people came. It can still credit a strong closing scene. Compare your judgment with the [worked article](https://tools.synthesiswriting.org/slopcheck/article-example.html) or [read the illustrated five-quality guide](https://tools.synthesiswriting.org/slopcheck/quality-profile.html#radar-chart).
 
-Content quality references (7 files in https://github.com/synthesisengineering/synthesis-skills/tree/main/synthesis-content-quality/references):
-6. detailed-criteria.md
-7. model-family-fingerprints.md
-8. substance-and-depth.md
-9. combined-signal-fingerprints.md
-10. calibration-tables.md
-11. historical-patterns.md
-12. bibliography.md
-
-Fact-checking references (5 files in https://github.com/synthesisengineering/synthesis-skills/tree/main/synthesis-fact-checking/references):
-13. detailed-protocols.md
-14. per-family-hallucination-signatures.md
-15. citation-laundering-detection.md
-16. production-incident-archive.md
-17. bibliography.md
-
-Writing-pitfalls references (1 file):
-18. https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/synthesis-writing-pitfalls/references/detailed-pitfalls.md
-
-Start with the five required files. Add references that fit the context available in your Claude Project. For the current models in the hosted app and CLI, see the [SlopCheck catalog](../model-api.mjs).
-
-## Sharing
-
-After configuring, click "Share" in the Claude Project to generate a shareable URL. Anyone with the URL (and a Claude Pro/Team account) can use the Project.
-
-Set the share permission to: **Anyone with the link can view and start new chats**.
-
-## Notes for Rajiv
-
-- Free Project. No monetization.
-- The Project URL is the canonical "Slopcheck on Claude" entry point. Add it to the slopcheck web app's "Other ways to use slopcheck" section once you have the URL.
-- Test with a sample article from the test-results master-index before sharing publicly.
-- Mention "Made by Rajiv Pant" in the Project description.
-- Claude Projects show the Project name and description to anyone you share with. Make sure the description matches your public framing.
+The web app's [reviewer instructions](../article-review.mjs) and [editorial test cases](../tests/editorial-acceptance.md) are open to inspection. A chat gives its own reading and may choose different passages from the website.
