@@ -51,7 +51,7 @@ export async function readSavedReview(row,capture,load=fetchText) {
   return result;
 }
 export function capturedRubric(capture) {
-  return {version:capture.rubricVersion,hash:capture.rubricHash};
+  return {version:capture.rubricVersion,hash:capture.rubricHash,engineVersion:"1.0"};
 }
 export function recordedJudge(row,load) {
   return readSavedReview(row,recording,load);

@@ -105,9 +105,30 @@ export function articleInput(input) {
 }
 
 const numbered = text => paragraphs(text).map((p, i) => ({paragraph:i + 1, text:p.text}));
+// A linked question and its answer form one reading unit. Preserve the original
+// paragraph numbers so all judgments still point into the writer's submitted draft.
+function articleForReader(draft, assignment) {
+  const lines = numbered(draft);
+  const blocks = draft.trim().split(/\r?\n\s*\r?\n/);
+  const questionWithAnswer = block => /^[^\n?]{1,180}\?[^\S\n]*\r?\n\s*\S/u.test(block.trim());
+  const questionAnswerLayout = blocks.length >= 2 && blocks.every(questionWithAnswer);
+  const isFAQ = questionAnswerLayout || /\bfaq\b|frequently asked questions|independently (?:linked|opened) answers/i.test((assignment ?? "") + "\n" + (lines[0]?.text ?? ""));
+  const headings = lines.filter(line => line.text.length <= 180 && /\?$/.test(line.text) && (isFAQ || /^Q(?:uestion)?\s*[:.]/i.test(line.text)));
+  if (headings.length < 2) return lines;
+  const answers = headings.map((heading,i) => {
+    const end = headings[i+1]?.paragraph ?? lines.length+1;
+    return {question:heading, visibleToThisReader:lines.slice(heading.paragraph,end-1)};
+  });
+  return {
+    form:"Independent FAQ entries. Each visitor sees only the question and its own answer, including when an earlier answer supplies exactly the missing information. Judge each visible text from that visitor's position.",
+    introduction:lines.slice(0,headings[0].paragraph-1),
+    answers,
+    editorialCheck:"Inspect each answer for a phrase whose meaning can only be recovered from a different answer. If a visitor cannot act on it, give its paragraph, exact quote, reason and repair in readerContext. Use that isolated passage when rating Clarity."
+  };
+}
 export function articleRequest({draft, genre, source, assignment}) {
   return {systemPrompt:editorialInstructions, userPrompt:JSON.stringify({
-    genre:genre === "Auto" ? "Identify the genre" : genre, draft:numbered(draft),
+    genre:genre === "Auto" ? "Identify the genre" : genre, draft:articleForReader(draft, assignment),
     ...(assignment ? {assignment} : {}),
     source:source ? {name:source.name, paragraphs:numbered(source.text)} : null,
   }), userContent:[draft, ...(source ? [source.name,source.text] : []), ...(assignment ? [assignment] : [])].join("\n"), maxTokens:8192};
@@ -205,6 +226,12 @@ export async function readArticle(input, analyze) {
   }
   const notes = craft.findings.filter(note => !note.kind && (note.category === "reader-context" || !overlappingFact(note)))
     .map(note => ({...note, original:note.quote, kind:"editorial", title:note.category === "reader-context" ? "Context the reader needs" : "Editorial note", decision:"open"}));
+  const clarity = profile.find(row => row.id === "clarity");
+  const contextNote = notes.find(note => note.category === "reader-context" && note.start === clarity.start && note.end === clarity.end);
+  if (contextNote && ["Limited","Developing","Mixed"].includes(clarity.rating)) {
+    clarity.reason = contextNote.reason;
+    clarity.nextStep = contextNote.revision;
+  }
   // Attribute an unresolved claim to the draft even if the model writes an overconfident summary.
   const lead = profile[0];
   let takeaway = lead.reason;

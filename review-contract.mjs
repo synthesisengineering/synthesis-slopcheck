@@ -3,7 +3,7 @@ import { locate, paragraphs } from "./writer-review.mjs";
 
 export const schemaVersion = "1.0";
 export const rubricVersion = "whole-article-3";
-export const reviewEngineVersion = "1.0";
+export const reviewEngineVersion = "1.1";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment"]);
 
@@ -31,7 +31,7 @@ export async function reviewMetadata(reviewer, recordedRubric) {
   const settings = Object.fromEntries(Object.entries(reviewer.settings ?? {}).sort(([a],[b]) => a < b ? -1 : a > b ? 1 : 0));
   const identity = { provider: reviewer.provider, model: reviewer.model, settings };
   const rubric = recordedRubric ?? {version:rubricVersion, hash:await sha256(editorialInstructions)};
-  const data = { schemaVersion, rubricVersion:rubric.version, rubricHash:rubric.hash, engineVersion: reviewEngineVersion, reviewer: identity };
+  const data = { schemaVersion, rubricVersion:rubric.version, rubricHash:rubric.hash, engineVersion: recordedRubric?.engineVersion ?? reviewEngineVersion, reviewer: identity };
   return { ...data, fingerprint: await sha256(JSON.stringify(data)) };
 }
 

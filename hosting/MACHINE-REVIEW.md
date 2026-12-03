@@ -23,7 +23,7 @@ Supply a separate internal service and provider account if evaluation and newsro
 
 ## Submit a single article
 
-Give the draft an ID your application can look up. Keep the names of writing models and reviewers outside the assignment text when comparing anonymous drafts. A `source` is an independent record the editor can check. The optional `assignment` tells the reviewer who will read the piece and where they may start. For example, a transit newsletter for passengers and a methods digest for statisticians can explain the same survey differently. A reader sees only the draft. Include in it anything a reader needs from the assignment or a private source.
+Give the draft an ID your application can look up. Keep the names of writing models and reviewers outside the assignment text when comparing anonymous drafts. A `source` is an independent record the editor can check. The optional `assignment` tells the reviewer who will read the piece and where they may start. For example, a transit newsletter for passengers and a methods digest for statisticians can explain the same survey differently. A reader sees only the draft. Include in it anything a reader needs from the assignment or a private source. For an FAQ, give each question its own line and follow it with its answer. SlopCheck groups separately opened answers and keeps the original paragraph numbers for every quotation. Continuous articles retain their normal reading order.
 
 ```json
 {
