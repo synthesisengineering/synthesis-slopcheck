@@ -272,13 +272,27 @@ PROVIDER_CALL = {
 # ---------- Orchestrator (single-pass and multi-pass strategies) ----------
 
 
-def assemble_skill_content(skill_files: dict[str, str], paths: list[str]) -> str:
-    pieces = []
-    for path in paths:
+def assemble_skill_content(skill_files: dict[str, str], paths: list[str], *, expand_parts: bool = True) -> str:
+    # A reference index can list its detailed criteria in sibling Markdown files.
+    # Only use part links in those lists. A citation in prose is a cross-reference.
+    import re
+
+    parts = r"^- (?:Part \d+, )?\[[^\]\n]+\]\(([\w-]+\.md)\):"
+    selected = {}
+
+    def include(path: str) -> str:
         text = skill_files.get(path)
-        if text:
-            pieces.append(f"\n\n# ===== SKILL FILE: {path} =====\n\n{text}")
-    return "\n".join(pieces)
+        if not text or not text.strip():
+            raise ValueError(f"The methodology is missing {path}. Reload the published rubric before review.")
+        selected[path] = text
+        return text
+
+    for path in paths:
+        text = include(path)
+        if expand_parts and "/references/" in path:
+            for name in re.findall(parts, text, re.MULTILINE):
+                include(path.rsplit("/", 1)[0] + "/" + name)
+    return "\n".join(f"\n\n# ===== SKILL FILE: {path} =====\n\n{text}" for path, text in selected.items())
 
 
 def build_single_pass_system_prompt(skill_content: str) -> str:
@@ -361,7 +375,7 @@ def run_single_pass(
     max_tokens: int = 8000,
 ) -> str:
     """Single-pass: include all skill content in one API call."""
-    all_skills = assemble_skill_content(skill_files, list(skill_files.keys()))
+    all_skills = assemble_skill_content(skill_files, list(skill_files), expand_parts=False)
     system_prompt = build_single_pass_system_prompt(all_skills)
     user_prompt = build_user_prompt(user_content, mode)
     return PROVIDER_CALL[provider](api_key, model, system_prompt, user_prompt, max_tokens)
@@ -374,9 +388,9 @@ MULTI_PASS_DEFINITIONS = [
         "id": "A1",
         "name": "AI-provenance signals (model-family fingerprinting)",
         "skill_files": [
-            "synthesis-content-quality/SKILL.md",
-            "synthesis-content-quality/references/model-family-fingerprints.md",
-            "synthesis-content-quality/references/historical-patterns.md",
+            "skills/synthesis-content-quality/SKILL.md",
+            "skills/synthesis-content-quality/references/model-family-fingerprints.md",
+            "skills/synthesis-content-quality/references/historical-patterns.md",
         ],
         "instruction": (
             "Identify AI-provenance signals in the user's content. Apply the v4.0 A1 model-family "
@@ -389,10 +403,11 @@ MULTI_PASS_DEFINITIONS = [
         "id": "A2",
         "name": "Substance and depth (slop-independence)",
         "skill_files": [
-            "synthesis-content-quality/SKILL.md",
-            "synthesis-content-quality/references/substance-and-depth.md",
-            "synthesis-writing-pitfalls/SKILL.md",
-            "synthesis-writing-craft/SKILL.md",
+            "skills/synthesis-content-quality/SKILL.md",
+            "skills/synthesis-content-quality/references/substance-and-depth.md",
+            "skills/synthesis-writing-pitfalls/SKILL.md",
+            "skills/synthesis-writing-craft/SKILL.md",
+            "skills/synthesis-writing-pitfalls/references/detailed-pitfalls.md",
         ],
         "instruction": (
             "Apply the 5-minute A2 substance-and-depth editorial workflow. Sample three "
@@ -405,10 +420,10 @@ MULTI_PASS_DEFINITIONS = [
         "id": "A3-B2",
         "name": "Pattern catalog and combined-signal fingerprints",
         "skill_files": [
-            "synthesis-content-quality/SKILL.md",
-            "synthesis-content-quality/references/detailed-criteria.md",
-            "synthesis-content-quality/references/combined-signal-fingerprints.md",
-            "synthesis-content-quality/references/calibration-tables.md",
+            "skills/synthesis-content-quality/SKILL.md",
+            "skills/synthesis-content-quality/references/detailed-criteria.md",
+            "skills/synthesis-content-quality/references/combined-signal-fingerprints.md",
+            "skills/synthesis-content-quality/references/calibration-tables.md",
         ],
         "instruction": (
             "Scan the user's content against the 76 A3 criteria and 86 B2 combined-signal "
@@ -422,11 +437,11 @@ SYNTHESIS_PASS = {
     "id": "synthesis",
     "name": "Synthesis (final user-facing analysis)",
     "skill_files": [
-        "synthesis-content-quality/SKILL.md",
-        "synthesis-fact-checking/SKILL.md",
-        "synthesis-writing-pitfalls/SKILL.md",
-        "synthesis-writing-craft/SKILL.md",
-        "synthesis-clean-text/SKILL.md",
+        "skills/synthesis-content-quality/SKILL.md",
+        "skills/synthesis-fact-checking/SKILL.md",
+        "skills/synthesis-writing-pitfalls/SKILL.md",
+        "skills/synthesis-writing-craft/SKILL.md",
+        "skills/synthesis-clean-text/SKILL.md",
     ],
 }
 
@@ -455,10 +470,10 @@ FACT_CHECK_PASS = {
     "id": "C1",
     "name": "Fact-checking (per-family hallucination signatures and C1 protocols)",
     "skill_files": [
-        "synthesis-fact-checking/SKILL.md",
-        "synthesis-fact-checking/references/detailed-protocols.md",
-        "synthesis-fact-checking/references/per-family-hallucination-signatures.md",
-        "synthesis-fact-checking/references/citation-laundering-detection.md",
+        "skills/synthesis-fact-checking/SKILL.md",
+        "skills/synthesis-fact-checking/references/detailed-protocols.md",
+        "skills/synthesis-fact-checking/references/per-family-hallucination-signatures.md",
+        "skills/synthesis-fact-checking/references/citation-laundering-detection.md",
     ],
     "instruction": (
         "Apply v2.0 fact-checking methodology. Per-family hallucination signature check "
@@ -484,12 +499,14 @@ def run_multi_pass(
     if needs_fact_check_pass(user_content):
         passes.append(FACT_CHECK_PASS)
 
+    materials = {p["id"]: assemble_skill_content(skill_files, p["skill_files"])
+                 for p in passes + [SYNTHESIS_PASS]}
     findings: dict[str, str] = {}
     total = len(passes) + 1
 
     for i, p in enumerate(passes, start=1):
         eprint(f"Pass {i} of {total}: {p['name']}")
-        skill_content = assemble_skill_content(skill_files, p["skill_files"])
+        skill_content = materials[p["id"]]
         system_prompt = (
             "You are an editorial analyst applying one analytical pass of the synthesis "
             "engineering slop detection methodology. The relevant skill files for this pass "
@@ -508,7 +525,7 @@ def run_multi_pass(
         )
 
     eprint(f"Pass {total} of {total}: {SYNTHESIS_PASS['name']}")
-    skill_content = assemble_skill_content(skill_files, SYNTHESIS_PASS["skill_files"])
+    skill_content = materials[SYNTHESIS_PASS["id"]]
     findings_block = "\n\n".join(
         f"## Findings from pass {pid}\n\n{text}" for pid, text in findings.items()
     )

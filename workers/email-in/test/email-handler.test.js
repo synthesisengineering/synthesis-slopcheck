@@ -113,6 +113,7 @@ describe("body handling", () => {
     });
     await worker.email(message, makeEnv(kv), {});
     assert.match(replies[0], /over the .* email-channel limit/);
+    assert.match(replies[0], /send a shorter passage/i);
   });
 
   it("strips HTML to text", async () => {
@@ -150,6 +151,20 @@ describe("happy path", () => {
     assert.match(replies[0], /VERDICT: human/);
     assert.match(replies[0], /not stored/);
     assert.equal([...kv.store.values()][0], "1");
+  });
+
+  it("uses the installation's configured reviewer for mail", async () => {
+    const env = { ...makeEnv(makeKV()), SLOPCHECK_HOSTED_URL: "https://review.example/api/hosted/analyze" };
+    const seen = [];
+    globalThis.fetch = async (url, opts) => {
+      seen.push({ url, opts });
+      return new Response(JSON.stringify({text: "A saved reading."}));
+    };
+    const { message } = makeMessage();
+    await worker.email(message, env, {});
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].url, env.SLOPCHECK_HOSTED_URL);
+    assert.equal(seen[0].opts.redirect, "error");
   });
 
   it("replies with an error when the hosted tier fails", async () => {

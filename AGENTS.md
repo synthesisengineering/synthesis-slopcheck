@@ -1,116 +1,36 @@
-# Repository Instructions: synthesis-slopcheck
+# Contributing to Synthesis SlopCheck
 
-## Purpose
+SlopCheck is an MIT-licensed editorial reviewer. The browser editor, optional self-hosted service, command-line analysis and integrations have different inputs and outputs. Identify the entry point a user will actually run before changing a claim or a test.
 
-This public repository is slopcheck, open-source slop detection. It ships a static
-web page with a hosted-tier Pages Function, a Python command-line tool and its
-packages, a Chrome extension, chat and document integrations, and an email Worker.
-`README.md` describes each.
+## Source map
 
-## Layout
+- The journalist editor starts in `index.html` and `app.js`. Article review instructions and validation live in `article-review.mjs`. The chart and passages are rendered by `article-view.mjs`. The worked pages use saved fictional material.
+- `article-input/` extracts text from public articles. `functions/` hosts the sponsored browser review on Pages. `hosting/` implements the private service, metering, versioned machine API and MCP adapter. `evaluation/` builds and replays blinded comparisons.
+- `cli/slopcheck.py` produces the terminal’s written analysis. `packages/` holds the npm launcher, installer and packaging sources. `workers/email-in/`, `integrations/` and `extensions/chrome/` have instructions next to their implementations.
+- The [distribution workflow](.github/workflows/distribution.yml) defines what runs for a pull request. The [editorial acceptance guide](tests/editorial-acceptance.md) describes decisions that a test of syntax or navigation cannot establish.
 
-- `index.html`, `app.js`, `orchestrator.js`, `passes.js`, `providers.js`,
-  `style.css` and `_headers`: the web page, served as static files from the
-  repository root.
-- `functions/`: the hosted tier's Pages Function; `functions/README.md` is its
-  runbook.
-- `cli/slopcheck.py`: the command-line tool. `packages/` holds its npm package,
-  curl installer, and Homebrew and AUR recipes.
-- `scripts/build_distribution.py` builds the CLI's release files from the
-  checked-out bytes, and `scripts/cut_release.py` makes a CLI release with it.
-  `scripts/publish-site.sh` publishes the web page.
-- `workers/email-in/`: the email Worker, with its own `package.json` and tests.
-- `tests/`: the Python tests for the distribution, the installer, the page's
-  install section and the release tool.
+## Change and test rules
 
-## Rules
+Write the failing test first for a change to the CLI, installer, distribution builder, website installation instructions or email Worker. Keep the CLI and its tests runnable with Python 3.9, including Apple’s system interpreter. Keep credentials, private deployment details and personal paths out of the public source and examples.
 
-1. Write the test first. A change to the CLI, the installer, the distribution
-   build, the page's install section or the email Worker comes with a test that
-   fails without the change.
-2. The CLI supports Python 3.9 and newer (`README.md`). Code and tests must run on
-   3.9; CI runs them on Apple's `/usr/bin/python3`, which is 3.9.
-3. Provider keys and other secrets live in the Pages project and the Worker
-   (`wrangler.toml` names them), never in this public repository. Do not add
-   credentials, personal paths or private names.
+From the repository root, run the relevant workflow commands. For the full Python, browser and service checks, install the locked Node dependencies before exercising article import, MCP or the browser.
 
-## Verification
-
-CI runs exactly what you run locally, and it is the only gate. From the
-repository root:
-
-```bash
+~~~sh
 python3 -m unittest discover -s tests -v
 sh -n packages/curl/install.sh
 node --check packages/npm/bin/slopcheck.js
-node --test tests/writer-review.test.cjs tests/article-review.test.mjs
 python3 -m compileall -q cli scripts
-```
+npm ci --prefix article-input --ignore-scripts --no-audit --no-fund
+npm ci --prefix hosting --ignore-scripts --no-audit --no-fund
+node --test tests/writer-review.test.cjs tests/article-review.test.mjs tests/google-docs.test.mjs
+node --test tests/article-input.test.mjs tests/service-contract.test.mjs tests/batch-compare.test.mjs
+~~~
 
-The Linux consumer job also pastes the saved footbridge guide and works notice
-into the website in Chromium. From `tests/browser`, run:
+Run the Chromium suite from `tests/browser` after `npm ci` and `npx --no-install playwright-core install --only-shell chromium`. Run `npm test` there. In `workers/email-in`, use `npm ci`, `npm test` and `npx --no-install wrangler deploy --dry-run --outdir /absolute/path/to/new-bundle` to check the mail handler’s distributable bundle. The database job uses a temporary PostgreSQL instance to test persistence and concurrent reservations.
 
-```bash
-npm ci --ignore-scripts --no-audit --no-fund
-npx --no-install playwright-core install --only-shell chromium
-npm test
-```
+## Merge, release and deployment
 
-On a Mac, `/usr/bin/python3 -m unittest discover -s tests -v` runs the suite on the
-3.9 floor. In `workers/email-in`:
+Changes reach `main` through pull requests. The required `ci` job depends on the operating-system matrix, email Worker and database tests. The check applies to administrators too. Merging source, publishing a CLI package and deploying a site are separate operations.
 
-```bash
-npm ci --ignore-scripts --no-audit --no-fund
-npm test
-npx --no-install wrangler deploy --dry-run --outdir <a new directory>
-```
-
-`.github/workflows/distribution.yml` runs these on every pull request and on every
-push to `main`: the root checks on Linux and macOS with Python 3.12, 3.13 and 3.14
-and on Apple's Python 3.9, the email Worker's on Linux. CI also exercises separate usage scopes and concurrent reservations against a temporary PostgreSQL instance. The installation guide describes its schema. Its `ci` job passes only
-when every job before it passed. It is the one check branch protection requires
-on `main`, admins included, so the jobs can change without touching the
-repository's settings.
-
-## Changes, releases and deploys
-
-- Every change reaches `main` through a pull request whose `ci` check passed.
-- A merge to `main` publishes and deploys nothing.
-- A CLI release changes the version in `packages/npm/package.json` in a pull
-  request, with its `CHANGELOG.md` entry if the repository keeps one. After it
-  merges, the release tool makes the release, from a clean checkout of `main`:
-
-  ```bash
-  python3 scripts/cut_release.py --output <a new directory> --dry-run   # the checks and the plan; changes nothing
-  python3 scripts/cut_release.py --output <a new directory>             # the release
-  ```
-
-  It refuses, before anything is published, unless the tree is clean, HEAD is the
-  tip of GitHub's `main` with CI passed for it there, and GitHub has no tag and no
-  release for the version yet, nor a higher version tag. Then it works from a
-  fresh clone of the repository from GitHub at that commit: it builds the clone
-  with `scripts/build_distribution.py`, checks that the built files agree with
-  each other and with the clone's CLI, creates the GitHub release as a draft with
-  the archive, the installer and `release.json`, downloads each file back and
-  compares it with the build byte for byte, publishes the draft as latest (which
-  puts the tag `v<version>` on GitHub at that commit), and reads the tag and the
-  release back. It then opens the Homebrew tap's pull request that sets
-  `Formula/slopcheck.rb` to the built formula, which merges itself when the tap's
-  checks pass, waits for the merge and reads the formula back from the tap's
-  `main`. The notes are the `CHANGELOG.md` entry where the repository keeps one,
-  else the file `--notes-file` names, else GitHub writes them from the merged pull
-  requests. Nothing is public before the draft is published, and a run that stops
-  before then deletes its draft. A run publishes, so it runs only with the owner's
-  approval for that release; a release is complete only when the tool exits 0. A
-  real run waits for the principal's code at the synthesis guard (his
-  `deploy_patterns`), and `--dry-run` does not.
-- Publishing the npm package is a separate step, a public act the owner approves
-  each time: the release tool prints the commands for the package it built
-  (`packages/npm/PUBLISHING.md`) and never runs them. `tests/test_cut_release.py`
-  tests the tool with every git, gh and build call faked; never tag, publish or
-  release by hand.
-- `bash scripts/publish-site.sh` runs the page's build check and publishes the
-  prepared public assets and Functions to the `slopcheck` Pages project's production branch. The email
-  Worker deploys with `npm run deploy` in `workers/email-in`. Both are production
-  deploys, run only with the owner's approval for that deploy. The release tool
-  names both and runs neither.
+- To release the CLI, change the version in `packages/npm/package.json`, include the matching changelog entry if the repository keeps one, and merge the checked revision. The release tool verifies a clean, current `main` with successful CI, checks the proposed version, builds from a fresh GitHub clone, and verifies the uploaded assets and the Homebrew tap. Follow the [release procedure](packages/npm/PUBLISHING.md). Owner approval applies to the specific release. npm publication is separately approved. Use the release tool for tags and releases.
+- Prepare the website from the intended revision and installation settings using the [hosting guide](hosting/README.md#public-sponsored-site). `scripts/publish-site.sh` builds and uploads the curated Pages package. The [mail Worker](workers/email-in/README.md) deploys independently. Obtain the owner’s approval for each production deployment.

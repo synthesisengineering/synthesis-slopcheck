@@ -1,49 +1,17 @@
-# Slopcheck Google Docs Add-on
+# Review a passage in Google Docs
 
-Apps Script project that adds a "Slopcheck" sidebar to Google Docs. The sidebar offers a one-click "Analyze this document" button using the hosted tier, with an optional BYOK panel for direct provider access (Anthropic / OpenAI / Google).
+This Apps Script add-on reads the selected text in a Google document, or the document body when there is no selection. It returns a written analysis in a sidebar. For the SlopCheck radar chart and a separate fact check, use the [web editor](https://tools.synthesiswriting.org/slopcheck/).
 
-## Files
+## Try the add-on with a test document
 
-- [`Code.gs`](Code.gs) — server-side Apps Script (menu, sidebar opener, document-text extractor, hosted-tier + BYOK callers)
-- [`sidebar.html`](sidebar.html) — sidebar UI (BYOK form, analyze button, result pane)
-- [`appsscript.json`](appsscript.json) — manifest: scopes, add-on metadata, homepage trigger
+1. Create an Editor add-on project in Google Apps Script. Copy [the server code](Code.gs), [the sidebar](sidebar.html) and [the manifest](appsscript.json) into the project, retaining their names. Open the manifest through project settings.
+2. Follow Google’s steps for an [Editor add-on test deployment](https://developers.google.com/workspace/add-ons/how-tos/testing-editor-addons). Select a test Google document, authorize the requested access and open that document through the test.
+3. In the add-on’s menu, choose **Open Slopcheck sidebar**. Select a fictional paragraph in the document. In the sidebar, choose a provider, enter its API key and choose **Analyze this document**. The reply appears below the button.
 
-## Deploy as a personal add-on (testing)
+Google Apps Script receives the selected text and, when supplied, the key you type in the sidebar. The script sends the text to the chosen provider using that key. The add-on does not write the submitted text, personal key or reply to an Apps Script property or to the document. The document itself remains in Google Docs. Your Google Workspace and provider data policies apply.
 
-1. Go to https://script.google.com and click **New project**.
-2. Project name: `Slopcheck`.
-3. In the file tree, create `Code.gs`, `sidebar.html`, and `appsscript.json` (use the gear icon to enable "Show appsscript.json"). Paste the contents of each file from this directory.
-4. **Deploy → Test deployments → Editor Add-on**. Pick a target document.
-5. Open the target document. Under **Extensions → Slopcheck (test) → Open Slopcheck sidebar**, click. The sidebar appears.
+## Offer an organization-funded reviewer
 
-## Deploy to the Google Workspace Marketplace (public)
+An operator who runs the [SlopCheck integrations proxy](../../functions/README.md) can set two **Script properties** in Apps Script project settings. Set `SLOPCHECK_HOSTED_URL` to the installation’s HTTPS integrations endpoint and `SLOPCHECK_INTERNAL_KEY` to its server credential. Restrict project edit access to trusted administrators. The sidebar then offers **Installation reviewer**. That option sends the passage through Apps Script to the installation’s proxy and model provider. A personal provider key is only needed for a direct-provider review. For a sponsored browser review available to the public, [open the editor](https://tools.synthesiswriting.org/slopcheck/).
 
-This is a multi-step Google review process. Plan for 1-3 weeks of review time.
-
-1. Complete the personal-add-on test deployment above.
-2. **Deploy → New deployment**, type `Editor Add-on`. Fill in the version description.
-3. In the Apps Script project, go to **Project Settings → Show "appsscript.json" manifest file** and confirm the scopes match what's needed.
-4. Create a Cloud project in https://console.cloud.google.com (required for Marketplace). Link the Apps Script project to it.
-5. In the Cloud project, enable the **Google Workspace Marketplace SDK**.
-6. Fill out the SDK Configuration: name, description, logo, support URL, terms of service URL, privacy policy URL. The privacy policy should point to the slopcheck repo's privacy section.
-7. Submit for OAuth verification (the `script.external_request` scope is sensitive; this is the longest review step).
-8. Once OAuth-verified, publish to the Marketplace.
-
-## What the add-on stores
-
-Nothing. The sidebar's BYOK fields are session-scoped (cleared when the sidebar closes). The Apps Script project uses Google Cloud's `UrlFetchApp` to call the slopcheck hosted-tier or the user's chosen provider directly. No data is persisted in any Apps Script property store.
-
-## Permissions
-
-- `documents.currentonly` — read the current document's text (no access to other documents).
-- `script.container.ui` — show the sidebar.
-- `script.external_request` — make HTTPS calls to the slopcheck hosted-tier endpoint and to provider APIs (BYOK mode).
-
-## Limits
-
-- 200,000-character document cap (same as the hosted-tier web cap). The sidebar errors clearly if the document exceeds this.
-- Hosted-tier rate limits apply per IP. BYOK mode has no slopcheck-side limits (just the user's provider quota).
-
-## License
-
-MIT. Open source: https://github.com/synthesisengineering/synthesis-slopcheck.
+The manifest requests access to the current document, its user interface and outbound HTTP requests. Distribution to other accounts is a separate Google Workspace publication decision. [Google’s publication guide](https://developers.google.com/workspace/marketplace/how-to-publish)

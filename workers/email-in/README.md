@@ -1,83 +1,18 @@
-# Slopcheck Email-In Worker
+# Review an email passage with Cloudflare Email Routing
 
-Cloudflare Email Worker that turns email into a slopcheck submission. A user forwards or composes a message to `check@<your-domain>`, the Worker analyzes the body via the hosted-tier Function, and replies to the sender with the structured analysis.
+An organization can assign an address on its own domain to this Worker. A writer puts a passage in the message body and sends it to that address. The Worker reads the plain-text body or converts the HTML body, requests a written analysis from the configured proxy and replies to the original sender. Put the words you want reviewed in the body. Attachments and subject-line commands are outside the reader’s input.
 
-## What you need first
+The email review discusses writing patterns, substance and possible revisions. For five ratings, a radar chart and an assessment against a source, use the [SlopCheck web editor](https://tools.synthesiswriting.org/slopcheck/).
 
-- A Cloudflare account with the `tools.synthesiswriting.org` domain (or whatever domain you intend to use).
-- Cloudflare Email Routing enabled on that domain. https://dash.cloudflare.com → Email → Email Routing → Enable.
-- The hosted-tier Pages Function already deployed (see `../../functions/README.md`). The email Worker calls it.
-- A KV namespace — share the one already created for the hosted tier (`slopcheck_hosted_tier`), or create a separate one.
+## Install and verify before enabling mail
 
-## One-time setup
+1. Set up Email Routing on the domain that will receive submissions. Prepare an [integrations proxy](../../functions/README.md) that your organization is authorized to use.
+2. From this directory run `npm ci` and `npm test`. The tests exercise MIME parsing, the reply format and a local proxy fixture. Receiving mail from an external mailbox requires a separate delivery test after deployment.
+3. In the Worker’s installation configuration, bind your KV namespace as `SLOPCHECK_KV`. Set a secret `SENDER_HASH_SALT` and a secret `INTERNAL_PROXY_KEY`. The latter must match the credential on your own Pages proxy. Set `SLOPCHECK_HOSTED_URL` to that service’s HTTPS integrations endpoint. Keep the organization’s settings and secret values out of the public checkout.
+4. Deploy to the intended Cloudflare Worker, then route an address on your domain to it. Send a short, fictional paragraph from a test mailbox. Verify that the sender receives a readable reply in the same thread. Record the operator and policies before giving the address to writers. [Cloudflare Email Workers](https://developers.cloudflare.com/email-routing/email-workers/)
 
-1. **Install dependencies and link KV.** From this directory:
+## What happens to the text and the count
 
-   ```sh
-   cd workers/email-in
-   npm install
-   ```
+The configured model provider receives the passage through the proxy. Email services carry the original and the reply. The Worker uses KV for a salted sender counter that expires after 25 hours. It admits up to ten messages per sender per UTC day and accepts a body of up to 200,000 characters. An admitted message can consume a slot even when its provider call fails. The proxy has its own usage controls.
 
-   In `wrangler.toml`, paste the KV namespace id (same one used by the hosted-tier Function).
-
-2. **Generate the sender-hash salt** and set it + the internal-proxy key as secrets:
-
-   ```sh
-   wrangler secret put SENDER_HASH_SALT
-   # Paste a 32-byte hex string (one-time generation, save to your password manager).
-
-   wrangler secret put INTERNAL_PROXY_KEY
-   # Paste a shared secret. Also set the same value on the hosted-tier Pages
-   # Function so the Function will accept the Worker's bypass of Turnstile.
-   ```
-
-3. **Configure the shared internal-proxy secret on both services.** The
-   hosted-tier Function already accepts `X-Internal-Proxy-Key` when it exactly
-   matches its `INTERNAL_PROXY_KEY` secret. Set the same secret on this Worker
-   and the Pages project. Keep `TURNSTILE_SECRET_KEY` enabled for web requests;
-   the matching internal key is the email Worker's alternative authentication.
-
-4. **Deploy the Worker:**
-
-   ```sh
-   wrangler deploy
-   ```
-
-5. **Add the email route in the Cloudflare dashboard.**
-   - Email Routing → Routes → Create address: `check@<your-domain>`.
-   - Action: Send to a Worker → pick `slopcheck-email-in`.
-   - Save.
-
-6. **Smoke test.** From any email client, send a short paragraph to `check@<your-domain>`. You should receive a slopcheck analysis reply within a minute.
-
-## Local tests
-
-Run `npm test` from `workers/email-in` after installing its declared dependencies.
-The test entry loads `test/register.mjs`, which maps `cloudflare:email` to an
-explicit local interface stand-in and blocks unmocked `fetch` calls. It does not
-run Cloudflare, send email, or establish DMARC/delivery acceptance. The tests
-parse raw MIME with the installed `postal-mime` dependency and exercise the real
-hosted Function locally at the 200,000-character content boundary. Node 26.8.2
-was used for this check; the setup uses Node's `registerHooks` API.
-
-## What the Worker stores
-
-- Nothing about the email body or response.
-- Only a hashed-sender daily counter (`email_rl:<hashed_sender>:<UTC date>`) in KV with a 90,000-sec TTL.
-- Cloudflare Email Routing keeps standard mail-flow metadata (sender, recipient, timestamp). That is outside this Worker's control; document it in the privacy section.
-
-## Limits applied
-
-- 10 messages per sender per UTC day (configurable via `PER_SENDER_DAILY_LIMIT` in the source).
-- Body capped at 200,000 characters (same as the hosted-tier web cap).
-- The email channel uses Claude Haiku 5.5.
-- Inherits the global daily community-budget kill switch from the hosted-tier Function.
-
-## What's intentionally NOT supported
-
-- Attachments (no parsing of PDFs, Word docs, etc.). Users paste content in the body.
-- Reply-all / cc handling. The Worker replies only to the original sender.
-- Subject-line directives (e.g. `subject: --model gpt-6-luna`). Email channel uses a single fixed model for simplicity.
-- HTML-rich replies. Plain-text only to maximize compatibility.
-
-These are explicit scope decisions, not bugs. Future enhancements only if user demand justifies.
+Check the email service’s and the model provider’s retention policies before sending unpublished material. The local [tests](test/email-handler.test.js) show what the Worker sends and stores inside its own code.

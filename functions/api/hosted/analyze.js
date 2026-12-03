@@ -1,23 +1,6 @@
-// Hosted-tier entry point — Cloudflare Pages Function at /api/hosted/analyze.
-//
-// This is the integrations proxy. Sponsored article reviews use /api/review. BYOK requests bypass this function
-// entirely and go directly from the browser to the LLM provider.
-//
-// Seven safety layers (matched to workers/hosted-tier-spec.md):
-//   L1. Provider-level monthly spend caps (set in provider dashboards)
-//   L2. This function is the only proxy; BYOK does not touch it
-//   L3. Per-IP daily rate limit via KV (hashed IP, TTL self-expires)
-//   L4. Global daily community budget kill switch via KV
-//   L5. Per-request input size cap
-//   L6. Tier-aware model allowlist (cost-efficient models only)
-//   L7. Cloudflare Turnstile bot resistance
-//
-// Privacy discipline:
-//   - No request body or response stored
-//   - No raw IPs stored — only HMAC-SHA256 hashes with rotating salt
-//   - No user accounts, no auth header, no email
-//   - KV keys self-expire on a daily TTL
-//   - Function source is open source; privacy claims are verifiable
+// Cloudflare Pages integrations proxy. For the journalist's sponsored article
+// review see /api/review. This handler checks the allowed model, input size,
+// caller admission and estimated daily budget. KV holds expiring usage counts.
 
 import { hashIp, utcDateKey } from "./_lib/ip-hash.js";
 import { verifyTurnstile } from "./_lib/turnstile.js";
@@ -34,7 +17,7 @@ export async function onRequestPost(context) {
   // Required bindings: KV namespace `SLOPCHECK_KV`, secrets `IP_HASH_SALT`,
   // `TURNSTILE_SECRET_KEY`, `SLOPCHECK_ANTHROPIC_KEY`, `SLOPCHECK_OPENAI_KEY`,
   // `SLOPCHECK_GOOGLE_KEY`. Env vars: `PER_IP_DAILY_LIMIT`, `GLOBAL_DAILY_BUDGET_USD`,
-  // `MAX_INPUT_CHARS`, `ALLOWED_MODELS` (comma-separated).
+  // `MAX_USER_CONTENT_CHARS`, `ALLOWED_MODELS` (comma-separated).
   if (!env.SLOPCHECK_KV) {
     return jsonResponse({ error: "Hosted tier KV binding missing." }, 500);
   }
@@ -89,7 +72,7 @@ export async function onRequestPost(context) {
     }
   }
 
-  // L6 — model allowlist.
+  // Enforce the installation's model allowlist.
   if (!allowedModels.includes(model)) {
     return jsonResponse(
       {
@@ -118,7 +101,7 @@ export async function onRequestPost(context) {
     );
   }
 
-  // L4 — kill switch and L3 — per-IP rate limit. Both keyed by UTC day.
+  // Daily budget stop and per-network counter. Both keyed by UTC day.
   const today = utcDateKey();
   const killSwitchKey = `killswitch:${today}`;
   const budgetKey = `budget:${today}`;
@@ -173,7 +156,7 @@ export async function onRequestPost(context) {
   const newBudget = budgetSoFar + costCents;
   await env.SLOPCHECK_KV.put(budgetKey, String(newBudget), { expirationTtl: TTL_SECONDS });
 
-  // L4 — flip the kill switch if budget hits 95% of ceiling.
+  // Stop additional requests when the estimate reaches the configured threshold.
   if (newBudget >= Math.round(globalDailyBudgetCents * 0.95)) {
     await env.SLOPCHECK_KV.put(killSwitchKey, "1", { expirationTtl: TTL_SECONDS });
   }

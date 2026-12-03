@@ -1,133 +1,56 @@
-# slopcheck CLI
+# Review writing from a terminal
 
-Command-line slop detection for journalists, editors, writers, and engineers. Applies the synthesis-engineering open-source slop detection methodology (synthesis-content-quality v4.0 + synthesis-fact-checking v2.0) to text content and prints a structured analysis.
+The SlopCheck CLI reads a file, standard input or a URL and prints a Markdown report on the writing. Its detailed analysis asks the model about substance, style patterns and possible revisions. Use the [web editor](https://tools.synthesiswriting.org/slopcheck/) for five passage-backed ratings and a separate comparison against your sources. For that review in an automated workflow, use the [self-hosted API](../hosting/MACHINE-REVIEW.md).
 
-## Review and manual setup
+## Install the released command
 
-Requires Python 3.9 or newer. The CLI is a single Python file using the standard library. Analysis fetches the current methodology from GitHub and sends content to your chosen model provider with your API key. It needs an internet connection; provider charges apply.
+Choose one method. The CLI requires Python 3.9 or newer. The npm package and Bun installation also require Node.js 18 or newer.
 
-Review [the source repository](https://github.com/synthesisengineering/synthesis-slopcheck), including `cli/slopcheck.py` and the package scripts. Record the exact commit you reviewed. A coding agent can inspect dependencies, network destinations, file writes and overwrite behavior, then propose setup for your approval. Source review does not require executing downloaded code.
-
-After approving the reviewed source, use it directly from the repository root:
-
-```sh
-python3 cli/slopcheck.py --help
-python3 cli/slopcheck.py --list-models
-```
-
-The examples below run from that same directory. They do not install a global command or change your agent configuration.
-
-To install the `slopcheck` command instead, use one of the published channels. This repository does not provide a pip distribution. Installing changes no agent settings and starts no services.
-
-```sh
-# Homebrew
+~~~sh
 brew install synthesisengineering/tap/slopcheck
+~~~
 
-# npm, or Bun 1.4.2 or newer (both need Node.js 18 or newer)
+~~~sh
 npm install -g @synthesiswork/slopcheck
+~~~
+
+~~~sh
 bun add -g @synthesiswork/slopcheck
+~~~
 
-# The release's own installer: checks the archive's SHA-256, then installs to ~/.local/bin
+~~~sh
 curl -fsSL https://github.com/synthesisengineering/synthesis-slopcheck/releases/latest/download/install.sh | sh
-```
+~~~
 
-## Quick start
+The release installer checks the archive’s SHA-256 and writes the command to `~/.local/bin`. Check the installed version’s options with `slopcheck --help` and its model choices with `slopcheck --list-models`. Both commands run without a key or provider call. The [release archive](https://github.com/synthesisengineering/synthesis-slopcheck/releases) and the website are published separately.
 
-Set your API key as an env var (BYOK):
+## Analyze a file
 
-```sh
-export ANTHROPIC_API_KEY=sk-ant-...
-# or
-export OPENAI_API_KEY=sk-...
-# or
-export GOOGLE_API_KEY=AIza...
-```
+Set the environment variable for the provider you intend to use. Anthropic uses `ANTHROPIC_API_KEY`, OpenAI uses `OPENAI_API_KEY`, and Google uses `GOOGLE_API_KEY`. Select the matching provider on the command line. These examples send the article to the selected provider, which can charge for the request.
 
-Analyze a file:
+~~~sh
+slopcheck --provider openai article.md --output analysis.md
+slopcheck --provider anthropic - < article.txt
+~~~
 
-```sh
-python3 cli/slopcheck.py article.md
-```
+The tool fetches the [public methodology](https://github.com/synthesisengineering/synthesis-skills/blob/main/tools/slop-detection/manifest.md) from GitHub and reads the draft as an article by default. Use `--mode full-response` when an assistant’s surrounding conversation is also part of what you want reviewed. A style resemblance in the resulting report is a model judgment. It cannot identify who wrote a passage.
 
-Analyze from stdin:
+## Preview an article with the source version
 
-```sh
-cat article.md | python3 cli/slopcheck.py
-pbpaste | python3 cli/slopcheck.py
-```
+From the root of this checkout, run the single Python script with Python 3.9 or newer. The 0.2.0 release has a different model list and does not offer `--preview`. In this checkout the preview reads text without contacting a reviewer. Give it a local file or a public article URL. A URL preview contacts the publisher. Check the headline and ending before submitting the saved text. If the page supplies only an extract or requires a login, use the text you can legitimately read.
 
-Analyze a URL (the CLI fetches the content first):
-
-```sh
-python3 cli/slopcheck.py https://example.com/article
-```
-
-Choose a specific model:
-
-```sh
-python3 cli/slopcheck.py --provider anthropic --model claude-opus-5-5 article.md
-python3 cli/slopcheck.py --provider openai --model gpt-6.2-sol article.md
-python3 cli/slopcheck.py --provider google --model gemini-4-hydrogen article.md
-```
-
-Save output to a file:
-
-```sh
-python3 cli/slopcheck.py article.md --output analysis.md
-```
-
-List available models:
-
-```sh
+~~~sh
+python3 cli/slopcheck.py --help
+python3 cli/slopcheck.py --preview article.md -o draft.txt
 python3 cli/slopcheck.py --list-models
-```
+~~~
 
-## Detector modes
+To review the saved text from this checkout, choose one of its listed models and set the matching provider variable.
 
-```sh
-# Artifact mode (default): the input is the produced artifact (an article, draft)
-python3 cli/slopcheck.py article.md
+~~~sh
+python3 cli/slopcheck.py --provider anthropic --model claude-sonnet-5-5 draft.txt
+python3 cli/slopcheck.py --provider openai --model gpt-6.2-sol draft.txt
+python3 cli/slopcheck.py --provider google --model gemini-4-hydrogen draft.txt
+~~~
 
-# Full-response mode: the input includes the LLM's conversational wrapper
-python3 cli/slopcheck.py --mode full-response chat-transcript.md
-```
-
-## Strategy
-
-The CLI uses the same orchestrator strategy as the web app:
-
-- **Single-pass** when the full methodology fits in the model's context (most modern models with 1M+ context).
-- **Multi-pass** when the combined methodology and article exceed the selected model’s input budget. Each pass reads a relevant subset of the methodology before the final analysis.
-
-The CLI tells you which strategy was selected.
-
-## Output
-
-The analysis follows the methodology's two-axis structure:
-
-- AI-provenance signals (Axis 1): which model-family patterns triggered, family attribution, ESL safe-harbor calibration, provenance confidence rating.
-- Slop-independence (Axis 2): substance and depth verdict.
-- Pattern catalog highlights.
-- Fact-check items (if the content has citations or quotes).
-- Top revision recommendations.
-- Overall verdict.
-
-Output is markdown. Pipe to any markdown renderer (`glow`, `mdcat`, etc.) or save with `--output`.
-
-## Privacy
-
-BYOK: your API key reads from your environment, runs once for the analysis, and is never written anywhere. The CLI sends your content directly to the provider you choose; no slopcheck server is involved at any point.
-
-The CLI fetches the skill files from `raw.githubusercontent.com/synthesisengineering/synthesis-skills` at the start of each run. The skill files are public open-source content; fetching them reveals nothing about you that is not already implied by running this tool.
-
-## Future work
-
-- pip-installable package.
-- Conversation chunking for very-large user content (>40K tokens on smaller-context models).
-- Cached skill download (avoid re-fetching across runs).
-- `--watch` mode that re-analyzes a file when it changes.
-- `--diff` mode that analyzes a draft and shows specific revision suggestions in a patch format.
-
-## License
-
-MIT.
+The CLI prints the report to standard output unless you choose an output file. Your file and any saved report remain on your machine. The provider receives the submitted text and review instructions. Consult its data policy before using unpublished material.

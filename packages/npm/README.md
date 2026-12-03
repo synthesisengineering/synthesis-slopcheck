@@ -1,22 +1,13 @@
-# SlopCheck CLI
+# SlopCheck CLI for npm and Bun
 
-Inspect writing quality with your chosen model provider. The package vendors the Python CLI. Bun consumes the same npm artifact.
+This package installs a command that reads writing from a file or standard input and returns a Markdown analysis. It contains a JavaScript launcher and the Python reviewer. It requires Node.js 18 or newer and Python 3.9 or newer.
 
-## Requirements
-
-Node.js 18 or newer and Python 3.9 or newer. Package installation runs no lifecycle scripts.
-
-```sh
+~~~sh
 npm install -g @synthesiswork/slopcheck
+slopcheck --help
 slopcheck --list-models
-```
+~~~
 
-`--list-models` performs no provider call.
+Bun can install the same artifact with `bun add -g @synthesiswork/slopcheck`. Checking the model list runs locally. To analyze a file, set the API key for the provider you chose and run, for example, `slopcheck --provider openai article.txt`. The reviewer retrieves its public instructions from GitHub and sends the draft to that provider. Provider charges and data policies apply.
 
-## Data and file access
-
-Analysis fetches methodology from GitHub and sends supplied content only to the model provider you choose, using your API key. Provider charges apply. An explicit output path writes the analysis to that file.
-
-The package is MIT licensed. Installation has no telemetry or tracking code; external distribution services observe normal network requests.
-
-Source: https://github.com/synthesisengineering/synthesis-slopcheck
+CLI releases and the website ship separately. To see five passage-backed ratings and a separate fact check without installing the CLI, [open the editor](https://tools.synthesiswriting.org/slopcheck/). [CLI instructions and release differences](https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/cli/README.md) · [MIT license](https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/LICENSE)
