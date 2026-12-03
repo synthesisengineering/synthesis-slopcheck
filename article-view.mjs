@@ -18,28 +18,28 @@ function svgNode(tag, attrs, text) {
   return node;
 }
 
-function ratingLabel(word, positions) {
+function ratingLabel(word) {
   const position = ratings.indexOf(word) + 1;
-  return positions && position ? word + " (" + position + "/3)" : word;
+  return position ? word + " (" + position + "/" + ratings.length + ")" : word;
 }
 
-function radar(profile, positions) {
+function radar(profile) {
   const figure=el("figure",null,"quality-chart");
-  const svg=svgNode("svg",{viewBox:"28 -4 344 226",role:"img","aria-labelledby":"radar-title radar-desc"});
+  const svg=svgNode("svg",{viewBox:"0 0 400 238",role:"img","aria-labelledby":"radar-title radar-desc"});
   svg.append(svgNode("title",{id:"radar-title"},"Writing quality profile"),svgNode("desc",{id:"radar-desc"},
-    profile.map(row=>row.label+" — "+ratingLabel(row.rating, positions)).join(". ")));
-  const center=[200,110], radius=62;
+    profile.map(row=>row.label+" — "+ratingLabel(row.rating)).join(". ")));
+  const center=[200,115], radius=70;
   const point=(index,level)=>{
     const angle=2*Math.PI*index/profile.length-Math.PI/2;
     return [center[0]+Math.cos(angle)*radius*level,center[1]+Math.sin(angle)*radius*level];
   };
   const path=points=>points.map(pair=>pair.join(",")).join(" ");
-  for (let level=1;level<=3;level++) svg.append(svgNode("polygon",{class:"radar-grid",points:path(profile.map((_,i)=>point(i,level/3)))}));
+  for (let level=1;level<=ratings.length;level++) svg.append(svgNode("polygon",{class:"radar-grid",points:path(profile.map((_,i)=>point(i,level/ratings.length)))}));
   const points=profile.map((row,i)=>{
     const [x,y]=point(i,1);
     svg.append(svgNode("line",{class:"radar-grid",x1:center[0],y1:center[1],x2:x,y2:y}));
     const rank=ratings.indexOf(row.rating);
-    return rank<0 ? null : point(i,(rank+1)/3);
+    return rank<0 ? null : point(i,(rank+1)/ratings.length);
   });
   if (points.every(Boolean)) svg.append(svgNode("polygon",{class:"radar-profile",points:path(points)}));
   // Gaps represent unassessed dimensions. Drawing through the center would imply zero.
@@ -47,16 +47,19 @@ function radar(profile, positions) {
     const next=points[(i+1)%points.length];
     if(p && next) svg.append(svgNode("line",{class:"radar-edge",x1:p[0],y1:p[1],x2:next[0],y2:next[1]}));
   });
-  const labels=[[200,15,"middle"],[274,86,"start"],[247,193,"middle"],[152,193,"middle"],[126,86,"end"]];
+  const labels=[[200,16,"middle"],[291,81,"start"],[263,208,"middle"],[137,208,"middle"],[109,81,"end"]];
   profile.forEach((row,i)=>{
     const p=points[i];
-    if(p) svg.append(svgNode("circle",{class:"radar-dot",cx:p[0],cy:p[1],r:3.6}));
+    if (p) {
+      svg.append(svgNode("circle",{class:"radar-hit","data-axis":row.id,cx:p[0],cy:p[1],r:10}));
+      svg.append(svgNode("circle",{class:"radar-dot","data-axis":row.id,cx:p[0],cy:p[1],r:3.6}));
+    }
     const [x,y,anchor]=labels[i];
     svg.append(svgNode("text",{class:"radar-label",x,y,"text-anchor":anchor},row.label));
-    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? ratingLabel(row.rating, positions) : "Unrated"));
+    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? ratingLabel(row.rating) : "Unrated"));
   });
   const gaps=profile.filter(r=>!ratings.includes(r.rating));
-  const caption=["Rings from the center outward: Limited, Mixed, Strong.",...gaps.map(r=>r.label+" — "+r.rating+".")];
+  const caption=["Each spoke is one quality. Farther out means a stronger reading.",...gaps.map(r=>r.label+" — "+r.rating+".")];
   figure.append(svg,el("figcaption",caption.join(" ")));
   return figure;
 }
@@ -71,71 +74,102 @@ function findPassage(textarea, passage) {
 
 function quality(reading, textarea, openFact) {
   const {profile, genre} = reading;
-  const box=el("details",null,"review-profile review-section"); box.open=true;
-  box.append(el("summary","Quality profile"));
-  const formats=el("div",null,"review-formats");
-  formats.setAttribute("role","group"); formats.setAttribute("aria-label","Quality profile format");
-  const text=button("Ratings"), chart=button("Radar chart");
-  const rows=el("div",null,"quality-rows");
-  const labels = [];
-  const details = new Map();
-  for (const row of profile) {
-    const detail=el("details",null,"quality-row");
-    const heading=el("summary");
-    const word = el("span",row.rating,"quality-word");
-    labels.push(word);
-    details.set(row.id, detail);
-    heading.append(el("span",row.label),word);
-    const quote=el("blockquote",null,"quality-quote"); quote.append(el("mark",row.quote));
-    const jump=button("Find in draft","link-button");
-    jump.addEventListener("click",()=>findPassage(textarea,row));
-    if (reading.paragraphCount > 1) detail.append(heading, el("small","Paragraph " + row.paragraph,"passage-location"));
-    else detail.append(heading);
-    detail.append(quote,el("p",row.reason),jump);
-    if (row.relatedFact) {
-      const verification = button("Review this claim in Fact check","link-button");
-      verification.addEventListener("click",()=>openFact(row.relatedFact));
-      detail.append(verification);
+  const box = el("details", null, "review-profile review-section");
+  box.open = true;
+  box.append(el("summary", "Quality profile"));
+  const intro = el("p", "Select a quality on the chart to see its passage and what you could change or keep.", "profile-intro-copy");
+  const overview = el("div", null, "profile-overview");
+  const chart = radar(profile);
+  const rows = el("div", null, "quality-rows");
+  rows.setAttribute("role", "group");
+  rows.setAttribute("aria-label", "Five writing ratings");
+
+  const evidence = el("section", null, "quality-evidence");
+  evidence.id = "quality-evidence";
+  evidence.setAttribute("aria-label", "Passage behind the rating");
+  const selected = el("h4");
+  selected.setAttribute("aria-live", "polite");
+  const question = el("p", null, "quality-question");
+  const quote = el("blockquote", null, "quality-quote");
+  const mark = el("mark");
+  quote.append(mark);
+  const reason = el("p", null, "quality-reason");
+  const action = el("p", null, "quality-action");
+  const controls = el("div", null, "quality-controls");
+  evidence.append(selected, question, quote, reason, action, controls);
+
+  const buttons = new Map();
+  function select(row, first = false) {
+    for (const [id, control] of buttons) control.setAttribute("aria-pressed", String(id === row.id));
+    for (const dot of chart.querySelectorAll(".radar-dot")) {
+      dot.classList.toggle("selected", dot.dataset.axis === row.id);
     }
-    rows.append(detail);
+    selected.textContent = (first ? "Start here · " : "") + row.label + " · Paragraph " + row.paragraph;
+    question.textContent = row.question;
+    mark.textContent = row.quote;
+    reason.textContent = row.reason;
+    const rank = ratings.indexOf(row.rating);
+    const prompt = row.nextStep || (rank < 0 ? "What other reporting or passage would help you judge this?" :
+      rank >= 3 ? "What would your reader lose if you cut these words?" : "What would help your reader follow this passage?");
+    const label = !row.nextStep ? "Ask yourself" : rank < 0 ? "What would help" : rank >= 3 ? "Worth keeping" : "An edit to consider";
+    action.replaceChildren(el("strong", label + ". "), document.createTextNode(prompt));
+    const edit = button("Edit in draft", "link-button");
+    edit.addEventListener("click", () => findPassage(textarea, row));
+    const keep = button("", "link-button");
+    function showDecision() {
+      keep.textContent = row.kept ? "Wording kept" : "Keep this wording";
+      keep.setAttribute("aria-pressed", String(!!row.kept));
+    }
+    keep.addEventListener("click", () => {
+      row.kept = !row.kept;
+      showDecision();
+    });
+    showDecision();
+    controls.replaceChildren(edit, keep);
+    if (row.relatedFact) {
+      const check = button("Review this claim in Fact check", "link-button");
+      check.addEventListener("click", () => openFact(row.relatedFact));
+      controls.append(check);
+    }
   }
-  const scale = el("label", null, "scale-switch");
-  const positions = el("input"); positions.type = "checkbox";
-  scale.append(positions, " Show scale positions");
-  let shape=radar(profile, false);
-  positions.addEventListener("change", () => {
-    profile.forEach((row, i) => { labels[i].textContent = ratingLabel(row.rating, positions.checked); });
-    const updated = radar(profile, positions.checked);
-    updated.hidden = shape.hidden;
-    shape.replaceWith(updated);
-    shape = updated;
+  for (const row of profile) {
+    const control = button("", "quality-row");
+    control.dataset.axis = row.id;
+    control.setAttribute("aria-controls", evidence.id);
+    control.append(el("span", row.label), el("span", ratingLabel(row.rating), "quality-word"));
+    control.addEventListener("click", () => select(row));
+    buttons.set(row.id, control);
+    rows.append(control);
+  }
+  // The chart labels are real buttons. The same five choices work by touch, mouse and keyboard.
+  const surface = el("div", null, "chart-with-ratings");
+  const svg = chart.querySelector("svg");
+  chart.prepend(surface);
+  surface.append(svg, rows);
+  svg.addEventListener("click", event => {
+    const id = event.target.closest("[data-axis]")?.getAttribute("data-axis");
+    if (id && buttons.has(id)) {
+      buttons.get(id).focus({preventScroll:true});
+      buttons.get(id).click();
+    }
   });
-  function select(useChart) {
-    text.setAttribute("aria-pressed",String(!useChart)); chart.setAttribute("aria-pressed",String(useChart));
-    rows.hidden=useChart; shape.hidden=!useChart;
-  }
-  text.addEventListener("click",()=>select(false)); chart.addEventListener("click",()=>select(true));
-  formats.append(text,chart,scale);
+  overview.append(chart, evidence);
   const guide = genreGuides[genre];
   const purpose = el("details", null, "genre-guide");
   purpose.append(el("summary", "Reading as " + genre.toLowerCase()), el("p", guide.question));
-  const priorities = el("p", "Start with ");
-  [guide.first, guide.next].forEach((id, i) => {
-    if (i) priorities.append(" and ");
-    const row = profile.find(item => item.id === id);
-    const show = button(row.label, "link-button");
-    show.addEventListener("click", () => {
-      select(false);
-      const detail = details.get(id);
-      detail.open = true;
-      detail.querySelector("summary").focus();
-    });
-    priorities.append(show);
-  });
-  priorities.append(". Each rating has its own evidence.");
-  purpose.append(priorities);
-  box.append(purpose, formats, rows, shape);
-  select(false);
+  const more = el("a", "What the five ratings mean");
+  more.href = "quality-profile.html#rings";
+  more.target = "_blank";
+  more.rel = "noopener";
+  purpose.append(more);
+
+  // Show a practical revision first. Article type breaks ties. Unrated qualities have no plotted position.
+  const ordered = [guide.first, guide.next, ...profile.map(row => row.id)];
+  const priorities = [...new Set(ordered)].map(id => profile.find(row => row.id === id));
+  const first = ["Limited", "Developing", "Mixed", "Insufficient evidence", "Standout", "Strong", "Not applicable"]
+    .map(label => priorities.find(row => row.rating === label)).find(Boolean);
+  select(first, true);
+  box.append(intro, overview, purpose);
   return box;
 }
 
@@ -180,8 +214,8 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
   const profile=quality(reading,textarea,openFact);
   const structure = reading.structure && structureNote(reading.structure, textarea);
   if (structure) structure.open = expandStructure;
-  const scopeLine = el("p", reading.paragraphCount === 1 ? "1 paragraph submitted" :
-    "All " + reading.paragraphCount + " submitted paragraphs included in the reading", "reading-scope");
+  const scopeLine = el("p", reading.paragraphCount === 1 ? "Review covers one paragraph." :
+    "Review covers all " + reading.paragraphCount + " paragraphs.", "reading-scope");
   const facts=el("details",null,"review-section fact-panel");
   const summary=el("summary"), status=el("span",null,"fact-status");
   summary.append(el("span","Fact check")," ",status);
@@ -240,14 +274,14 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
     onDecision:updateFacts,onEdit:()=>{
       if (manual) manual.open = false;
       structure?.remove();
+      for (const row of reading.profile) row.kept = false;
       scopeLine.textContent = "These notes refer to the submitted version.";
       profile.replaceChildren(el("summary","Quality profile"),el("p","The draft has changed. Review it again for current ratings."));
       profile.open=true;
       updateFacts(); onEdit();
     }});
   updateFacts();
-  container.append(scopeLine, facts);
+  container.append(scopeLine, facts, profile);
   if (structure) container.append(structure);
-  container.append(profile);
   if(reading.findings.length) container.append(title,notes);
 }

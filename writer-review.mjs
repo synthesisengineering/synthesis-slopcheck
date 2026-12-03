@@ -163,7 +163,7 @@ function viewpointNotes(draftLines, suggestions, recordLines, sourceName) {
 function factualQuestion(passage, hasRecord) {
   return { ...passage, original: passage.quote, kind: "fact-to-check", title: "Fact to check", decision: "open",
     reason: hasRecord ? "Compare this claim with the reporting record before changing the draft."
-      : "To check this claim, add a source under Compare with a reporting record." };
+      : "To check this claim, choose Add a source to check facts and paste the relevant lines from your notice, interview or other record." };
 }
 
 // A reviewer can check the underlying figures yet skip the lead's comparison.
@@ -495,6 +495,9 @@ export function editorialRecord(reading) {
     factCheckIncomplete: reading.factCheckIncomplete,
     sourceName: reading.sourceName, takeaway: reading.takeaway, omitted: reading.omitted,
     unmatchedEvidence: reading.unmatchedEvidence, reportedMiss: reading.reportedMiss || "",
+    keptWording: reading.profile?.filter(row => row.kept).map(row => ({
+      dimension:row.label, paragraph:row.paragraph, reviewedQuote:row.quote,
+    })),
     findings: reading.findings.map(note => {
       const current = currentFinding(note);
       const edited = note.decision === "edited";

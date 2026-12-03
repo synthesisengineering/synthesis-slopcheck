@@ -25,21 +25,25 @@
   <main id="main" class="guide-main faq">
     <div class="lesson-title">
       <h1>SlopCheck FAQ</h1>
-      <p class="lead">What a review can tell you, what it takes to check a claim, and where other editorial tools can help.</p>
+      <p class="lead">SlopCheck is an AI tool for reviewing an article before you publish it. It shows which words led to each judgment so you can decide what to change or keep.</p>
     </div>
+    <section aria-labelledby="first-review">
+      <h2 id="first-review">What do I paste, and what will I see?</h2>
+      <p>Paste your article and choose <strong>Review my draft</strong>. The public editor covers the AI review up to its daily limit. You can use it without an account or a personal API key. You’ll see five writing ratings, a chart and a passage already open. To try that experience before sharing any writing, <a href="article-example.html">open the fictional library story</a>.</p>
+      <p>If a claim comes from a notice, interview or meeting record, you can also paste the relevant lines as a source. Open <strong>Fact check</strong> to compare the words yourself. A review without a source can point out claims that still need checking.</p>
+    </section>
     <section aria-labelledby="quality">
       <h2 id="quality">What does SlopCheck mean by quality?</h2>
       <p>A good service story tells someone which library door will be open on Thursday. A good feature might follow the librarian who moved the atlases when rain came through the roof. Each gives the reader something different. SlopCheck looks for the words that do that work. If it flags a passage, you can read its reason and decide whether an edit would help.</p>
     </section>
     <section aria-labelledby="overall-score">
       <h2 id="overall-score">Why doesn’t SlopCheck give a story a single overall score?</h2>
-      <p>A story can have an ending worth keeping and a lead that gives readers the wrong idea. In our library feature, the brass key the librarian puts away at six comes back out just before eight. Keep that ending. The lead says longer hours brought twice as many people. The gate logged 12 entries in one hour and 24 over three. A reader who left and came back counted twice. Revise the lead to say what the gate counted. <a href="article-example.html">Read the feature and its gate log</a>.</p>
-      <p>We considered three ways to calculate a composite score. We could average the five ratings equally, give some dimensions more weight every time, or change their weights by genre. In all three, a more engaging ending could raise the grade while the lead still gave the wrong impression. Changing the weights by genre would also give the same grade different meanings in a feature and a service guide. The kind of story guides which dimensions you look at first. You can open each rating and judge the passage for yourself.</p>
+      <p>A story can have an ending worth keeping and an opening that gives readers the wrong idea. In our library feature, the brass key the librarian puts away at six comes back out just before eight. Keep that ending. The opening says longer hours brought twice as many people. The gate logged 12 entries in one hour and 24 over three. A reader who left and came back counted twice. Revise the opening to say what the gate counted. <a href="article-example.html">Read the feature and its gate log</a>.</p>
+      <p>We considered three ways to calculate a composite score. We could average the five ratings equally, give some dimensions more weight every time, or change their weights by genre. In all three, a more engaging ending could raise the grade while the lead still gave the wrong impression. Changing the weights by genre would also give the same grade different meanings in a feature and a service guide. The kind of story helps us choose which passage to open first. You can open each rating and judge the passage for yourself.</p>
     </section>
     <section aria-labelledby="profile">
       <h2 id="profile">How do I read the five ratings?</h2>
-      <p>Reader value, contribution, specificity, clarity and engagement each have a word rating. Open a rating to see the passage and its reason. The radar chart shows their pattern. A clear story can still give the wrong closing time, so the fact check has its own result. Add a named source to compare what the draft says with what the record supports.</p>
-      <p>SlopCheck is available under the <a href="LICENSE">MIT license</a>. An organization can run its own copy and supply its own model key. On a sponsored site, a reporter can paste an article without installing software or providing a key.</p>
+      <p>Reader value asks what someone takes away. Contribution asks what the writer adds. Specificity looks at the details, clarity at how easily someone can follow the story, and engagement at what holds their attention. Each has its own passage. Choose <strong>Edit in draft</strong> to select those words or <strong>Keep this wording</strong> to record an editorial choice. Checking whether the source supports a claim is a separate decision.</p>
       <p><a href="quality-profile.html">Explore the five dimensions</a> or <a href="tutorial.html#practice">try the ratings and chart with a saved review</a>.</p>
     </section>
     <section aria-labelledby="whole-article">
@@ -49,12 +53,12 @@
       <p>The sponsored web review accepts up to 48,000 characters across the draft, the record and its name. If they exceed the limit, the editor asks you to choose an excerpt before it submits anything.</p>
     </section>
     <section aria-labelledby="scores">
-      <h2 id="scores">Can I see a number beside each word rating?</h2>
-      <p>Choose <strong>Show scale positions</strong> to see Limited (1/3), Mixed (2/3) and Strong (3/3). The numbers show the order of the three rings on the radar chart. Not applicable and Insufficient evidence have no number. <a href="quality-profile.html">See how to read the scale and chart</a>.</p>
+      <h2 id="scores">What does Strong (4/5) mean?</h2>
+      <p>Strong (4/5) means the writing consistently helps its reader on that dimension. Standout (5/5) also points to a particular choice worth protecting. The other levels are Limited (1/5), Developing (2/5) and Mixed (3/5). The number gives each judgment its place on the scale. A 4 tells you which description fits that quality. Factual accuracy has its own review. If a judgment would be unfair or the passage gives too little evidence, the review explains why and leaves that point blank. <a href="quality-profile.html#rings">See an example of each level</a>.</p>
     </section>
     <section aria-labelledby="privacy">
       <h2 id="privacy">Where does my draft go?</h2>
-      <p>When you submit a hosted review, the site sends the draft and any reporting record to the provider named in the editor. SlopCheck discards the draft and reply after the request. The provider’s own data policies apply. The tutorial uses a saved example in your browser. <a href="index.html#draft-privacy">Read the editor’s privacy note</a>.</p>
+      <p>When you choose Review my draft, the website sends your article and any source you added to the AI service named beside the button. SlopCheck discards the draft and reply after the request. That service’s own data policies apply. The tutorial uses a saved example in your browser. <a href="index.html#draft-privacy">Read the editor’s privacy note</a>.</p>
     </section>
     <section aria-labelledby="authorship">
       <h2 id="authorship">Why judge the writing itself? What about AI detection?</h2>
@@ -90,7 +94,7 @@
     <section aria-labelledby="fact-check">
       <h2 id="fact-check">What can a fact check establish?</h2>
       <blockquote>The library closes at six, but the steward thinks it should stay open later.</blockquote>
-      <p>The posted hours can support the first clause. For the second, the reporting question is whether the steward expressed that view. Compare the attribution with your interview notes. The steward is entitled to want later hours. If all you have is the schedule, the attribution stays open.</p>
+      <p>The posted hours can support the first clause. For the second, the reporting question is whether the steward expressed that view. Compare the attribution with your interview notes. The steward is entitled to want later hours. If all you have is the schedule, you still need your interview notes to establish who expressed that opinion.</p>
       <p>The review shows the passage from the record you supplied so you can check that the place and date match. A missing record leaves a question for the reporter. You decide what goes into the story. <a href="index.html#content=The%20library%20closes%20at%20six%2C%20but%20the%20steward%20thinks%20it%20should%20stay%20open%20later.">Try the library passage</a></p>
     </section>
     <section aria-labelledby="open-source">

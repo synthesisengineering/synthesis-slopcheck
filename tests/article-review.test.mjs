@@ -20,6 +20,35 @@ function reply() {
 const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
 const guideFacts = JSON.parse(readFileSync(new URL("./footbridge-facts.json", import.meta.url), "utf8"));
 
+test("five editorial levels preserve distinct passage decisions", async () => {
+  const sample = reply();
+  const labels = ["Limited", "Developing", "Mixed", "Strong", "Standout"];
+  sample.profile.forEach((row, i) => {
+    row.rating = labels[i];
+    row.nextStep = "Keep the detail about the mail on the second boat.";
+  });
+  const reading = await readArticle({draft, source}, request => {
+    for (const label of labels) assert.ok(request.systemPrompt.includes(label));
+    return JSON.stringify(sample);
+  });
+  assert.deepEqual(reading.profile.map(row => row.rating), labels);
+  assert.deepEqual(reading.profile.map(row => row.nextStep), sample.profile.map(row => row.nextStep));
+  reading.profile[0].kept = true;
+  assert.deepEqual(editorialRecord(reading).keptWording, [{dimension:"Reader value",paragraph:2,reviewedQuote:"carried the mail"}]);
+});
+
+test("a written rating can repeat its matching position but cannot contradict it", async () => {
+  const sample = reply();
+  const read = () => readArticle({draft, source}, () => JSON.stringify(sample));
+  sample.profile[0].rating = "5 of 5, Standout";
+  sample.profile[1].rating = "Developing (2/5)";
+  assert.deepEqual((await read()).profile.slice(0, 2).map(row => row.rating), ["Standout", "Developing"]);
+  sample.profile[1].rating = "Strong (2/5)";
+  await assert.rejects(read());
+  sample.profile[1].rating = "Not applicable (1/5)";
+  await assert.rejects(read());
+});
+
 test("the five keyed model ratings are read in rubric order and a conflicting or absent axis fails", async () => {
   const original = reply();
   const indexed = Object.fromEntries(original.profile.toReversed().map(row=>[row.id,row]));
