@@ -14,7 +14,7 @@ const assets = new Set(["index.html","faq.html","about.html","tutorial.html","ar
   "evaluation/recordings/library-after.json","developers.html","draft-intake.mjs","page-capture.mjs"]);
 const headersFile = await readFile(new URL("../_headers",import.meta.url),"utf8");
 const headers = Object.fromEntries(headersFile.split("\n").filter(line=>line.startsWith("  ")).map(line=>{
-  const at=line.indexOf(":"); return [line.slice(0,at).trim(),line.slice(at+1).trim()];
+  const at=line.indexOf(":"); return [line.slice(0,at).trim().toLowerCase(),line.slice(at+1).trim()];
 }));
 const localModel = process.env.SLOPCHECK_LOCAL_MODEL;
 const settings = localModel ? {label:"the local model", provider:"ollama", model:localModel, revision:process.env.SLOPCHECK_REVIEW_REVISION, generate:async(job, signal)=>{
@@ -47,10 +47,28 @@ if (token !== undefined) {
     reviewer:reviewerIdentity(settings),
     generate:(job,signal) => generateReading(settings,job,signal)});
 }
+const authConfigured=Object.keys(process.env).some(key=>key==="SLOPCHECK_IAP_AUDIENCE" || (key.startsWith("SLOPCHECK_AUTH_") && key!=="SLOPCHECK_AUTH_MODE"));
+const auth=authConfigured || (process.env.SLOPCHECK_AUTH_MODE ?? "off")!=="off"
+  ? (await import("./google-access.mjs")).googleAccess(process.env) : null;
+
+async function send(res,response) {
+  const outgoing={...headers,...Object.fromEntries(response.headers)};
+  const cookies=response.headers.getSetCookie();
+  if (cookies.length) outgoing["set-cookie"]=cookies;
+  res.writeHead(response.status,outgoing);
+  res.end(Buffer.from(await response.arrayBuffer()));
+}
+
 const server=createServer(async (req,res)=>{
   try {
     const path = new URL(req.url, "http://localhost").pathname;
     let response;
+    if (auth && path!=="/healthz" && !(machine && path.startsWith("/v1/"))) {
+      const isPage=path==="/" || (path.endsWith(".html") && assets.has(path.slice(1)));
+      const decision=await auth.check(req,path,isPage);
+      if (decision) return await send(res,decision);
+      res.setHeader("Cache-Control","private, no-store");
+    }
     if (path === "/api/import") {
       const { importNodeArticle } = await import("../article-input/node.mjs");
       await importNodeArticle(req,res);
@@ -80,11 +98,14 @@ const server=createServer(async (req,res)=>{
       else if (!["HEAD","GET"].includes(req.method)) response=json({error:"Use GET."},405);
       else {
         const mime=file.endsWith(".html") ? "text/html" : file.endsWith(".css") ? "text/css" : file.endsWith(".json") ? "application/json" : file.endsWith(".js") || file.endsWith(".mjs") ? "text/javascript" : "text/plain";
-        response=new Response(req.method==="HEAD"?null:await readFile(new URL("../"+file,import.meta.url)),{headers:{"Content-Type":mime+"; charset=utf-8"}});
+        let content=req.method==="HEAD"?null:await readFile(new URL("../"+file,import.meta.url));
+        if (content && file==="index.html" && auth?.mode==="google") {
+          content=content.toString("utf8").replace("</nav>",'<form action="/auth/logout" method="post"><button class="link-button" type="submit">Sign out</button></form></nav>');
+        }
+        response=new Response(content,{headers:{"Content-Type":mime+"; charset=utf-8"}});
       }
     }
-    res.writeHead(response.status,{...headers,...Object.fromEntries(response.headers)});
-    res.end(Buffer.from(await response.arrayBuffer()));
+    await send(res,response);
   } catch { if (!res.headersSent) res.writeHead(500); res.end(); }
 });
 server.listen(Number(process.env.PORT || 8080), localModel ? "127.0.0.1" : "0.0.0.0", () => {

@@ -16,6 +16,31 @@ Operators can read daily totals with `SELECT scope, day, used FROM review_quota 
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
+## Optional Google sign-in
+
+A self-hosted editor can admit selected Google accounts, everyone in selected Google Workspace domains, or the people admitted by an installation’s existing access policy. The default `SLOPCHECK_AUTH_MODE=off` uses the existing hosting configuration. These settings apply to the Node server in this image. The public website requires no visitor account.
+
+### A Google sign-in button on your own installation
+
+1. Give the service an HTTPS origin, such as `https://editor.example.org`. Create a Google OAuth web client. Register that origin as an authorized JavaScript origin and register `https://editor.example.org/auth/google` as an exact authorized redirect URI. Follow [Google’s web client setup](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
+2. Set `SLOPCHECK_AUTH_MODE=google`, `SLOPCHECK_AUTH_ORIGIN` to that origin and `SLOPCHECK_AUTH_CLIENT_ID` to the web client ID. The sign-in button requests identity only. It asks for no access to mail, files or other Google services. Supply a shared 32-byte base64url key as `SLOPCHECK_AUTH_SESSION_SECRET` from the installation’s secret store. All replicas use the same key. Rotating it signs existing browser sessions out.
+3. Set `SLOPCHECK_AUTH_ALLOWED_EMAILS` to comma-separated exact accounts, `SLOPCHECK_AUTH_ALLOWED_DOMAINS` to comma-separated exact Workspace domains, or both. A verified identity that matches either list qualifies. The domain check uses Google’s signed hosted-domain claim. For example, an account using a secondary email domain may belong to a different hosted domain. Check what Google issues for the accounts you intend to admit. For a single account the native sign-in accepts a managed Google Workspace address or a verified Gmail address.
+4. Open the editor and choose **Sign in with Google**. After a successful sign-in the reader returns to the page they requested. The encrypted, host-only browser session expires within an hour and the allowed list is checked on each request. The editor’s **Sign out** button ends that browser session. Operator-funded reviews use the installation’s server-held provider credential. [Google’s identity-token verification guidance](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token)
+
+### An installation already using Google Identity-Aware Proxy
+
+Set `SLOPCHECK_AUTH_MODE=iap` and `SLOPCHECK_IAP_AUDIENCE` to the exact signed-header audience of the protected service. The server verifies Google’s signed assertion for that service. The user signs in at the proxy once. Apply at least one allowed account, hosted domain or installation policy. Keep the platform’s access rules on all routes to the service. [Google’s signed-header configuration](https://docs.cloud.google.com/iap/docs/signed-headers-howto)
+
+To use an existing access list, configure `SLOPCHECK_AUTH_POLICY_URL` with the HTTPS address of your trusted policy service. For every protected browser request SlopCheck sends a GET carrying the verified `X-Goog-IAP-JWT-Assertion` to that fixed address. The policy receives an identity assertion only. SlopCheck sends none of the article, browser cookies or model credentials. The policy service can verify the assertion and consult its own active-account, domain or block records.
+
+| Policy response | What the editor receives |
+| --- | --- |
+| HTTP 204, or HTTP 200 and JSON `{"allowed":true}` | Access, subject to any local allowlists |
+| HTTP 401, HTTP 403, or HTTP 200 and JSON `{"allowed":false}` | Access denied |
+| Timeout, redirect, unreadable response or service error | Access temporarily unavailable |
+
+An operator can use a policy on its own or require both the policy and a local allowlist match. Changes to a policy take effect on the next request. The application protects the editor, page assets, link import and sponsored article reviews. The readiness endpoint `/healthz` makes no provider call. The separately enabled machine API requires its own operator-issued bearer token.
+
 ## Self-hosted review API and agent tools
 
 A publishing system can submit its original article text and reporting directly to this installation. A model-evaluation team can submit anonymous draft IDs under the same assignment and reviewer configuration. The [API reference and operator guide](MACHINE-REVIEW.md) covers credentials, validated responses, persistent retries and the MCP tools. The [OpenAPI definition](schema/openapi.json) and [result schema](schema/review-result.json) are included with the source.
