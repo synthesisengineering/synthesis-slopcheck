@@ -1,0 +1,142 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "SlopCheck self-hosted editorial review",
+    "version": "1.0",
+    "description": "Only an operator-enabled installation exposes this contract. The bearer credential authenticates the calling application; the operator configures the reviewing model."
+  },
+  "security": [
+    {
+      "operator": []
+    }
+  ],
+  "paths": {
+    "/v1/reviews/meta": {
+      "get": {
+        "operationId": "getReviewConfiguration",
+        "description": "Read the model, settings and configuration fingerprint before submitting drafts.",
+        "responses": {
+          "200": {
+            "description": "Active reviewer configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "review-meta.json"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
+    "/v1/reviews": {
+      "post": {
+        "operationId": "reviewArticle",
+        "description": "Review one draft. Use the same Idempotency-Key to retrieve a finished result after a lost response.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "description": "Opaque operation identifier for replay or recovery. Use a new key only for a deliberately new review.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._:-]{1,200}$"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-SlopCheck-Review-Fingerprint",
+            "required": false,
+            "description": "Fail before contacting the provider if this fingerprint no longer identifies the active reviewer configuration.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "review-input.json"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Validated editorial and source readings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "review-result.json"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "405": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "$ref": "#/components/responses/Error"
+          },
+          "412": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "415": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error"
+          },
+          "502": {
+            "$ref": "#/components/responses/Error"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "operator": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "responses": {
+      "Error": {
+        "description": "Machine-actionable error. The attempt field records whether the provider might already have received this review.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "review-error.json"
+            }
+          }
+        }
+      }
+    }
+  }
+}

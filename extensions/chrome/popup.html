@@ -8,12 +8,12 @@
 <body>
   <header>
     <h1>Slopcheck</h1>
-    <p class="tagline">Slop detection, not just AI detection.</p>
+    <p class="tagline">Bring an article or a passage into the editor.</p>
   </header>
 
   <main>
-    <button type="button" id="check-page" class="primary-button">Slopcheck this page</button>
-    <button type="button" id="check-selection" class="secondary-button">Slopcheck my selection</button>
+    <button type="button" id="check-page" class="primary-button">Preview this article</button>
+    <button type="button" id="check-selection" class="secondary-button">Review my selection</button>
 
     <details>
       <summary>Or paste text</summary>
@@ -21,9 +21,10 @@
       <button type="button" id="check-paste" class="secondary-button">Slopcheck this text</button>
     </details>
 
+    <p id="capture-status" role="status"></p>
     <p class="info">
       Opens the open source web app at <code>tools.synthesiswriting.org/slopcheck</code>.
-      Use BYOK or the hosted tier from there. This extension stores nothing.
+      You can check or edit the text before choosing Review my draft.
     </p>
   </main>
 

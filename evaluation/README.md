@@ -1,0 +1,95 @@
+# Compare whole articles on your own installation
+
+A SlopCheck run keeps the five writing qualities separate and records the exact words behind each judgment. Give every writing model the same assignment and reporting record. An independent reviewer reads each draft. Editors can inspect the anonymous prose and record their own passage judgments before seeing that review.
+
+The batch runner needs Node.js 22.13 or later (including the built-in SQLite module). Run the following from the repository root.
+
+## Try two drafts without a key
+
+```sh
+node evaluation/batch.mjs demo --out library-worked
+```
+
+Open `library-worked/blind-report.html`. The two complete versions of “Thursday after six” differ in the lead. The first attributes twice as many people to longer hours. The revision reports 12 gate entries in one hour and 24 in three. Both end with the librarian’s brass key. The bundled editorial readings demonstrate which changes and strengths the rubric can identify. They are purpose-written examples. The demo makes zero model calls.
+
+Read the source, open each draft, and enter an independent rating and an exact supporting quotation under **Your passage judgments**. **Reveal reviews for this assignment** locks those marks and shows both sets of reviewer advice and the separate fact checks. You can also leave ratings unassessed. Download one judgment file per editor. The report opens offline and stores current edits in memory until downloaded.
+
+To compare your own revisions in the browser, open the [comparison screen](../compare.html). Pasting two texts shows changed paragraphs and an unchanged passage. A completed review from the editor or a saved comparison draft adds the five ratings and claim-by-claim evidence. The public worked example is also available on that screen.
+
+## Replay two actual model responses
+
+Run `node evaluation/replay.mjs --out library-recorded` or open the [recorded comparison](../compare.html#recorded). This second no-key example replays the two complete local Gemma readings captured on December 3, 2026. The earlier version’s clarity received Strong (4/5). The corrected lead gained a proposed source match, but the later clarity reading was Mixed (3/5) on a different passage about which side of the door a reader stood on. Open the evidence to see exactly what changed between judgments. Neither the two drafts nor their generators constitute a comparison of competing writing models.
+
+The [capture information](recorded-pair.mjs) identifies the local model tag and its observed digest, settings, input hashes and rubric. The raw replies are in [the earlier recording](recordings/library-before.json) and [the revised recording](recordings/library-after.json). Replay checks the input, response and rubric before validating the quotations again.
+
+To see the same articles through a second judge, replay both sets of saved replies.
+
+```sh
+node evaluation/replay.mjs --judge 31b --out library-31b
+node evaluation/replay.mjs --judge 12b --out library-12b
+node evaluation/compare-runs.mjs --left library-31b --right library-12b --out library-judges
+```
+
+Open `library-judges/calibration.html`. The two Gemma judges chose the same level in five of ten comparable ratings. For the revised article, the 31B judge questioned a door metaphor and rated clarity Mixed (3/5). The 12B judge cited the reader who left for dinner and returned, and rated clarity Strong (4/5). The two articles belong to one assignment. A larger sample across genres and independent editors would be needed to estimate agreement for newsroom use.
+
+Both captures sent the same review prompt directly to local Ollama with a 32,768-token context, temperature zero, JSON output, thinking disabled and streaming disabled. They left the maximum output length at the installed model/server default. The normal self-hosted API supplies an explicit output cap. A fresh API run identifies its own settings and can produce different judgments. The [second judge’s original response](recordings/second-library-before.json) and [revision response](recordings/second-library-after.json) are also available for inspection.
+
+## Review your own articles
+
+Configure the [self-hosted article review service](../hosting/README.md) with your provider or a local model, an operator token and a persistent state directory. Set `SLOPCHECK_API_TOKEN` in the batch process environment through your secret manager. The public sponsored editor is for individual browser reviews.
+
+```sh
+node evaluation/batch.mjs run --input library-worked/input.jsonl --out library-live \
+  --base http://127.0.0.1:8080 --max-attempts 2 --concurrency 1
+```
+
+The worked command also writes the two complete inputs to `input.jsonl`. The command above sends those articles to the selected self-hosted reviewer and saves **fresh** results. A remote installation must use HTTPS. The runner sends its token only to the configured host and rejects redirects.
+
+For your own dataset, put one object on each line of a UTF-8 JSONL file.
+
+```json
+{"caseId":"library-hours","draftId":"brief7-modelA-v1","variant":"A-v1","writer":{"provider":"research-lab","model":"writer-1"},"genre":"Report","assignment":"Explain what the gate counted.","draft":"The counter recorded 24 entries. A visitor who came back counted twice.","source":{"name":"Door log","text":"Between five and eight, the gate registered 24 inward entries, including repeat entries."}}
+```
+
+Each `draftId` must be unique. Share a `caseId` across versions written from the same assignment, genre and source. Supply `variant` to group repeated model versions across many cases, including two revisions from the same writer. The optional `writer` describes the generator. The service supplies the reviewing provider, model, settings, rubric, input hash and configuration fingerprint. Only the assignment, genre, article and optional source reach the reviewing prompt. Remove model signatures from the prose and source files yourself before a blind study. Do not alter the editorial content.
+
+## Budgets, interruptions and restart
+
+- `--max-attempts 200` caps potentially chargeable **distinct drafts across the whole run**, including earlier invocations. It also caps the first 200 admissions on a larger manifest. Raise the cap explicitly when continuing a deliberately limited run.
+- `--concurrency 4` permits up to four live reviews from this process (1–16). Run a single batch process to maintain this concurrency limit across the installation. The service has its own operator-wide admission and rate limits.
+- `--budget-usd 10 --max-review-usd 0.15` admits at most 66 potentially chargeable drafts at the operator’s stated worst-case cost per review, alongside `--max-attempts`. Verify that bound against your provider, model, maximum input/output and pricing. The dollar estimate does not read provider invoices or set the provider’s spending limit.
+- Add `--stream` to emit a JSON line for each completed, failed, deferred or indeterminate item as it is saved. Human status goes to standard error in stream mode. The full snapshot is also written to `reviews.jsonl`, with an entry for every planned draft including unstarted ones.
+- Re-run the same command and directory after interruption. SQLite commits a reservation before sending a request and binds its identity to the immutable inputs, reviewer and run. Changing the source, rubric, reviewer or dataset requires a new directory. A completed review is always reused. SIGINT stops new work and permits outstanding requests to finish.
+- A dropped connection or a hard crash may leave a request indeterminate. `--reconcile` asks the service again with the **same idempotency key**. The server may return an existing result or report that a previously dispatched provider call still has an unknown outcome. An independent new call can incur another charge and belongs in a new intentional run. A capacity response explicitly marked as never started is deferred until another invocation.
+- Exit code 0 means every planned review completed, 2 means the snapshot contains unfinished items, and 1 reports a configuration, input or runtime error. Use `node evaluation/batch.mjs report --out RUN` to rebuild exports from the durable run database without calling the service.
+
+## Results for software and editors
+
+| File in the private run directory | Use |
+| --- | --- |
+| `reviews.jsonl` | Machine results keyed to the input draft and case. Each completed review includes all five ratings, UTF-16 passage offsets, advice, reviewer identity, and separate factual claims with their source excerpts and status. |
+| `blind-report.html` | Standalone editor handout. It includes article text, the assignment, reporting record and reviewer evidence. Draft letters are randomized independently within each case and stable across restarts. Generator identities and original case/draft IDs are omitted. |
+| `comparison-key.json` | Private mapping for the evaluation owner. Keep this away from editors until independent judging is over. |
+| `summary.json` | Per-variant pair counts for each quality (left higher, right higher, tie, unrated, missing). It separately counts fact-check statuses and proposed source matches. |
+| `run.sqlite` | Authoritative private run, inputs and recovery state. Keep it with its SQLite journal files while copying a live directory. Back up the closed run after all processes finish. |
+
+```sh
+node evaluation/batch.mjs summarize --out library-live \
+  --judgments editor-one.json --judgments editor-two.json
+```
+
+`editor-summary.json` contains agreement and disagreement by quality, the compared and unassessed counts, and the model and editor quotations behind each mark. Independent editors can question the same claim for different reasons. Inspect their notes and the original reporting before drawing a conclusion. A source match is a proposed comparison that an editor can confirm. A missing record or partial fact check remains visible alongside successful writing ratings.
+
+For a release evaluation, retain a held-out set, pin writer and reviewer versions where available, use a new run directory for each changed condition, and repeat a sample to estimate reviewer variability. A model that misses the difference between visits and visitors has identified an evaluation case worth keeping, even if an ordinal rating stays the same.
+
+## Calibrate the reviewer
+
+Give two independent reviewers the same anonymous drafts and sources, or take two fresh readings with one reviewer. Use separate run directories with the same manifest. Restarting an existing directory reuses completed readings. To interpret the evidence together, run:
+
+```sh
+node evaluation/compare-runs.mjs --left first-run --right second-run --out judge-comparison
+```
+
+Open `judge-comparison/calibration.html` or read `calibration.json`. The command makes no provider calls. For every quality it shows the number of drafts rated by both reviewers, agreement on the five levels, movement in either direction, and whether the quoted passage changed. It accounts separately for missing drafts, changed assignment/source/text and unfinished readings. Under each anonymous article you can inspect the exact words, the reason from each review, and the source findings. Two different quoted spans can concern the same factual claim, so the fact report distinguishes exact anchored agreement from one-sided findings. The analysts' `calibration-key.json` is the only calibration export with original draft and writer identifiers. Keep it off the editor's copy.
+
+With two or more independently completed editor files, `summarize` also reports editor-to-editor agreement for each quality. A mark contributes to that comparison only when both people scored that same blinded draft and quality. An unassessed or missing mark stays in the denominator as unassessed.

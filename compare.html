@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Compare article revisions passage by passage. See what changed, which details survived and how the two reviews read the same writing qualities.">
+  <title>Compare two drafts | Synthesis SlopCheck</title>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="learn.css"><link rel="stylesheet" href="compare.css">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="sitebar"><nav class="bar-inner" aria-label="SlopCheck">
+    <a class="brand" href="index.html">Synthesis SlopCheck</a>
+    <div class="page-links"><a href="tutorial.html">Tutorial</a><a href="quality-profile.html">Quality profile</a><a href="faq.html">FAQ</a></div>
+    <a class="editor-link" href="index.html">Review a draft</a>
+  </nav></header>
+  <main class="guide-main comparison-main" id="main">
+    <header class="lesson-title"><h1>Compare two drafts</h1>
+      <p class="lead">See the passage you changed and the details you kept. Paste two versions or bring a completed review from the editor.</p>
+      <p id="library"><button id="try-library" type="button" class="text-button">Try the library revision</button> · <button id="recorded" type="button" class="text-button">See two recorded reviews</button></p>
+    </header>
+    <div id="compare-status" role="status" class="status"></div>
+    <div id="incoming-choice" hidden></div>
+    <details id="inputs" open><summary>Earlier and revised drafts</summary>
+      <div class="comparison-columns" id="versions"></div>
+      <button id="compare-text" type="button">Compare passages</button>
+      <p class="caption">Pasted text stays in these tabs. A model receives a draft only when you choose to review it in the editor.</p>
+    </details>
+    <div id="comparison" tabindex="-1"></div>
+    <noscript><p>Enable JavaScript to compare these drafts in your browser. The <a href="article-example.html">worked article</a> also explains the library example.</p></noscript>
+  </main>
+  <footer class="guide-footer"><div class="bar-inner"><span>Synthesis SlopCheck</span><a href="developers.html">Evaluate writing models</a></div></footer>
+  <script type="module" src="compare.mjs"></script>
+</body>
+</html>

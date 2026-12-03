@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SlopCheck reviewer configuration",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "rubricVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "rubricHash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "engineVersion": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reviewer": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [
+              {"type": "number"},
+              {"type": "boolean"},
+              {"type": "string"},
+              {"type": "null"}
+            ]
+          }
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "settings"
+      ],
+      "additionalProperties": false
+    },
+    "fingerprint": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "rubricVersion",
+    "rubricHash",
+    "engineVersion",
+    "reviewer",
+    "fingerprint"
+  ],
+  "additionalProperties": false
+}

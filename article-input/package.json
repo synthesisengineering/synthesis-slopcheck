@@ -1,0 +1,11 @@
+{
+  "name": "slopcheck-article-import",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@mozilla/readability": "0.6.0",
+    "ipaddr.js": "2.5.0",
+    "linkedom": "0.18.15"
+  }
+}

@@ -11,7 +11,10 @@ Usage:
     # Analyze from stdin
     cat article.md | python3 cli/slopcheck.py
 
-    # Analyze a URL (fetches the content first)
+    # Inspect the article text from a URL before sending it to a reviewer
+    python3 cli/slopcheck.py --preview https://example.com/article
+
+    # Analyze a published article or plain-text URL
     python3 cli/slopcheck.py https://example.com/article
 
     # Choose provider and model
@@ -37,11 +40,15 @@ No build step or global command is created; run from the repository root.
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import os
+import re
 import sys
-import urllib.request
 import urllib.error
+import urllib.parse
+import urllib.request
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Optional
 
@@ -573,13 +580,236 @@ def eprint(*args, **kwargs):
     print(*args, file=sys.stderr, **kwargs)
 
 
+ARTICLE_DOWNLOAD_LIMIT = 2 * 1024 * 1024
+ARTICLE_RECOVERY = "Save the complete article you can read as a text file, then run slopcheck on that file."
+ACCESS_NOTICE = re.compile(
+    r"\b(?:sign in|log in|subscribe|register|unlock (?:access|this article))\s+"
+    r"(?:for (?:full )?access|to (?:continue|keep|finish) reading|to read (?:the |this )?(?:full |rest of the )?(?:article|story))"
+    r"|\bto (?:continue reading|read the full (?:article|story)),?\s+(?:please )?(?:sign in|log in|subscribe|register)",
+    re.IGNORECASE,
+)
+
+
+class ArticleInputError(ValueError):
+    """The URL did not provide a complete, readable draft."""
+
+
+class PublisherArticle(HTMLParser):
+    """Read visible blocks from one explicitly marked story in a publisher's page."""
+
+    void = set("area base br col embed hr img input link meta param source track wbr".split())
+    skip = set("aside audio button dialog embed footer form iframe nav noscript script style template video".split())
+    block = set("article blockquote br dd div dl dt figure figcaption h1 h2 h3 h4 h5 h6 header hr li ol p pre section table tr ul".split())
+    furniture = re.compile(r"(?:^|[\s_-])(?:ad|ads|advertisement|breadcrumb|menu|newsletter|promo|recommended|related|share|sharing|social)(?:$|[\s_-])", re.I)
+
+    def __init__(self, use_main=False):
+        super().__init__(convert_charrefs=True)
+        self.use_main = use_main
+        self.stack = []
+        self.lines = []
+        self.fragments = []
+        self.page_words = []
+        self.includes_title = False
+        self.declared_article = False
+        self.title = ""
+        self.metadata = None
+        self.word_count = 0
+        self.paragraphs = 0
+        self.roots = 0
+        self.closed_root = False
+        self.restricted = False
+        self.continued = False
+
+    def flush(self):
+        line = " ".join("".join(self.fragments).split())
+        if line:
+            self.lines.append(line)
+        self.fragments.clear()
+
+    def handle_starttag(self, tag, attributes):
+        attrs = {k: v or "" for k, v in attributes}
+        parent_hidden, in_article = self.stack[-1][1:3] if self.stack else (False, False)
+        if tag == "script" and attrs.get("type", "").lower().strip() == "application/ld+json":
+            self.metadata = []
+        if tag == "meta":
+            prop = (attrs.get("property") or attrs.get("name") or "").lower()
+            if prop == "og:title" and not self.title:
+                self.title = " ".join(attrs.get("content", "").split())
+            if prop == "og:type" and attrs.get("content", "").lower().strip() == "article":
+                self.declared_article = True
+            if prop == "article:content_tier" and re.search(r"locked|paid|paywall|subscription", attrs.get("content", ""), re.I):
+                self.restricted = True
+        if (tag == "link" or (tag == "a" and in_article and not parent_hidden)) and "next" in attrs.get("rel", "").lower().split():
+            self.continued = True
+        labels = attrs.get("class", "") + " " + attrs.get("id", "")
+        if not parent_hidden and re.search(r"(?:^|[\s_-])(?:paywall|regwall|subscription-wall)(?:$|[\s_-])", labels, re.I):
+            self.restricted = True
+        hidden = (parent_hidden or tag in self.skip or "hidden" in attrs or
+                  attrs.get("aria-hidden", "").lower() == "true" or self.furniture.search(labels) is not None or
+                  re.search(r"(?:display\s*:\s*none|visibility\s*:\s*hidden)", attrs.get("style", ""), re.I) is not None)
+        marked = tag == ("main" if self.use_main else "article") or "articleBody" in attrs.get("itemprop", "").split()
+        root = marked and not hidden and not in_article
+        if root or (tag == "article" and in_article and not hidden):
+            self.roots += 1
+        scoped = in_article or root
+        if scoped and not hidden and tag in self.block:
+            self.flush()
+            if tag == "p":
+                self.paragraphs += 1
+            if tag == "h1":
+                self.includes_title = True
+        if tag not in self.void:
+            if len(self.stack) >= 256:
+                raise ArticleInputError("The page is too deeply nested to read reliably.")
+            self.stack.append((tag, hidden, scoped, root))
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+        if tag not in self.void:
+            self.handle_endtag(tag)
+
+    def handle_endtag(self, tag):
+        if tag == "script" and self.metadata is not None:
+            try:
+                self.read_metadata(json.loads("".join(self.metadata)))
+            except (ValueError, RecursionError):
+                pass
+            self.metadata = None
+        for i in range(len(self.stack) - 1, -1, -1):
+            name, hidden, scoped, root = self.stack[i]
+            if name == tag:
+                if scoped and not hidden and tag in self.block:
+                    self.flush()
+                if root:
+                    self.closed_root = True
+                del self.stack[i:]
+                return
+
+    def read_metadata(self, node):
+        if isinstance(node, list):
+            for item in node:
+                self.read_metadata(item)
+        elif isinstance(node, dict):
+            kinds = node.get("@type", [])
+            if isinstance(kinds, str):
+                kinds = [kinds]
+            if isinstance(kinds, list) and any(isinstance(k, str) and re.search("Article|Reportage|NewsPosting|BlogPosting", k, re.I) for k in kinds):
+                self.declared_article = True
+                count = str(node.get("wordCount", ""))
+                if re.fullmatch(r"[0-9]{1,8}", count):
+                    self.word_count = max(self.word_count, int(count))
+            if str(node.get("isAccessibleForFree")).lower() == "false":
+                self.restricted = True
+            for field in ("@graph", "mainEntity", "hasPart"):
+                if field in node:
+                    self.read_metadata(node[field])
+
+    def handle_data(self, data):
+        if self.metadata is not None:
+            self.metadata.append(data)
+        if not any(frame[0] in {"head", "script", "style", "template", "noscript"} for frame in self.stack):
+            self.page_words.append(data)
+        if self.stack and not self.stack[-1][1] and self.stack[-1][2]:
+            self.fragments.append(data)
+
+    def article_text(self):
+        self.flush()
+        if self.restricted or ACCESS_NOTICE.search(" ".join(self.page_words)):
+            raise ArticleInputError("The publisher marks this story as access-restricted.")
+        if self.continued:
+            raise ArticleInputError("The story continues on another page.")
+        if self.roots != 1 or not self.closed_root:
+            raise ArticleInputError("The page does not identify one complete article.")
+        if self.paragraphs < 2 or len(" ".join(self.lines)) < 90:
+            raise ArticleInputError("The page supplied only a short passage.")
+        if re.search(r"(?:…|\.{3}|(?:read more|continue reading)[.!→]?)\s*$", self.lines[-1], re.I):
+            raise ArticleInputError("The page appears to stop at an excerpt.")
+        if self.word_count and len(" ".join(self.lines).split()) + 20 < self.word_count * 0.8:
+            raise ArticleInputError("The visible text is substantially shorter than the publisher's article word count.")
+        if self.title and not self.includes_title and self.title not in self.lines:
+            self.lines.insert(0, self.title)
+        return "\n\n".join(self.lines)
+
+
+def article_from_html(text: str) -> str:
+    reader = PublisherArticle()
+    reader.feed(text)
+    reader.close()
+    if reader.roots == 0 and reader.declared_article and not reader.restricted:
+        reader = PublisherArticle(use_main=True)
+        reader.feed(text)
+        reader.close()
+    return reader.article_text()
+
+
+def validate_article_url(url: str):
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in {"http", "https"} or not parts.hostname or parts.username is not None or parts.password is not None:
+        raise ArticleInputError("Provide an HTTP or HTTPS article link without embedded credentials.")
+
+
+class ArticleRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        validate_article_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_article(url: str) -> str:
+    validate_article_url(url)
+    request = urllib.request.Request(url, headers={"User-Agent": "SlopCheck article reader", "Accept": "text/html, text/plain, text/markdown, application/xhtml+xml"})
+    try:
+        with urllib.request.build_opener(ArticleRedirect()).open(request, timeout=30) as response:
+            if response.status != 200 or response.headers.get("Content-Range"):
+                raise ArticleInputError("The publisher did not return a complete response.")
+            kind = response.headers.get_content_type()
+            if not response.headers.get("Content-Type") or kind not in {"text/plain", "text/markdown", "text/x-markdown", "text/html", "application/xhtml+xml"}:
+                raise ArticleInputError("The link did not return an article or plain text.")
+            declared = response.headers.get("Content-Length")
+            if declared is not None and not re.fullmatch(r"[0-9]{1,20}", declared):
+                raise ArticleInputError("The publisher returned an invalid download length.")
+            length = int(declared) if declared is not None else None
+            if length is not None and length > ARTICLE_DOWNLOAD_LIMIT:
+                raise ArticleInputError("This page exceeds the download limit.")
+            body = response.read(ARTICLE_DOWNLOAD_LIMIT + 1)
+            if len(body) > ARTICLE_DOWNLOAD_LIMIT:
+                raise ArticleInputError("This page exceeds the download limit.")
+            if length is not None and len(body) != length:
+                raise ArticleInputError("The download ended before the article was complete.")
+            if response.headers.get("Content-Encoding", "identity").lower() != "identity":
+                raise ArticleInputError("The publisher returned an unsupported text encoding.")
+            encoding = response.headers.get_content_charset()
+            if not encoding and kind in {"text/html", "application/xhtml+xml"}:
+                meta = re.search(rb"<meta\b[^>]*?\bcharset\s*=\s*['\"]?([\w.-]+)", body[:1024], re.I)
+                if meta:
+                    encoding = meta.group(1).decode("ascii")
+            text = body.decode(encoding or "utf-8-sig")
+    except urllib.error.HTTPError as exc:
+        exc.close()
+        raise ArticleInputError(f"The publisher returned HTTP {exc.code}.") from exc
+    except (OSError, http.client.HTTPException, LookupError, UnicodeError) as exc:
+        raise ArticleInputError("The complete page could not be downloaded and read.") from exc
+    if "\x00" in text:
+        raise ArticleInputError("The link did not return readable text.")
+    markup = re.match(r"\s*(?:<\?xml\b|<!--|<!doctype\b|<(?:html|head|body|article|main|section|div|p|h[1-6]|a|script|style|nav|form|svg|span|table|ul|ol)\b)", text, re.I)
+    if kind in {"text/html", "application/xhtml+xml"} or markup:
+        try:
+            return article_from_html(text)
+        except AssertionError as exc:
+            raise ArticleInputError("The publisher returned an unreadable HTML document.") from exc
+    if ACCESS_NOTICE.search(text):
+        raise ArticleInputError("The publisher asks for access to continue reading.")
+    return text
+
+
 def read_input(source: Optional[str]) -> str:
     """Read content from a file path, URL, or stdin (if source is None or '-')."""
     if source is None or source == "-":
         return sys.stdin.read()
-    if source.startswith(("http://", "https://")):
-        eprint(f"Fetching content from {source}...")
-        return fetch_text(source)
+    if source.lower().startswith(("http://", "https://")):
+        try:
+            return fetch_article(source)
+        except ValueError as exc:
+            raise ArticleInputError(f"{exc} {ARTICLE_RECOVERY}") from exc
     return Path(source).read_text(encoding="utf-8")
 
 
@@ -606,9 +836,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             "Examples:\n"
             "  python3 cli/slopcheck.py article.md\n"
             "  cat article.md | python3 cli/slopcheck.py\n"
+            "  python3 cli/slopcheck.py --preview https://example.com/article -o draft.txt\n"
             "  python3 cli/slopcheck.py https://example.com/article\n"
             "  python3 cli/slopcheck.py --provider anthropic --model claude-fable-5-2 article.md\n"
             "  python3 cli/slopcheck.py --mode full-response chat-transcript.md\n\n"
+            "For article links, the CLI reads visible text from a single marked article on the publisher's page.\n"
+            "Preview the extracted draft before review. If the site supplies an excerpt or needs a sign-in,\n"
+            "save the article you can read as a text file and pass its path to slopcheck.\n\n"
             "Set API keys via env vars: ANTHROPIC_API_KEY, OPENAI_API_KEY, GOOGLE_API_KEY.\n"
             "Or pass --api-key on the command line.\n"
         ),
@@ -643,6 +877,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="Output file path (default: stdout)",
     )
     parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Show the exact input text without a model call or API key. Use -o to save a copy.",
+    )
+    parser.add_argument(
         "--list-models",
         action="store_true",
         help="Print the model catalog and exit",
@@ -674,28 +913,31 @@ def main(argv: list[str] | None = None) -> int:
         eprint("Run 'python3 cli/slopcheck.py --list-models' to see available models.")
         return 2
 
-    api_key = resolve_api_key(args.provider, args.api_key)
-
-    eprint(f"Reading input...")
-    user_content = read_input(args.input).strip()
+    try:
+        user_content = read_input(args.input).strip()
+    except (OSError, UnicodeError, ArticleInputError) as exc:
+        eprint(f"Could not read the draft. {exc}")
+        return 2
     if not user_content:
         eprint("No content provided.")
         return 2
-
-    eprint(
-        f"Analyzing: provider={args.provider} model={model} mode={args.mode} "
-        f"content={len(user_content):,} chars (~{estimate_tokens(user_content):,} tokens)"
-    )
-
-    try:
-        result = analyze(args.provider, model, api_key, user_content, args.mode)
-    except Exception as e:
-        eprint(f"Error: {e}")
-        return 1
+    if args.preview:
+        result = user_content
+    else:
+        api_key = resolve_api_key(args.provider, args.api_key)
+        eprint(
+            f"Analyzing: provider={args.provider} model={model} mode={args.mode} "
+            f"content={len(user_content):,} chars (~{estimate_tokens(user_content):,} tokens)"
+        )
+        try:
+            result = analyze(args.provider, model, api_key, user_content, args.mode)
+        except Exception as e:
+            eprint(f"Error: {e}")
+            return 1
 
     if args.output:
         Path(args.output).write_text(result, encoding="utf-8")
-        eprint(f"Analysis written to {args.output}")
+        eprint(f"{'Draft' if args.preview else 'Analysis'} written to {args.output}")
     else:
         print(result)
 

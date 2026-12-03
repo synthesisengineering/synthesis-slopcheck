@@ -4,6 +4,8 @@ This directory contains the Cloudflare Pages Functions that implement the honor-
 
 The browser’s sponsored article endpoint, independent credential, daily limit and installable private server are described in the [hosting guide](../hosting/README.md). The remaining sections describe the integrations proxy.
 
+The public editor also calls `POST /api/import` when a writer previews a link. It uses the same browser check, reads a bounded public HTML page through the Worker's default Internet service and returns editable plain text. Use public-only egress for this route. It needs no provider credential or private-network binding. The authenticated bulk endpoint runs on the [self-hosted installation](../hosting/MACHINE-REVIEW.md).
+
 ## Filesystem routing
 
 Pages Functions auto-route by filesystem path. The current routes:

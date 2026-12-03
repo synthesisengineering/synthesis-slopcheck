@@ -1,58 +1,33 @@
-// Slopcheck Chrome / Edge extension — service worker.
-//
-// Two entry points:
-// 1. Right-click context menu on selected text. The selection is passed via
-//    URL hash to the hosted web app, which pre-fills the textarea.
-// 2. Toolbar icon → popup.html. The popup grabs the current page's selection
-//    (or visible content) and opens the same flow.
-//
-// No content is sent anywhere by this extension. Everything goes through the
-// open source slopcheck web app at tools.synthesiswriting.org/slopcheck. The
-// user controls the choice of BYOK vs hosted tier from there.
-
-const SLOPCHECK_URL = "https://tools.synthesiswriting.org/slopcheck";
-const MAX_PREFILL_CHARS = 8000;
+import {sendToEditor} from "./capture.mjs";
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "slopcheck-selection",
-    title: "Slopcheck this selection",
-    contexts: ["selection"],
-  });
-  chrome.contextMenus.create({
-    id: "slopcheck-page",
-    title: "Slopcheck this page",
-    contexts: ["page"],
-  });
+  chrome.contextMenus.create({id:"slopcheck-selection",title:"Review this selection in SlopCheck",contexts:["selection"]});
+  chrome.contextMenus.create({id:"slopcheck-page",title:"Preview this article in SlopCheck",contexts:["page"]});
 });
 
-chrome.contextMenus.onClicked.addListener(async (info, tab) => {
-  if (info.menuItemId === "slopcheck-selection" && info.selectionText) {
-    openSlopcheckWith(info.selectionText);
-    return;
+async function capture(kind,tab,selection) {
+  if (kind === "page") {
+    const url = tab?.url;
+    if (!url || !/^https?:\/\//i.test(url)) throw new Error("Open a published article, or select a passage.");
+    return sendToEditor(url);
   }
-  if (info.menuItemId === "slopcheck-page" && tab && tab.id) {
-    try {
-      const [{ result }] = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        func: () => {
-          const sel = window.getSelection ? window.getSelection().toString() : "";
-          if (sel && sel.trim().length > 0) return sel;
-          return (document.body && document.body.innerText) || "";
-        },
-      });
-      openSlopcheckWith(result || "");
-    } catch (e) {
-      openSlopcheckWith("");
-    }
+  if (kind === "selection" && !selection && tab?.id != null) {
+    const [answer] = await chrome.scripting.executeScript({target:{tabId:tab.id},func:() => String(window.getSelection() || "")});
+    selection = answer?.result;
   }
-});
-
-function openSlopcheckWith(text) {
-  const trimmed = (text || "").slice(0, MAX_PREFILL_CHARS);
-  const url =
-    trimmed.length > 0
-      ? `${SLOPCHECK_URL}#content=${encodeURIComponent(trimmed)}`
-      : SLOPCHECK_URL;
-  chrome.tabs.create({ url });
+  return sendToEditor(selection);
 }
+
+chrome.contextMenus.onClicked.addListener((info,tab) => {
+  if (!["slopcheck-selection","slopcheck-page"].includes(info.menuItemId)) return;
+  capture(info.menuItemId === "slopcheck-page" ? "page" : "selection",tab,info.selectionText)
+    .catch(() => chrome.action.setTitle({title:"Open SlopCheck and paste the article or a selection."}));
+});
+
+chrome.runtime.onMessage.addListener((message,sender,answer) => {
+  if (sender.id !== chrome.runtime.id || !["page","selection","paste"].includes(message?.kind)) return false;
+  chrome.tabs.query({active:true,currentWindow:true})
+    .then(([tab]) => capture(message.kind,tab,message.kind === "paste" ? message.text : ""))
+    .then(()=>answer({ok:true}),error=>answer({ok:false,message:error.message}));
+  return true;
+});

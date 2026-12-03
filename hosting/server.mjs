@@ -2,20 +2,25 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { privateAdmissions } from "./private-usage.mjs";
-import { sponsoredReview, providerSettings, maxCharacters, json } from "./sponsored-review.mjs";
+import { sponsoredReview, providerSettings, maxCharacters, json, generateReading, reviewerIdentity } from "./sponsored-review.mjs";
+import { dailyLimit } from "./usage.mjs";
 
 // Serve only public UI assets. Configuration, source records and host files are private.
 const assets = new Set(["index.html","faq.html","about.html","tutorial.html","article-example.html","library-reading.mjs","quality-profile.html",
   "style.css","learn.css","tutorial.mjs","footbridge-reading.mjs","app.js","article-review.mjs","article-view.mjs",
-  "writer-review.mjs","writer-view.mjs","providers.js","model-api.mjs","passes.js","orchestrator.js","LICENSE"]);
+  "writer-review.mjs","writer-view.mjs","providers.js","model-api.mjs","passes.js","orchestrator.js","LICENSE",
+  "review-contract.mjs","compare.html","compare.mjs","compare.css","comparison-core.mjs","compare-transfer.mjs",
+  "evaluation/library-pair.mjs","evaluation/recorded-pair.mjs","evaluation/recordings/library-before.json",
+  "evaluation/recordings/library-after.json","developers.html","draft-intake.mjs","page-capture.mjs"]);
 const headersFile = await readFile(new URL("../_headers",import.meta.url),"utf8");
 const headers = Object.fromEntries(headersFile.split("\n").filter(line=>line.startsWith("  ")).map(line=>{
   const at=line.indexOf(":"); return [line.slice(0,at).trim(),line.slice(at+1).trim()];
 }));
 const localModel = process.env.SLOPCHECK_LOCAL_MODEL;
-const settings = localModel ? {label:"the local model", generate:async(job, signal)=>{
-  const result=await fetch("http://127.0.0.1:11434/api/chat",{method:"POST",signal,headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({model:localModel,stream:false,think:false,format:"json",options:{num_ctx:32768,temperature:0},
+const settings = localModel ? {label:"the local model", provider:"ollama", model:localModel, revision:process.env.SLOPCHECK_REVIEW_REVISION, generate:async(job, signal)=>{
+  const endpoint = new URL("/api/chat", process.env.SLOPCHECK_OLLAMA_URL || "http://127.0.0.1:11434");
+  const result=await fetch(endpoint,{method:"POST",signal,headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({model:localModel,stream:false,think:false,format:"json",options:{num_ctx:32768,num_predict:job.maxTokens,temperature:0},
       messages:[{role:"system",content:job.systemPrompt},{role:"user",content:job.userPrompt}]})});
   if (!result.ok) throw new Error("Local reading failed.");
   const text=(await result.json()).message?.content;
@@ -26,27 +31,55 @@ if (!localModel && (process.env.SLOPCHECK_HOST_ACCESS !== "private" || !settings
   throw new Error("Configure a private authenticated ingress, SLOPCHECK_HOST_ACCESS=private and a server provider key. For a local model, set SLOPCHECK_LOCAL_MODEL.");
 }
 const admissions = await privateAdmissions(process.env);
+const articleTimeout = dailyLimit(process.env.SLOPCHECK_REVIEW_TIMEOUT_MS ?? (localModel ? "300000" : "85000"));
+if (!articleTimeout || articleTimeout > 3600000) throw new Error("Set an article review timeout of 1 to 3,600,000 milliseconds.");
+const token = process.env.SLOPCHECK_API_TOKEN;
+let machine, receipts;
+if (token !== undefined) {
+  if (token.trim() !== token || token.length < 32) throw new Error("Supply a service token of at least 32 characters.");
+  const maxConcurrent = dailyLimit(process.env.SLOPCHECK_API_MAX_CONCURRENT ?? "4");
+  const timeoutMs = dailyLimit(process.env.SLOPCHECK_API_TIMEOUT_MS ?? "85000");
+  if (!maxConcurrent || !timeoutMs || timeoutMs > 2147483647) throw new Error("Supply positive whole numbers for machine concurrency and timeout.");
+  const { openRequestStore } = await import("./request-store.mjs");
+  const { machineService } = await import("./machine-api.mjs");
+  receipts = await openRequestStore(process.env);
+  machine = machineService({token, store:receipts, reserve:admissions.reserve, maxConcurrent, timeoutMs,
+    reviewer:reviewerIdentity(settings),
+    generate:(job,signal) => generateReading(settings,job,signal)});
+}
 const server=createServer(async (req,res)=>{
   try {
     const path = new URL(req.url, "http://localhost").pathname;
     let response;
+    if (path === "/api/import") {
+      const { importNodeArticle } = await import("../article-input/node.mjs");
+      await importNodeArticle(req,res);
+      return;
+    }
     if (path === "/healthz") {
-      const ready = await admissions.ready().catch(() => false);
+      const ready = await admissions.ready().catch(() => false) && (!receipts || await receipts.ready().catch(() => false));
       response = json({ready}, ready ? 200 : 503);
     }
-    else if (path === "/api/review" && req.method === "GET") response = json({provider:settings.label,siteKey:null,maxCharacters});
+    else if (path.startsWith("/v1/") && machine) {
+      const controller = new AbortController();
+      res.once("close",()=>{ if (!res.writableEnded) controller.abort(); });
+      const body = ["GET","HEAD"].includes(req.method) ? {} : {body:Readable.toWeb(req),duplex:"half"};
+      const request = new Request("http://localhost" + path,{method:req.method,headers:req.headers,...body,signal:controller.signal});
+      response = await machine(request);
+    }
+    else if (path === "/api/review" && req.method === "GET") response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout});
     else if (path === "/api/review" && req.method === "POST") {
       const controller = new AbortController();
       res.once("close",()=>{ if (!res.writableEnded) controller.abort(); });
       const request = new Request("http://localhost/api/review",{method:"POST",headers:req.headers,
         body:Readable.toWeb(req),duplex:"half",signal:controller.signal});
-      response=await sponsoredReview(request,{...settings,reserve:admissions.reserve});
+      response=await sponsoredReview(request,{...settings,reserve:admissions.reserve,timeoutMs:articleTimeout});
     } else {
       const file = path === "/" ? "index.html" : path.slice(1);
       if (!assets.has(file)) response=json({error:"Page not found."},404);
       else if (!["HEAD","GET"].includes(req.method)) response=json({error:"Use GET."},405);
       else {
-        const mime=file.endsWith(".html") ? "text/html" : file.endsWith(".css") ? "text/css" : file.endsWith(".js") || file.endsWith(".mjs") ? "text/javascript" : "text/plain";
+        const mime=file.endsWith(".html") ? "text/html" : file.endsWith(".css") ? "text/css" : file.endsWith(".json") ? "application/json" : file.endsWith(".js") || file.endsWith(".mjs") ? "text/javascript" : "text/plain";
         response=new Response(req.method==="HEAD"?null:await readFile(new URL("../"+file,import.meta.url)),{headers:{"Content-Type":mime+"; charset=utf-8"}});
       }
     }

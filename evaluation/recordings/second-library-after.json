@@ -1,0 +1,104 @@
+{
+ "genre": "Feature or review",
+ "profile": [
+  {
+   "id": "reader-value",
+   "rating": "Strong",
+   "paragraph": 2,
+   "quote": "What it knows about the first Thursday depends on which side of the front door you were standing.",
+   "reason": "It frames the central tension of the piece: the difference between raw data and human experience.",
+   "nextStep": "Keep this framing as it justifies the shift from data to narrative."
+  },
+  {
+   "id": "contribution",
+   "rating": "Standout",
+   "paragraph": 3,
+   "quote": "He had an interview shirt folded over the back of his chair.",
+   "reason": "This specific detail elevates the piece from a dry report on library hours to a story about human aspiration.",
+   "nextStep": "Ensure this detail remains as it provides the emotional core of the piece."
+  },
+  {
+   "id": "specificity",
+   "rating": "Strong",
+   "paragraph": 4,
+   "quote": "A delivery driver set the gate off twice, once with a box of printer paper against his chest and again on his way out.",
+   "reason": "The physical description of the paper and the driver's actions ground the technical explanation of the gate's limitations.",
+   "nextStep": "Retain the 'box of printer paper' detail to maintain the scene's texture."
+  },
+  {
+   "id": "clarity",
+   "rating": "Strong",
+   "paragraph": 5,
+   "quote": "A reader who went out for dinner and came back made two entries.",
+   "reason": "It clearly explains a potential flaw in the data collection method for the reader.",
+   "nextStep": "No change needed; the example is concise and effective."
+  },
+  {
+   "id": "engagement",
+   "rating": "Strong",
+   "paragraph": 1,
+   "quote": "the branch librarian took the brass key out of her cardigan pocket, looked at it and put it back.",
+   "reason": "The opening creates a cinematic moment of hesitation that draws the reader into the scene.",
+   "nextStep": "Maintain the focus on the physical objects (key, cardigan) to keep the narrative feel."
+  }
+ ],
+ "structure": {
+  "passages": [
+   {
+    "paragraph": 2,
+    "quote": "What it knows about the first Thursday depends on which side of the front door you were standing."
+   },
+   {
+    "paragraph": 5,
+    "quote": "The counter has no way to tell whether either entry belonged to someone who had never used the branch before."
+   }
+  ],
+  "reason": "The second paragraph sets up a thematic contrast between data and reality, which the fifth paragraph confirms by explaining the technical limitations of the gate's data."
+ },
+ "findings": [
+  {
+   "paragraph": 5,
+   "quote": "A reader who went out for dinner and came back made two entries.",
+   "reason": "The writer correctly identifies that the gate counts inward crossings, which could double-count a single visitor.",
+   "action": "describe-action"
+  },
+  {
+   "paragraph": 6,
+   "quote": "The librarian can move other work to her evening shift.",
+   "reason": "The draft implies the librarian is the only one working, but the source says money is approved for a 'second staff member'.",
+   "action": "explain-link"
+  }
+ ],
+ "facts": [
+  {
+   "paragraph": 2,
+   "quote": "The gate logged 12 entries in one hour the previous Thursday and 24 entries in three hours on the first late Thursday.",
+   "kind": "supported",
+   "reason": "Matches the source record of 12 entries on April 2 and 24 entries on April 9."
+  },
+  {
+   "paragraph": 2,
+   "quote": "The branch is trying an eight o’clock closing for six weeks.",
+   "kind": "supported",
+   "reason": "Matches the board trial notice for a six-week trial."
+  },
+  {
+   "paragraph": 5,
+   "quote": "The gate logged 24 entries on the first late Thursday and 12 the Thursday before.",
+   "kind": "supported",
+   "reason": "Matches the source record of 24 entries on April 9 and 12 on April 2."
+  },
+  {
+   "paragraph": 6,
+   "quote": "The board has set aside money for the six Thursdays.",
+   "kind": "supported",
+   "reason": "Matches the board trial notice stating money for a second staff member is approved."
+  },
+  {
+   "paragraph": 8,
+   "quote": "The answers may give the board some idea of which errands fit into an evening that do not fit into a lunch break.",
+   "kind": "viewpoint",
+   "reason": "This is the writer's interpretation of the clipboard's purpose for the board."
+  }
+ ]
+}

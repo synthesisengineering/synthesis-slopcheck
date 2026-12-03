@@ -16,6 +16,10 @@ Operators can read daily totals with `SELECT scope, day, used FROM review_quota 
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
+## Self-hosted review API and agent tools
+
+A publishing system can submit its original article text and reporting directly to this installation. A model-evaluation team can submit anonymous draft IDs under the same assignment and reviewer configuration. The [API reference and operator guide](MACHINE-REVIEW.md) covers credentials, validated responses, persistent retries and the MCP tools. The [OpenAPI definition](schema/openapi.json) and [result schema](schema/review-result.json) are included with the source.
+
 ## Public sponsored site
 
 The Pages Function at `/api/review` takes one full article review per admitted request. It accepts a draft, genre and optional named source. The server sets the rubric, model, input limit (48,000 characters) and output-token limit (8,192). A reporter never selects billing or enters a key. Review options also offers direct access with a personal key.
@@ -28,5 +32,7 @@ The Pages Function at `/api/review` takes one full article review per admitted r
 GET `api/review` exposes the provider's display name, browser-challenge site key and character limit. POST returns the reading for this article. No article or reply is persisted by SlopCheck. The public counter stores the scope, UTC day and number of attempts. The separate integrations proxy uses its own keys and allowances.
 
 ## Try the whole site locally
+
+Local model reviews can take a few minutes for a complete feature. The private editor allows five minutes by default with Ollama and 85 seconds with a hosted provider. Set `SLOPCHECK_REVIEW_TIMEOUT_MS` to match the installation, up to one hour. The editor reads that setting from the service. The separate machine request timeout is described in the [operator guide](MACHINE-REVIEW.md).
 
 With Node 22 or newer and an Ollama model already installed, run `SLOPCHECK_LOCAL_MODEL=YOUR_INSTALLED_MODEL node hosting/server.mjs` from the checkout. Open the loopback address on port 8080. The server sends the same rubric and draft to the local Ollama process. The real model produces the ratings. Paste a second piece to see its own passages and results. This mode binds only to loopback.

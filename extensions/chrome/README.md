@@ -1,18 +1,8 @@
-# Chrome / Edge Extension — Slopcheck
+# Review a selection or a published article in Chrome or Edge
 
-A Manifest V3 extension that adds a right-click menu and a toolbar popup to send text or page content into the slopcheck web app at `tools.synthesiswriting.org/slopcheck`.
+On a publisher’s page, select the words you want and choose **Slopcheck this selection** in the context menu. The editor opens with that selection ready to read. For the whole story, choose **Slopcheck this page**, then **Preview article** in the editor. Check the extracted article through its ending before choosing **Review my draft**.
 
-## What it does
-
-- **Right-click any text selection** → "Slopcheck this selection." Opens slopcheck in a new tab with the selection pre-filled.
-- **Right-click any page** → "Slopcheck this page." Opens slopcheck with the page's visible text (up to 8,000 characters) pre-filled.
-- **Toolbar popup** → three buttons: this page, my selection, paste text. Same flow.
-
-## What it does NOT do
-
-- It does not send any content to any server other than the slopcheck web app the user opens (and from there, only to the LLM provider the user chooses).
-- It does not store anything. No history, no preferences, no analytics.
-- It does not request more host permissions than `tools.synthesiswriting.org/*`.
+The toolbar also accepts pasted text. The extension transfers a selection directly into the editor tab. It keeps the passage out of the address bar and does not save it in extension storage. Preview retrieves the publisher’s public page. Choosing a review sends the text visible in the editor to the model named there.
 
 ## Local install (developer mode) for testing
 
@@ -42,7 +32,3 @@ Same source bundle. Submit at https://partner.microsoft.com/dashboard/microsofte
 ## Versioning
 
 The `version` field in `manifest.json` follows the project's main version. Bump on every Web Store publish.
-
-## Why a same-origin popup instead of a side panel
-
-Manifest V3 supports side panels. The right-click + popup approach was chosen because it works identically across Chrome and Edge, requires no additional permissions, and reuses the existing web app's full UI rather than duplicating tier-selection, model-selection, and progress UI inside the extension. A side panel can be added later as a follow-up if user demand justifies the additional surface.

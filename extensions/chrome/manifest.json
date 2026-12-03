@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Slopcheck",
-  "version": "0.1.0",
-  "description": "Open source slop detection. Analyze any selection or page for AI patterns and substance failures. Slop, not just AI.",
+  "version": "0.2.0",
+  "description": "Open a public article link or a selected passage in the SlopCheck editor. Preview its text before requesting a writing review.",
   "author": "Rajiv Pant",
   "homepage_url": "https://tools.synthesiswriting.org/slopcheck",
   "icons": {
