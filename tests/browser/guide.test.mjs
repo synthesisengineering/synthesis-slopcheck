@@ -126,6 +126,7 @@ test("the direct quality question defines the rubric and leads to the illustrate
   const explanation = await answer.innerText();
   assert.match(explanation, /passage/i);
   assert.match(explanation, /fact check/i);
+  assert.match(explanation, /center.*farther|farther.*center/is);
   assert.doesNotMatch(explanation, /the librarian|atlases|library door/i);
   await answer.getByRole("link", { name: /radar chart/i }).click();
   assert.equal(new URL(page.url()).hash, "#radar-chart");
