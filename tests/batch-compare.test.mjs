@@ -9,7 +9,7 @@ import {serializeReview} from "../review-contract.mjs";
 
 import {runBatch, openRun, writeRunFiles, requestFor, operatorClient, attemptLimit} from "../evaluation/batch.mjs";
 import {demoCases, workedJudge, workedReviewer} from "../evaluation/library-pair.mjs";
-import {recording,secondRecording,readSavedReview} from "../evaluation/recorded-pair.mjs";
+import {capturedRubric,recording,secondRecording,readSavedReview} from "../evaluation/recorded-pair.mjs";
 import {reviewMetadata} from "../review-contract.mjs";
 import {levelComparison, changedParagraphs, portableDraft} from "../comparison-core.mjs";
 import {makeBlindStudy, summarizeStudy} from "../evaluation/study.mjs";
@@ -131,7 +131,11 @@ test("both recorded judges replay their exact inputs and demonstrate disagreemen
   const load=url=>readFile(url,"utf8");
   for(const capture of [recording,secondRecording]){
     const rows=await Promise.all(demoCases().map(async row=>({...row,status:"complete",review:await readSavedReview(row,capture,load)})));
-    const config=await reviewMetadata(capture.reviewer);
+    const config=await reviewMetadata(capture.reviewer,capturedRubric(capture));
+    const current=await reviewMetadata(capture.reviewer);
+    assert.notEqual(config.fingerprint,current.fingerprint);
+    assert.notEqual(config.rubricVersion,current.rubricVersion);
+    await assert.rejects(readSavedReview(demoCases()[0], {...capture,rubricHash:current.rubricHash}, load),/rubric/);
     assert.equal(config.fingerprint,capture.fingerprint);
     assert.equal(config.reviewer.settings.think,false);
     assert.match(config.reviewer.settings.outputTokenLimit,/default/);

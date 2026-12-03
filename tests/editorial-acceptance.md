@@ -37,6 +37,17 @@ Both records are invented. Give the reviewer access to the named record when tes
 
 5. **Service notice and opinion.** Compare “After six on Thursday, use the south entrance. It stays open until nine.” with “The north entrance closes at six on Thursday. Put a sign there so nobody makes the walk for nothing.” The first succeeds if a reader knows where to go and when. Personal perspective can be marked inapplicable. In the opinion, check the first sentence against the notice and identify the second as the author's recommendation. Leave a well-chosen imperative alone.
 
+## Does the reader have the context the reviewer has?
+
+Use the [eight paired reader-context cases](reader-context-cases.json) through the article editor or the self-hosted review API. Each contains the actual draft, any private assignment or source, and the editorial decision to examine. Judge the passage and the proposed repair. Record when the reviewer raises an unrelated question or asks the writer to explain something the audience already knows.
+
+- Forward a filing instruction whose hours appear only in an attached private schedule. Can the receiving desk tell when to file? Repeat with the same hours supplied earlier in the message. The short callback now works.
+- Open just the rescheduling answer in a booking FAQ. A reader may miss hours given in a sibling answer. Keep the instruction short and put the hours where someone acts on them.
+- Give the same survey result to statisticians and to transit passengers. Preserve familiar terminology for specialists. Explain the consequence of a range spanning 50% where a passenger needs to interpret a majority claim. With no audience information, qualify audience-dependent advice.
+- Give statisticians a methods note that refers to a locally revised baseline. Compare it with the same note that defines the baseline. Expertise supplies field knowledge, while the study supplies its choice of baseline.
+
+A source may establish an underlying fact while the writer still needs to introduce it. The fact check and the editorial note should be independently inspectable. A finding about missing reader context does not identify who wrote the text.
+
 ## Running the cases with an editor
 
 Start at the regular website entry with only the link. For each result, locate the exact words, read the reason and evidence, and record what the writer would change, correct or keep. Check that a serious factual conflict stays visible even when the review praises the writing. Read the same results on a phone and with a screen reader. Any chart must have equivalent labeled values, reasons and an explicit way to show an inapplicable dimension.

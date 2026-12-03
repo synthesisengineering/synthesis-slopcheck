@@ -46,6 +46,97 @@ async function openGuide(t, getReply) {
   return {page,draft,submit};
 }
 
+test("an editor can give the reviewer private audience context and change it after a reading", async t => {
+  const {browser, url} = await openSite(t);
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  const inputs = [];
+  await page.route("**/api/review", async route => {
+    if (route.request().method() !== "POST") return route.continue();
+    inputs.push(route.request().postDataJSON());
+    await route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.goto(url);
+  await page.getByRole("textbox", {name:"Your draft"}).fill(guide.input.draft);
+  await page.locator("#review-settings > summary").click();
+  const audience = page.getByLabel("Audience and publication (optional)");
+  assert.equal(await audience.count(), 1);
+  await audience.fill("A pedestrian opening the notice from a bus stop.");
+  await page.getByRole("button", {name:"Review my draft",exact:true}).click();
+  await page.getByRole("button", {name:"Compare a revision",exact:true}).waitFor();
+  assert.equal(inputs[0].assignment, "A pedestrian opening the notice from a bus stop.");
+  assert.equal(inputs[0].source, null);
+  await audience.fill("");
+  assert.equal(await page.locator("#result-section").isVisible(), false);
+  await page.getByRole("button", {name:"Review my draft",exact:true}).click();
+  await page.getByRole("button", {name:"Compare a revision",exact:true}).waitFor();
+  assert.ok(!Object.hasOwn(inputs[1],"assignment"));
+});
+
+test("clarity opens the missing reference without opening the source decision", async t => {
+  const cases=JSON.parse(await readFile(new URL("../reader-context-cases.json",import.meta.url),"utf8"));
+  const {input}=cases.find(row=>row.id==="forwarded-email");
+  const {browser,url}=await openSite(t);
+  const page=await browser.newPage();
+  const quote="the second window";
+  const citation={paragraph:1,quote};
+  const reason="A desk receiving this email cannot tell when to file.";
+  const repair="Give the filing time, 2–3 p.m., beside the instruction.";
+  const reply={genre:"Other",structure:null,findings:[],
+    profile:guide.reply.profile.map(row=>({...row,...citation})),
+    readerContext:{...citation,reason,repair},
+    facts:[{...citation,kind:"supported",reason:"The notebook lists the filing windows.",
+      evidence:{paragraph:1,quote:"10–11 a.m. and 2–3 p.m."}}]};
+  await page.route("**/api/review", async route => {
+    if (route.request().method()!=="POST") return route.continue();
+    return route.fulfill({json:{text:JSON.stringify(reply)}});
+  });
+  await page.goto(url);
+  await page.getByRole("textbox",{name:"Your draft"}).fill(input.draft);
+  await page.locator("#source-summary").click();
+  await page.getByLabel("Name of the record").fill(input.source.name);
+  await page.getByLabel("Passage from the record").fill(input.source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.locator('.quality-row[data-axis="clarity"]').click();
+  const facts=page.locator("details").filter({has:page.locator("summary").filter({hasText:/^Fact check/})}).first();
+  await page.getByRole("button",{name:"Review missing reader context"}).click();
+  const card=page.locator(".writing-note").filter({has:page.getByRole("heading",{name:"Context the reader needs"})});
+  assert.ok(await card.isVisible());
+  assert.match(await card.innerText(),/when to file/);
+  assert.match(await card.innerText(),/2–3 p.m./);
+  assert.equal(await facts.getAttribute("open"),null);
+  await card.getByRole("button",{name:"Keep as written",exact:true}).click();
+  assert.equal(await facts.getAttribute("open"),null);
+  await facts.locator("summary").first().click();
+  assert.match(await facts.innerText(),/source match/i);
+});
+
+test("a reader can open the scoring answer directly and understand the separate ratings before an example", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.goto(url+"/faq.html#overall-score");
+  const answer = page.locator('section[aria-labelledby="overall-score"]');
+  const opening = await answer.locator("p").first().innerText();
+  assert.match(opening, /five (separate )?ratings/i);
+  assert.doesNotMatch(opening, /our library feature|brass key/i);
+  assert.match(opening, /passage/i);
+  await page.goto(url+"/quality-profile.html#rings");
+  const levels = page.locator('section[aria-labelledby="rings"]');
+  assert.doesNotMatch(await levels.innerText(), /the library feature/i);
+});
+
+test("a story or reporting record linked directly opens the matching readable material", async t => {
+  const {browser,url}=await openSite(t);
+  const page=await browser.newPage();
+  await page.goto(url+"/article-example.html#original-record");
+  await page.locator("#practice-source").waitFor({state:"visible",timeout:5000});
+  assert.match(await page.locator("#practice-source").innerText(),/24 entries/);
+  await page.goto(url+"/article-example.html#original-story");
+  assert.ok(await page.getByLabel("Practice draft").isVisible());
+  assert.match(await page.getByLabel("Practice draft").inputValue(),/brass key/);
+});
+
 test("the editor's full-article example opens a usable offline reading without replacing a reporter's draft", async t => {
   const {browser, url} = await openSite(t);
   const context = await browser.newContext({viewport:{width:360,height:800}});

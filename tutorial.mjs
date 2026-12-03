@@ -10,6 +10,16 @@ const draft = document.getElementById("practice-draft");
 const result = document.getElementById("practice-result");
 const status = document.getElementById("practice-status");
 
+function openLinkedMaterial() {
+  if (!isStory || workspace.hidden) return;
+  const material = location.hash === "#original-story" ? draft : location.hash === "#original-record" ? document.getElementById("practice-source") : null;
+  if (!material) return;
+  const details = material.closest("details");
+  details.open = true;
+  details.scrollIntoView({block:"start"});
+  details.querySelector("summary").focus({preventScroll:true});
+}
+
 function updateStoryLength() {
   if (!isStory) return;
   const count = paragraphs(draft.value).length;
@@ -45,6 +55,7 @@ async function openReview() {
     start.textContent = "Restart practice review";
     start.hidden = false;
     document.getElementById("practice-fallback").hidden = true;
+    if (!restart) openLinkedMaterial();
     if (!isStory || restart) {
       status.textContent = restart ? "Original draft and review restored." : "Practice review ready.";
       if (!isStory) draft.focus();
@@ -59,8 +70,10 @@ async function openReview() {
 }
 
 start.addEventListener("click", openReview);
-if (isStory) openReview();
-else {
+if (isStory) {
+  window.addEventListener("hashchange", openLinkedMaterial);
+  openReview();
+} else {
   start.hidden = false;
   document.getElementById("practice-fallback").hidden = true;
 }

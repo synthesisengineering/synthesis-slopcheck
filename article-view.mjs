@@ -81,7 +81,7 @@ function findPassage(textarea, passage) {
   textarea.setSelectionRange(passage.start, passage.end);
 }
 
-function quality(reading, textarea, openFact, onSelect) {
+function quality(reading, textarea, openPassage, onSelect) {
   const {profile, genre} = reading;
   const box = el("details", null, "review-profile review-section");
   box.open = true;
@@ -134,9 +134,17 @@ function quality(reading, textarea, openFact, onSelect) {
     });
     showDecision();
     controls.replaceChildren(edit, keep);
+    if (row.id === "clarity") {
+      const context = reading.findings.find(note => note.category === "reader-context");
+      if (context) {
+        const inspect = button("Review missing reader context", "link-button");
+        inspect.addEventListener("click", () => openPassage(context));
+        controls.append(inspect);
+      }
+    }
     if (row.relatedFact) {
       const check = button("Review this claim in Fact check", "link-button");
-      check.addEventListener("click", () => openFact(row.relatedFact));
+      check.addEventListener("click", () => openPassage(row.relatedFact));
       controls.append(check);
     }
   }
@@ -226,7 +234,7 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
   container.replaceChildren();
   const structure = reading.structure && structureNote(reading.structure, textarea);
   let selectedPassage;
-  const profile=quality(reading,textarea,openFact,row => {
+  const profile=quality(reading,textarea,openPassage,row => {
     selectedPassage = row;
     if (!structure) return;
     for (const line of structure.querySelectorAll(".structure-passage")) {
@@ -259,8 +267,8 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
     firstNote.start < selectedPassage.end && firstNote.end > selectedPassage.start;
   const decisions=repeatsOpening ? el("details",null,"review-section passage-decisions") : null;
   let selectNote;
-  function openFact(note) {
-    facts.open=true;
+  function openPassage(note) {
+    if (note.kind !== "editorial") facts.open=true;
     if (decisions) decisions.open=true;
     selectNote?.(note);
     title.focus();
@@ -281,7 +289,7 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
       state.classList.toggle("unchecked", needsCheck || kind === "source-match");
       state.classList.toggle("contradicted",kind === "contradicted");
       open.append(el("span",note.quote || "Removed passage"),state);
-      open.addEventListener("click",()=>openFact(note));
+      open.addEventListener("click",()=>openPassage(note));
       item.append(open); list.append(item);
     }
     const count=reading.facts.length;
