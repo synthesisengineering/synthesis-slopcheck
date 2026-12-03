@@ -126,6 +126,17 @@ test("a reader can open the scoring answer directly and understand the separate 
   assert.doesNotMatch(await levels.innerText(), /the library feature/i);
 });
 
+test("a story or reporting record linked directly opens the matching readable material", async t => {
+  const {browser,url}=await openSite(t);
+  const page=await browser.newPage();
+  await page.goto(url+"/article-example.html#original-record");
+  await page.locator("#practice-source").waitFor({state:"visible",timeout:5000});
+  assert.match(await page.locator("#practice-source").innerText(),/24 entries/);
+  await page.goto(url+"/article-example.html#original-story");
+  assert.ok(await page.getByLabel("Practice draft").isVisible());
+  assert.match(await page.getByLabel("Practice draft").inputValue(),/brass key/);
+});
+
 test("the editor's full-article example opens a usable offline reading without replacing a reporter's draft", async t => {
   const {browser, url} = await openSite(t);
   const context = await browser.newContext({viewport:{width:360,height:800}});
