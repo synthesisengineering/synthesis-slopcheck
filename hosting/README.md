@@ -4,15 +4,15 @@ SlopCheck is distributed under the [MIT license](../LICENSE). Every installation
 
 ## Private organization site
 
-Build the supplied image from the repository root with `docker build -t slopcheck .`. Run it on a container service behind the organization's authenticated ingress. Require employee access at the platform, including at the service's underlying address. Expose the app at the root of an internal hostname. The process listens on `PORT` (8080 by default). A GET of `/healthz` reports process readiness and makes no paid request.
+Build a local image from the supplied Dockerfile by running `docker build -t slopcheck .` at the repository root. Run it on a container service behind the organization's authenticated ingress. Require employee access at the platform, including at the service's underlying address. Expose the app at the root of an internal hostname. The process listens on `PORT` (8080 by default). A GET of `/healthz` reports process readiness and makes no paid request.
 
 Set `SLOPCHECK_HOST_ACCESS=private` after configuring the access boundary. Inject a dedicated provider credential into `SLOPCHECK_REVIEW_KEY` with the platform's secret manager. The browser never receives this credential. By default, the server uses the OpenAI default in the [model catalog](../model-api.mjs). To change it, set `SLOPCHECK_REVIEW_PROVIDER` to `openai`, `anthropic` or `google`, and optionally set `SLOPCHECK_REVIEW_MODEL` to one of that provider's listed IDs. Do not set `SLOPCHECK_LOCAL_MODEL` on a server for other people.
 
 For **separate staff and partner access**, deploy two instances and give each its own provider credential and audience-specific ingress policy. Each site runs the same image. The operator can select a different model or allowance for each. Journalists enter through the address intended for their audience.
 
-**Usage accounting and optional daily limits.** Use a PostgreSQL database reachable only by the server. Apply [the quota schema](quota.sql) once. Put its connection string in the secret `SLOPCHECK_USAGE_DATABASE_URL`. Set `SLOPCHECK_USAGE_SCOPE` to a distinct label per audience, such as `staff` or `partners`. A positive `SLOPCHECK_DAILY_LIMIT` sets that scope’s daily allowance. Omit the limit to count requests without setting a ceiling. Multiple replicas reserve against the same database row before contacting the provider. If the database is unavailable, admission closes and the health check reports the failure. For local source execution with accounting, install the hosting package’s locked dependencies. The published container build includes them.
+**Usage accounting and optional daily limits.** Use a PostgreSQL database reachable only by the server. Apply [the quota schema](quota.sql) once. Put its connection string in the secret `SLOPCHECK_USAGE_DATABASE_URL`. Set `SLOPCHECK_USAGE_SCOPE` to a distinct label per audience, such as `staff` or `partners`. A positive `SLOPCHECK_DAILY_LIMIT` sets that scope’s daily allowance. Omit the limit to count requests without setting a ceiling. Multiple replicas reserve against the same database row before contacting the provider. If the database is unavailable, admission closes and the health check reports the failure. A container built from the supplied Dockerfile includes both the hosting and article-import dependencies. For a source installation, follow the local setup below.
 
-Operators can read daily totals with `SELECT scope, day, used FROM review_quota ORDER BY day DESC, scope;`. Counts represent upstream attempts per UTC day. Storage contains the scope, date and count only. Each installation can also use its own database and account. If accounting is handled entirely by the hosting organization, leave all three usage settings unset. A configured limit always requires durable accounting.
+Operators can read daily totals with `SELECT scope, day, used FROM review_quota ORDER BY day DESC, scope;`. Counts represent upstream attempts per UTC day. The quota table contains the scope, date and count. A machine installation that accepts keyed requests also stores [review receipts](MACHINE-REVIEW.md). Each installation can also use its own database and account. If accounting is handled entirely by the hosting organization, leave all three usage settings unset. A configured limit always requires durable accounting.
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
@@ -54,10 +54,17 @@ The Pages Function at `/api/review` takes one full article review per admitted r
 3. Use `python3 scripts/prepare_pages.py OUTPUT_DIRECTORY` to prepare the public assets, Functions and deployment bindings in an empty directory. The packager reads the non-secret settings above. Store secrets in Pages. The explicit site publish script uses the same package for deployment. Set the model and provider on the packaging process if overriding their defaults.
 4. At the permanent site, verify a full reading, independent source comparison, a refused browser check and the limit reached in a capped test environment. Monitor service errors and provider usage. The count bounds upstream attempts. The bill depends on the chosen model and input/output lengths.
 
-GET `api/review` exposes the provider's display name, browser-challenge site key and character limit. POST returns the reading for this article. No article or reply is persisted by SlopCheck. The public counter stores the scope, UTC day and number of attempts. The separate integrations proxy uses its own keys and allowances.
+`GET /api/review` exposes the provider’s display name, browser-challenge site key and input limit. `POST /api/review` returns the completed reading. The public browser endpoint does not save the draft or response. The public counter stores the scope, UTC day and number of attempts. The separate integrations proxy uses its own keys and allowances.
 
 ## Try the whole site locally
 
 Local model reviews can take a few minutes for a complete feature. The private editor allows five minutes by default with Ollama and 85 seconds with a hosted provider. Set `SLOPCHECK_REVIEW_TIMEOUT_MS` to match the installation, up to one hour. The editor reads that setting from the service. The separate machine request timeout is described in the [operator guide](MACHINE-REVIEW.md).
 
-With Node 22 or newer and an Ollama model already installed, run `SLOPCHECK_LOCAL_MODEL=YOUR_INSTALLED_MODEL node hosting/server.mjs` from the checkout. Open the loopback address on port 8080. The server sends the same rubric and draft to the local Ollama process. The real model produces the ratings. Paste a second piece to see its own passages and results. This mode binds only to loopback.
+Use Node.js 22.13 or newer. From the repository root, install both locked dependency sets. The article importer needs its own packages even when the editor can already open a pasted draft.
+
+~~~sh
+npm ci --prefix hosting
+npm ci --prefix article-input
+~~~
+
+Start Ollama and use `ollama list` to find an installed model name. Set `SLOPCHECK_LOCAL_MODEL` to that exact name in the server environment, then run `node hosting/server.mjs`. Open `http://127.0.0.1:8080/`. The editor sends the draft and rubric to the local model and displays its judgments. For an offline exercise without a model, open the worked tutorial from the website or run the [saved two-draft comparison](../evaluation/README.md#try-two-drafts-without-a-key).

@@ -1,26 +1,6 @@
-// Slopcheck email-in Worker.
-//
-// Forward any email to `check@<your-domain>` and the Worker:
-//   1. Parses the MIME body for plain text or text/html → text.
-//   2. Calls the hosted-tier slopcheck Function with the text as content.
-//   3. Replies to the sender with the structured analysis.
-//
-// Architecture decision: this is a SEPARATE Cloudflare Worker (not a Pages
-// Function) because Email Workers require an Email Routing binding and a
-// different deployment kind. The Email Worker itself is small and stateless;
-// the heavy lifting still goes through the existing hosted-tier Function
-// (which gives us the same seven safety layers — rate limit, kill switch,
-// input size cap, model allowlist, Turnstile bypass for email, etc.).
-//
-// Privacy: the Worker does not store any email content. The reply is sent
-// back to the original sender and forgotten. Cloudflare Email Routing logs
-// metadata (sender, recipient, timestamp) the same way it would for any
-// routed mail; that is outside this Worker's control.
-//
-// Bypass discipline: email path does NOT use Turnstile (impractical for
-// email). Instead, sender-based rate limiting is applied (10 messages per
-// sender per UTC day) plus the same global budget kill switch as the hosted
-// tier. Sender addresses are HMAC-hashed before they touch KV, same as IPs.
+// An Email Routing Worker reads a message body, calls the configured integrations
+// proxy and returns the text report to the original sender. KV holds a daily
+// sender count. Mail services and the model provider have their own retention.
 
 import PostalMime, { decodeWords } from "postal-mime";
 import { EmailMessage } from "cloudflare:email";
@@ -101,7 +81,7 @@ export default {
     if (bodyText.length > MAX_INPUT_CHARS) {
       await replyWith(
         message,
-        `Slopcheck: this email body is ${bodyText.length.toLocaleString()} characters, over the ${MAX_INPUT_CHARS.toLocaleString()} email-channel limit. Trim or use the web app with your own API key.`
+        `Slopcheck: this email body is ${bodyText.length.toLocaleString()} characters, over the ${MAX_INPUT_CHARS.toLocaleString()} email-channel limit. Send a shorter passage in the body of the email.`
       );
       return;
     }
@@ -163,7 +143,7 @@ function buildEmailReply(analysisText) {
     analysisText,
     "",
     "---",
-    "This analysis was produced by the open source synthesis engineering skill family.",
+    "The model applied the email integration’s writing instructions. Its comments about style cannot establish who wrote a passage.",
     "Web app: https://tools.synthesiswriting.org/slopcheck",
     "Open source: https://github.com/synthesisengineering/synthesis-slopcheck",
     "Privacy: email content and analysis are not stored in this Worker's KV database. A hashed sender-address rate-limit counter expires after 90,000 seconds (25 hours). Email services and the analysis provider have their own logging and retention policies.",
@@ -172,7 +152,8 @@ function buildEmailReply(analysisText) {
 }
 
 async function callHostedTier({ env, provider, model, systemPrompt, userPrompt, userContent, maxTokens }) {
-  const response = await fetch(SLOPCHECK_HOSTED_URL, {
+  const response = await fetch(env.SLOPCHECK_HOSTED_URL || SLOPCHECK_HOSTED_URL, {
+    redirect: "error",
     method: "POST",
     headers: {
       "Content-Type": "application/json",

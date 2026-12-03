@@ -81,17 +81,14 @@
   </style>
 </head>
 <body>
-  <h2>Slopcheck</h2>
-  <p class="info">Open source slop detection. Two-axis (AI signals + substance) analysis powered by the synthesis engineering skill family.</p>
+  <h2>Review this Google document</h2>
+  <p class="info">Select a passage, or leave it unselected to review the document body. The reply discusses writing patterns, substance and possible revisions.</p>
 
-  <button id="analyze">Analyze this document</button>
-
-  <details>
-    <summary>Use my own API key (BYOK)</summary>
+  <div>
     <div class="row">
       <label for="byok-provider">Provider</label>
       <select id="byok-provider">
-        <option value="">Hosted tier (free, limited)</option>
+        <option value="">Choose a reviewer</option>
         <option value="anthropic">Anthropic (Claude)</option>
         <option value="openai">OpenAI (ChatGPT)</option>
         <option value="google">Google (Gemini)</option>
@@ -103,16 +100,18 @@
     </div>
     <div class="row">
       <label for="byok-key">API key</label>
-      <input type="password" id="byok-key" placeholder="sk-ant-... / sk-... / AIza...">
-      <p class="info">Key stays in this sidebar's session and is sent only to the provider you choose. Never to our servers.</p>
+      <input type="password" id="byok-key" autocomplete="off">
+      <p class="info">Google Apps Script receives the text and your key to request a review from the provider. The add-on does not save a personal key.</p>
     </div>
-  </details>
+  </div>
+  <p id="host-disclosure" class="info" hidden>The installation’s reviewer receives this text through Google Apps Script. Its operator supplies the key.</p>
+  <button id="analyze">Analyze this document</button>
 
   <div id="error" class="error"></div>
   <div id="result" class="result" style="display:none"></div>
 
   <p class="footer">
-    <a href="https://tools.synthesiswriting.org/slopcheck" target="_blank">Web app</a> •
+    <a href="https://tools.synthesiswriting.org/slopcheck/" target="_blank">Try the sponsored web editor</a> •
     <a href="https://github.com/synthesisengineering/synthesis-slopcheck" target="_blank">Open source</a> •
     <a href="https://github.com/sponsors/rajivpant" target="_blank">Support</a>
   </p>
@@ -125,12 +124,17 @@
       const entry = catalog[providerField.value];
       modelField.replaceChildren(new Option("Provider default", ""));
       modelField.disabled = !entry;
+      document.getElementById("byok-key").disabled = !entry;
+      document.getElementById("host-disclosure").hidden = providerField.value !== "hosted";
       if (entry) {
         entry.models.forEach(id => modelField.add(new Option(id, id)));
         modelField.value = entry.defaultModel;
       }
     }
     providerField.addEventListener("change", refreshModels);
+    google.script.run.withSuccessHandler(available => {
+      if (available) providerField.add(new Option("Installation reviewer", "hosted"), 1);
+    }).hasHostedReviewer();
     google.script.run.withSuccessHandler(models => { catalog = models; refreshModels(); }).getProviderModels();
 
     document.getElementById("analyze").addEventListener("click", () => {
@@ -146,8 +150,9 @@
       const provider = document.getElementById("byok-provider").value;
       const key = document.getElementById("byok-key").value.trim();
       const model = modelField.value;
-      if (provider && !key) {
-        errEl.textContent = "Enter a key for the provider you chose.";
+      const personal = Boolean(provider && provider !== "hosted");
+      if (!provider || (personal && !key)) {
+        errEl.textContent = provider ? "Enter a key for the provider you chose." : "Choose a reviewer first.";
         btn.disabled = false;
         btn.textContent = "Analyze this document";
         return;
@@ -168,9 +173,9 @@
               btn.textContent = "Analyze this document";
             })
             .analyzeText(text, {
-              useByok: provider && key,
-              byokProvider: provider,
-              byokKey: key,
+              useByok: personal,
+              byokProvider: personal ? provider : "",
+              byokKey: personal ? key : "",
               byokModel: model,
             });
         })

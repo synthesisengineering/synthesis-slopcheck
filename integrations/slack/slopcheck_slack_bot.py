@@ -86,7 +86,7 @@ def handle_mention(event, say, client):
         say(
             text=(
                 f"That's {len(text):,} characters — over the {MAX_INPUT_CHARS:,} cap on this channel. "
-                "Use the web app at tools.synthesiswriting.org/slopcheck with your own API key for longer documents."
+                "Select a shorter passage and send that passage to the bot."
             ),
             thread_ts=event.get("ts"),
         )
@@ -116,7 +116,7 @@ def handle_dm(event, say, client):
     if len(text) > MAX_INPUT_CHARS:
         say(text=(
             f"That's {len(text):,} characters — over the {MAX_INPUT_CHARS:,} cap. "
-            "Use the web app at tools.synthesiswriting.org/slopcheck with your own API key for longer documents."
+            "Select a shorter passage and send that passage to the bot."
         ))
         return
 

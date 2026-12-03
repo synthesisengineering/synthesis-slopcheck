@@ -7,8 +7,7 @@
 // Multi-pass runs analytical passes sequentially, accumulating structured findings.
 // A final synthesis pass combines findings into the user-facing analysis.
 //
-// Document chunking handles cases where the user's content alone is large enough
-// to crowd the context window even with a small skill subset.
+// Each pass reads the same input article with its own set of criteria.
 
 // Rough heuristic: ~4 characters per token for English text.
 function estimateTokens(text) {
@@ -74,7 +73,7 @@ class AnalysisOrchestrator {
   async runSinglePass({ userContent, mode, onProgress }) {
     onProgress({ stage: "pass", current: 1, total: 1, message: "Running full-methodology pass..." });
 
-    const allSkills = this.assembleSkillContent(Object.keys(this.skillContent));
+    const allSkills = this.assembleSkillContent(Object.keys(this.skillContent), { expandParts: false });
     const systemPrompt = this.buildSinglePassSystemPrompt(allSkills);
     const userPrompt = this.buildSinglePassUserPrompt({ userContent, mode });
 
@@ -149,6 +148,7 @@ class AnalysisOrchestrator {
       return pass.conditional({ content: userContent, mode });
     });
 
+    const materials = new Map([...passesToRun, synthesisPass].map(pass => [pass.id, this.assembleSkillContent(pass.skillFiles)]));
     const totalSteps = passesToRun.length + 1; // analytical passes + synthesis
 
     for (let i = 0; i < passesToRun.length; i++) {
@@ -159,7 +159,7 @@ class AnalysisOrchestrator {
         total: totalSteps,
         message: `Pass ${i + 1} of ${totalSteps}: ${pass.name}`,
       });
-      const passResult = await this.runPass(pass, { userContent, mode });
+      const passResult = await this.runPass(pass, { userContent, mode, skillContent: materials.get(pass.id) });
       this.findings[pass.id] = passResult;
       onProgress({
         stage: "pass-complete",
@@ -177,13 +177,12 @@ class AnalysisOrchestrator {
       total: totalSteps,
       message: `Pass ${totalSteps} of ${totalSteps}: ${synthesisPass.name}`,
     });
-    const finalResult = await this.runPass(synthesisPass, { userContent, mode });
+    const finalResult = await this.runPass(synthesisPass, { userContent, mode, skillContent: materials.get(synthesisPass.id) });
     onProgress({ stage: "complete", message: "Analysis complete." });
     return finalResult;
   }
 
-  async runPass(pass, { userContent, mode }) {
-    const skillContent = this.assembleSkillContent(pass.skillFiles);
+  async runPass(pass, { userContent, mode, skillContent }) {
     const isSynthesis = pass.id === "synthesis";
     const systemPrompt = isSynthesis
       ? this.buildSynthesisSystemPrompt(skillContent)
@@ -240,15 +239,26 @@ class AnalysisOrchestrator {
 
   // --------- Helpers ---------
 
-  assembleSkillContent(filePaths) {
-    return filePaths
-      .map((path) => {
-        const text = this.skillContent[path];
-        if (!text) return null;
-        return `\n\n# ===== SKILL FILE: ${path} =====\n\n${text}`;
-      })
-      .filter(Boolean)
-      .join("\n");
+  assembleSkillContent(filePaths, { expandParts = true } = {}) {
+    const selected = new Map();
+    const include = path => {
+      const text = this.skillContent[path];
+      if (typeof text !== "string" || !text.trim()) {
+        throw new Error("The methodology is missing " + path + ". Reload the published rubric before review.");
+      }
+      selected.set(path, text);
+      return text;
+    };
+    for (const path of filePaths) {
+      const text = include(path);
+      if (expandParts && path.includes("/references/")) {
+        const directory = path.slice(0, path.lastIndexOf("/") + 1);
+        // Follow the index's list of parts, leaving citations in prose alone.
+        const parts = /^- (?:Part \d+, )?\[[^\]\n]+\]\(([\w-]+\.md)\):/gm;
+        for (const match of text.matchAll(parts)) include(directory + match[1]);
+      }
+    }
+    return Array.from(selected, ([path, value]) => "\n\n# ===== SKILL FILE: " + path + " =====\n\n" + value).join("\n");
   }
 
   async callProvider({ systemPrompt, userPrompt, maxTokens, userContent }) {

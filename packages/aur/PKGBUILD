@@ -1,27 +1,18 @@
-# Maintainer: Rajiv Pant <rajiv at example dot com>
-# (Update the maintainer line with the actual public address before submitting.)
-
+# Recipe for building the published standalone CLI on Arch Linux.
 pkgname=slopcheck
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="Open source slop detection — slop detection, not just AI detection"
+pkgdesc="Review writing from a terminal with a chosen model provider"
 arch=('any')
-url="https://tools.synthesiswriting.org/slopcheck"
+url="https://tools.synthesiswriting.org/slopcheck/"
 license=('MIT')
 depends=('python')
-source=("$pkgname-$pkgver.tar.gz::https://github.com/synthesisengineering/synthesis-slopcheck/archive/refs/tags/v${pkgver}.tar.gz")
-sha256sums=('REPLACE_WITH_RELEASE_TARBALL_SHA256')
+source=("https://github.com/synthesisengineering/synthesis-slopcheck/releases/download/v${pkgver}/${pkgname}-${pkgver}.tar.gz")
+sha256sums=('135624c8bb88c781834aa7ab92504c9419a55df91f58f65399198af83bee18a5')
 
 package() {
-  cd "$srcdir/synthesis-slopcheck-${pkgver}"
-  install -Dm755 cli/slopcheck.py "$pkgdir/usr/lib/$pkgname/slopcheck.py"
-  install -dm755 "$pkgdir/usr/bin"
-  cat > "$pkgdir/usr/bin/slopcheck" <<EOF
-#!/usr/bin/env bash
-exec python3 /usr/lib/$pkgname/slopcheck.py "\$@"
-EOF
-  chmod 0755 "$pkgdir/usr/bin/slopcheck"
-
+  cd "$srcdir/$pkgname-$pkgver"
+  install -Dm755 cli/slopcheck.py "$pkgdir/usr/bin/slopcheck"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 }

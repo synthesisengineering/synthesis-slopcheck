@@ -7,16 +7,5 @@
     "https://www.googleapis.com/auth/documents.currentonly",
     "https://www.googleapis.com/auth/script.container.ui",
     "https://www.googleapis.com/auth/script.external_request"
-  ],
-  "addOns": {
-    "common": {
-      "name": "Slopcheck",
-      "logoUrl": "https://tools.synthesiswriting.org/slopcheck/icon-128.png",
-      "useLocaleFromApp": true,
-      "homepageTrigger": {
-        "runFunction": "showSidebar"
-      }
-    },
-    "docs": {}
-  }
+  ]
 }

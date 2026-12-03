@@ -65,14 +65,14 @@ async def on_ready():
 
 
 @tree.command(name="slopcheck", description="Run slopcheck on the provided text.")
-@app_commands.describe(text="The content to analyze. For long content, use the web app.")
+@app_commands.describe(text="The passage to send to the configured reviewer.")
 async def slopcheck_command(interaction: discord.Interaction, text: str):
     await interaction.response.defer(thinking=True)
 
     if len(text) > MAX_INPUT_CHARS:
         await interaction.followup.send(
             f"That's {len(text):,} characters — over the {MAX_INPUT_CHARS:,} cap. "
-            "Use the web app at tools.synthesiswriting.org/slopcheck with your own API key for longer documents."
+            "Select a shorter passage and send that passage to the bot."
         )
         return
 
@@ -98,7 +98,7 @@ async def slopcheck_context(interaction: discord.Interaction, message: discord.M
     if len(text) > MAX_INPUT_CHARS:
         await interaction.followup.send(
             f"That message is {len(text):,} characters — over the {MAX_INPUT_CHARS:,} cap. "
-            "Use the web app with your own API key for longer documents."
+            "Select a shorter passage and send that passage to the bot."
         )
         return
 

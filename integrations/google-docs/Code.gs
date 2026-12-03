@@ -1,24 +1,18 @@
 /**
- * Slopcheck Google Docs add-on.
- *
- * Adds a menu item "Slopcheck → Analyze this document" that opens a sidebar.
- * The sidebar shows the current document's content and, on click, sends it
- * to the slopcheck hosted-tier API (or BYOK if the user pastes a key in the
- * sidebar). Returns the structured analysis inline.
- *
- * This is an Apps Script project. To deploy:
- *   1. Open Google Apps Script (https://script.google.com).
- *   2. Create a new project.
- *   3. Paste this file as `Code.gs`.
- *   4. Add the `sidebar.html` file in the same project.
- *   5. Deploy → New deployment → Test → Pick "Editor Add-on" or "Web app."
- *   6. For organization-wide use, submit to the Google Workspace Marketplace.
- *
- * Privacy: this add-on does not store any document content. The sidebar's
- * "Use BYOK key" option keeps the key in the sidebar's session only.
+ * Editor add-on for the current Google document. Google Apps Script receives
+ * the selected text and any user key. See README.md for installation.
  */
+function hostedSettings_() {
+  const properties = PropertiesService.getScriptProperties();
+  const url = properties.getProperty("SLOPCHECK_HOSTED_URL");
+  const key = properties.getProperty("SLOPCHECK_INTERNAL_KEY");
+  if (!url || !url.startsWith("https://") || !key) return null;
+  return { url: url, key: key };
+}
 
-const SLOPCHECK_HOSTED_URL = "https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze";
+function hasHostedReviewer() {
+  return Boolean(hostedSettings_());
+}
 
 function onOpen(e) {
   DocumentApp.getUi()
@@ -93,21 +87,27 @@ function analyzeText(text, options) {
     "(3) top 3 revision recommendations; (4) one-paragraph overall verdict.\n\n---\n\n" + text
   );
 
-  if (options.useByok && options.byokKey && options.byokProvider) {
-    return callByok(options.byokProvider, options.byokKey, options.byokModel, systemPrompt, userPrompt);
+  if (options.useByok) {
+    if (!options.byokKey || !options.byokProvider) throw new Error("Choose a provider and enter its API key.");
+    return callByok_(options.byokProvider, options.byokKey, options.byokModel, systemPrompt, userPrompt);
   }
-  return callHosted(systemPrompt, userPrompt);
+  return callHosted_(systemPrompt, userPrompt, text);
 }
 
-function callHosted(systemPrompt, userPrompt) {
+function callHosted_(systemPrompt, userPrompt, text) {
+  const settings = hostedSettings_();
+  if (!settings) throw new Error("Choose a provider and enter its API key, or use the sponsored web editor.");
   const payload = {
     provider: "anthropic",
     model: "claude-haiku-5-5",
     systemPrompt: systemPrompt,
     userPrompt: userPrompt,
     maxTokens: 6000,
+    userContent: text,
   };
-  const response = UrlFetchApp.fetch(SLOPCHECK_HOSTED_URL, {
+  const response = UrlFetchApp.fetch(settings.url, {
+    followRedirects: false,
+    headers: { "X-Internal-Proxy-Key": settings.key },
     method: "post",
     contentType: "application/json",
     payload: JSON.stringify(payload),
@@ -131,7 +131,7 @@ function getProviderModels() {
   };
 }
 
-function callByok(provider, apiKey, model, systemPrompt, userPrompt) {
+function callByok_(provider, apiKey, model, systemPrompt, userPrompt) {
   const catalog = getProviderModels()[provider];
   if (!catalog || !catalog.models) throw new Error("Choose a listed provider.");
   model = model || catalog.defaultModel;

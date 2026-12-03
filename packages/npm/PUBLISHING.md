@@ -1,16 +1,21 @@
-# Publishing SlopCheck
+# Publish the SlopCheck CLI
 
-`scripts/cut_release.py` makes a release from a clean checkout of the merged `main`, and only with the owner's approval for that release. A real run waits for the principal's code at the synthesis guard (his `deploy_patterns`), and `--dry-run` does not.
+A CLI release has a GitHub archive, a Homebrew formula and an npm package. The website and email Worker have their own deployment procedures. Run the [release tool](../../scripts/cut_release.py) from a clean checkout of the merged release revision after the owner approves publication.
 
-```sh
-python3 scripts/cut_release.py --output /absolute/path/to/new-release-directory --dry-run   # the checks and the plan; changes nothing
+## Check the release before publishing
+
+The version in [the package metadata](package.json) must be new. The release tool checks that the checkout matches the current GitHub `main`, its required CI succeeded, and the proposed tag and release are available. Its dry run checks those conditions and prints the plan without publishing.
+
+~~~sh
+python3 scripts/cut_release.py --output /absolute/path/to/new-release-directory --dry-run
+~~~
+
+## Build and publish the approved version
+
+~~~sh
 python3 scripts/cut_release.py --output /absolute/path/to/new-release-directory
-```
+~~~
 
-It refuses unless HEAD is the tip of GitHub's `main` with CI passed for it there, so the complete fixture suite and the actual npm and Bun consumer tests have passed for the commit it releases, and GitHub has no tag or release for the version yet. It builds a fresh clone of that commit from GitHub with `scripts/build_distribution.py`: the immutable CLI archive, the generated curl installer bound to that archive's SHA-256, a checksum record, the Homebrew formula and the npm package with the vendored Python CLI. Never publish this source directory directly: it intentionally excludes generated vendor files.
+The tool builds the archive, checksum record, installer, formula and npm package from the same public commit. It reads the uploaded assets back before publishing the GitHub release. It then opens the Homebrew tap change, waits for its installation tests and merge, and checks the published formula. The release is complete when the tool exits successfully.
 
-The tool uploads the exact source archive, generated installer and checksum record to the matching versioned GitHub release as a draft, downloads each back and compares it byte for byte, then publishes the release as latest. Only then does it open the Homebrew tap's pull request for the generated formula, which merges when the tap's installation checks pass; the tool waits for it and reads the formula back from the tap.
-
-npm is a separate step, a public act the owner approves each time. The tool prints these commands for the package it built and never runs them: inspect `npm pack --dry-run --json` in the generated npm directory, then publish it with public access after publication authorization. Bun consumes the same npm release. npm lifecycle scripts must remain absent: package installation must not change agent settings or contact a model provider. Verify the registry version (`npm view @synthesiswork/slopcheck@<version> version`) and a fresh installation from each public channel.
-
-AUR publication is excluded from the current release. Existing Arch packaging source is retained for the future account-availability work.
+npm publication is a separate owner-approved action. Inspect the generated npm directory with the `npm pack --dry-run --json` command printed by the tool. Publish that generated package, which includes the vendored Python script. The package source directory in this checkout is an input to the build. Verify the exact registry version with `npm view @synthesiswork/slopcheck@VERSION version` and test clean npm and Bun installs. Both consumers use the same npm artifact.

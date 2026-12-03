@@ -12,9 +12,9 @@ const ANALYSIS_PASSES = [
     id: "A1",
     name: "AI-provenance signals (model-family fingerprinting)",
     skillFiles: [
-      "synthesis-content-quality/SKILL.md",
-      "synthesis-content-quality/references/model-family-fingerprints.md",
-      "synthesis-content-quality/references/historical-patterns.md",
+      "skills/synthesis-content-quality/SKILL.md",
+      "skills/synthesis-content-quality/references/model-family-fingerprints.md",
+      "skills/synthesis-content-quality/references/historical-patterns.md",
     ],
     estimatedSkillTokens: 84000,
     buildInstruction({ mode }) {
@@ -52,11 +52,11 @@ const ANALYSIS_PASSES = [
     id: "A2",
     name: "Substance and depth (slop independence)",
     skillFiles: [
-      "synthesis-content-quality/SKILL.md",
-      "synthesis-content-quality/references/substance-and-depth.md",
-      "synthesis-writing-pitfalls/SKILL.md",
-      "synthesis-writing-craft/SKILL.md",
-      "synthesis-writing-pitfalls/references/detailed-pitfalls.md",
+      "skills/synthesis-content-quality/SKILL.md",
+      "skills/synthesis-content-quality/references/substance-and-depth.md",
+      "skills/synthesis-writing-pitfalls/SKILL.md",
+      "skills/synthesis-writing-craft/SKILL.md",
+      "skills/synthesis-writing-pitfalls/references/detailed-pitfalls.md",
     ],
     estimatedSkillTokens: 38000,
     buildInstruction() {
@@ -94,10 +94,10 @@ const ANALYSIS_PASSES = [
     id: "A3-B2",
     name: "Pattern catalog and combined-signal fingerprints",
     skillFiles: [
-      "synthesis-content-quality/SKILL.md",
-      "synthesis-content-quality/references/detailed-criteria.md",
-      "synthesis-content-quality/references/combined-signal-fingerprints.md",
-      "synthesis-content-quality/references/calibration-tables.md",
+      "skills/synthesis-content-quality/SKILL.md",
+      "skills/synthesis-content-quality/references/detailed-criteria.md",
+      "skills/synthesis-content-quality/references/combined-signal-fingerprints.md",
+      "skills/synthesis-content-quality/references/calibration-tables.md",
     ],
     estimatedSkillTokens: 96000,
     buildInstruction() {
@@ -146,10 +146,10 @@ const ANALYSIS_PASSES = [
       return indicators.some((re) => re.test(content));
     },
     skillFiles: [
-      "synthesis-fact-checking/SKILL.md",
-      "synthesis-fact-checking/references/detailed-protocols.md",
-      "synthesis-fact-checking/references/per-family-hallucination-signatures.md",
-      "synthesis-fact-checking/references/citation-laundering-detection.md",
+      "skills/synthesis-fact-checking/SKILL.md",
+      "skills/synthesis-fact-checking/references/detailed-protocols.md",
+      "skills/synthesis-fact-checking/references/per-family-hallucination-signatures.md",
+      "skills/synthesis-fact-checking/references/citation-laundering-detection.md",
     ],
     estimatedSkillTokens: 79000,
     buildInstruction({ priorFindings }) {
@@ -194,11 +194,11 @@ const SYNTHESIS_PASS = {
   id: "synthesis",
   name: "Synthesis (final user-facing analysis)",
   skillFiles: [
-    "synthesis-content-quality/SKILL.md",
-    "synthesis-fact-checking/SKILL.md",
-    "synthesis-writing-pitfalls/SKILL.md",
-    "synthesis-writing-craft/SKILL.md",
-    "synthesis-clean-text/SKILL.md",
+    "skills/synthesis-content-quality/SKILL.md",
+    "skills/synthesis-fact-checking/SKILL.md",
+    "skills/synthesis-writing-pitfalls/SKILL.md",
+    "skills/synthesis-writing-craft/SKILL.md",
+    "skills/synthesis-clean-text/SKILL.md",
   ],
   estimatedSkillTokens: 25000,
   buildInstruction({ mode, priorFindings }) {

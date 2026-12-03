@@ -1,50 +1,18 @@
-# Slopcheck Discord Bot (self-hosted)
+# Review a message in Discord
 
-A Python Discord bot that runs slopcheck. Two ways to invoke:
+Use `/slopcheck` with the required **text** argument, or open a message’s **Apps** menu and choose **Slopcheck this message**. The bot posts a written analysis in the conversation. Other people with access to that conversation can read it. For a full-article radar chart or a comparison with reporting records, use the [SlopCheck editor](https://tools.synthesiswriting.org/slopcheck/).
 
-- **Slash command:** `/slopcheck text:<your content>`
-- **Right-click on any message** → Apps → **Slopcheck this message**
+## Install the bot on a server
 
-## Quick install
+Deploy the full repository. The bot needs the Python provider adapters in the checkout’s `cli` directory. From the root:
 
-```sh
-cd integrations/discord
+~~~sh
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
+.venv/bin/python -m pip install -r integrations/discord/requirements.txt
+~~~
 
-export DISCORD_BOT_TOKEN=...
+Create an application in the [Discord developer portal](https://discord.com/developers/applications). Configure a bot with Message Content Intent, and authorize it for the intended server using the `bot` and `applications.commands` scopes and permission to read and send messages where it will be used. Store the bot token as `DISCORD_BOT_TOKEN`. Discord documents both the slash-command text option and message context commands in its [application command guide](https://docs.discord.com/developers/interactions/application-commands).
 
-# Optional — direct provider access from the bot: openai, anthropic or google.
-# export SLOPCHECK_BYOK_PROVIDER=anthropic
-# export SLOPCHECK_BYOK_KEY=sk-ant-...
+Set `SLOPCHECK_BYOK_PROVIDER` to `openai`, `anthropic` or `google`. Set `SLOPCHECK_BYOK_KEY` to that provider’s credential in the service’s secret store. An optional `SLOPCHECK_BYOK_MODEL` selects a model from the [catalog](../../model-api.mjs). An organization running its own [integrations proxy](../../functions/README.md) can configure `SLOPCHECK_HOSTED_URL` and its matching `SLOPCHECK_INTERNAL_KEY` instead.
 
-python slopcheck_discord_bot.py
-```
-
-## One-time Discord app setup
-
-1. Go to https://discord.com/developers/applications and click **New Application**. Name it `Slopcheck`.
-2. **Bot** tab → **Add Bot**. Copy the token as `DISCORD_BOT_TOKEN`.
-3. Under **Privileged Gateway Intents**, enable **Message Content Intent**.
-4. **OAuth2 → URL Generator**:
-   - **Scopes:** `bot`, `applications.commands`
-   - **Bot Permissions:** `Send Messages`, `Read Message History`, `Use Slash Commands`
-   - Copy the generated URL and open it in a browser; pick the server to install the bot in.
-5. Start the bot. It auto-syncs the slash command and context-menu command on first connect.
-
-## Deployment
-
-For a long-lived process:
-
-- **Fly.io** (free tier): `flyctl launch` with this directory.
-- **Render / Railway**: connect this directory as a "Background Worker."
-- **Your own server**: `tmux` + `python slopcheck_discord_bot.py`.
-
-## What this bot stores
-
-Nothing. The bot is stateless. Discord itself keeps the messages in your server; this bot does not duplicate that storage.
-
-## License
-
-MIT. Open source: https://github.com/synthesisengineering/synthesis-slopcheck.
+Start `.venv/bin/python integrations/discord/slopcheck_discord_bot.py` under a service manager. The bot registers its commands on connection. Test it in a designated channel with a fictional passage. Discord retains messages according to its policies, and the configured reviewer receives the submitted text.

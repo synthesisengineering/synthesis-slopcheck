@@ -1,3 +1,5 @@
-# Future Arch packaging
+# Arch Linux packaging recipe
 
-AUR publication is not part of the current release. New account registration is temporarily closed, and the project owner directed removal of AUR installation options from public installation pages. The retained source here is unpublished maintainer material. It must be rebuilt and validated against the then-current release before any future AUR publication. Do not retry account registration automatically.
+This directory contains [a package recipe](PKGBUILD) for maintainers. The SlopCheck release tool publishes a GitHub archive and updates Homebrew. It does not publish an AUR package. To install the published CLI on Linux, follow the [release installation instructions](../../cli/README.md#install-the-released-command).
+
+Before distributing a package built from the recipe, check its version, source URL and SHA-256 against the chosen [GitHub release](https://github.com/synthesisengineering/synthesis-slopcheck/releases), build it in an isolated Arch environment and run `slopcheck --list-models` from the installed package.
