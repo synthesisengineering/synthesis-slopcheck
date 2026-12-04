@@ -1,4 +1,4 @@
-import { paragraphs, locate, parsedReview, draftFindings, recordFindings, uncheckedLeadComparison, checkPublicationPriority, UnreadableReview } from "./writer-review.mjs";
+import { paragraphs, locate, parsedReview, draftFindings, recordFindings, uncheckedLeadComparison, checkPublicationPriority, checkCaptionFrequency, UnreadableReview } from "./writer-review.mjs";
 import { gameIndex } from "./game-listings.mjs";
 import { axes, editorialPlan, pointValue, pointRanges, storyAverage } from "./article-edits.mjs";
 export { axes };
@@ -82,6 +82,7 @@ export const editorialInstructions = [
   "Choose the claims that would change the reader’s understanding most if wrong. Start with the central factual inference in the headline or lead, even when its supporting detail comes later. Check what or whom the record counts, the comparison periods and what the record establishes about cause. Include an unconfirmed inference alongside any source-backed underlying numbers. A supported detail alone cannot verify the conclusion.",
   "Check subject, place, time and units. Do not turn a wish into a factual dispute. Split a schedule and a person's preference into separate passages. For an attributed preference choose viewpoint and copy speaker from the draft; only testimony about that person's view can establish the attribution. Ignore fictional premises and jokes as facts, check real-world factual premises. If there are no material checkable claims, facts is [].",
   "A claim to have broken a story or published the first account is itself a material fact. Quote it separately from what a reporter observed. A notice about the event and a timestamp for one outlet alone cannot establish publication order across outlets. Ask for dated coverage of the same news from the outlets and period at issue. In satire, leave the joke alone and check real directions, dates or other facts readers might act on.",
+  "Read photo captions as reporting. Separate what the photograph could show on one occasion from what the caption says a group usually does. Quote the words asserting the pattern and ask which observations, records or interviews support its frequency and scope. A photo credit identifies a source for the image. A schedule identifies an event. Neither establishes a custom. Cite reporting that does address the behavior if the supplied record contains it.",
   "Quote one independently checkable detail per fact. Give hours and directions separate entries with the exact source words for each. When the writer draws practical advice from a source detail, use advice and cite the detail so the editor can judge the inference. An allowance of extra time is a duration. A departure hour is a clock time.",
   "In a schedule or sports roundup, keep the participants, date, venue, kickoff and broadcaster attached to their own event. Compare venue with venue, kickoff with kickoff (including time zones), and television with television in the record for those same participants and date. Shared times or networks are common. They alone imply no conflict. gameListings identifies the labeled schedule fields checked separately; use the six fact slots for other material claims. Never transfer evidence or propose a change from a neighboring listing.",
   "Return readerContext as its own field. In an independently read answer or message, test the exact words against what this recipient can see. For a specific missing reference, return {paragraph,quote,reason,repair}. Use the author’s exact words and state the concrete detail to add or link. If the source establishes it, you can identify it. A private source can verify a time without telling readers the time. If there is no consequential gap, or if it depends on an unknown audience, return null. Keep this finding even when facts cites the same passage; put other editorial issues in findings.",
@@ -244,7 +245,9 @@ export async function readArticle(input, analyze) {
   const inferred = genres.includes(reply.genre) && reply.genre !== "Auto" ? reply.genre : "Other";
   const genre = article.genre === "Auto" ? inferred : article.genre;
   const factual = await checkArticleFacts(article, lines, reply.facts, genre);
-  const facts = checkPublicationPriority(lines, factual.findings.filter(note => note.kind && note.kind !== "strength"), {source:article.source, genre});
+  const factualNotes = factual.findings.filter(note => note.kind && note.kind !== "strength");
+  const priority = checkPublicationPriority(lines, factualNotes, {source:article.source, genre});
+  const facts = checkCaptionFrequency(lines, priority, genre);
   if (article.source && genre !== "Fiction or satire") {
     const comparison = uncheckedLeadComparison(lines, facts);
     if (comparison) facts.unshift(comparison);

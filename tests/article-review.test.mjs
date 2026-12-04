@@ -79,6 +79,59 @@ function bridgeReview(text, facts, options = {}) {
   }));
 }
 
+const ticketHabit = "routinely turn their tickets face down";
+const ticketCaption = "Lead photo caption: On opening day, visitors " + ticketHabit + ". Photo by the gate clerk.";
+const gateLog = {name:"Opening-day log", text:"One visitor turned a ticket face down at noon."};
+
+test("a labeled caption gets its own frequency question after six other facts or a failed fact check", async () => {
+  const others = Array.from({length:6}, (_, i) => "Gate " + (i+1) + " opened at noon.");
+  const draft = [...others, ticketCaption].join("\n\n");
+  const facts = others.map((quote,i) => ({kind:"unconfirmed",paragraph:i+1,quote,reason:"Check the opening log."}));
+  for (const [source, suggestions] of [[gateLog, facts], [null, facts], [gateLog, null]]) {
+    const review = await bridgeReview(draft, suggestions, {source});
+    const matches = review.facts.filter(f => f.quote.includes(ticketHabit));
+    assert.equal(matches.length, 1);
+    const [claim] = matches;
+    assert.equal(draft.slice(claim.start,claim.end),ticketHabit);
+    assert.equal(claim.kind,"unconfirmed");
+    assert.match(claim.reason,/what (reporting|evidence) supports .routinely turn/i);
+    assert.match(claim.reason,/observations|interviews/);
+    assert.equal(claim.evidence,undefined);
+    assert.equal(review.profile.length, 5);
+    assert.equal(review.facts.length, suggestions ? 7 : 1);
+    if (!suggestions) assert.equal(review.factCheckIncomplete,true);
+  }
+});
+
+test("a citation for a caption habit stays open for the editor to judge and keeps its exact evidence", async () => {
+  const repeated = "On six visits the clerk saw visitors turn their tickets face down.";
+  for (const text of [repeated, gateLog.text]) {
+    const fact = {kind:"supported",paragraph:1,quote:ticketHabit,reason:"Compare the clerk's observation.",evidence:{paragraph:1,quote:text}};
+    const review = await bridgeReview(ticketCaption,[fact],{source:{...gateLog,text}});
+    assert.equal(review.facts.length,1);
+    const [claim] = review.facts;
+    assert.match(claim.reason,/what (reporting|evidence) supports/i);
+    assert.equal(claim.evidence.quote,text);
+    assert.equal(claim.sourceMatch,"pending");
+    assert.equal(claim.proposal,undefined);
+    setSourceMatch(claim,text === repeated ? "confirmed" : "uncertain");
+    assert.equal(claim.kind,text === repeated ? "supported" : "unconfirmed");
+  }
+});
+
+test("caption checks respect label boundaries, credit lines, and hypothetical or fictional actions", async () => {
+  const text = "Image caption:\nVisitors " + ticketHabit + ".\nPhoto credit: Staff.";
+  assert.equal((await bridgeReview(text,[])).facts[0]?.quote,ticketHabit);
+  for (const text of ["Caption: A visitor turns a ticket face down.",
+    "Caption: A visitor enters. Photo by someone who routinely covers the waterfront.",
+    "Photo caption: If visitors routinely turn their tickets face down, the clerk may miss the mark.",
+    "Photo caption: Do visitors routinely turn their tickets face down?",
+    "Caption contest entries routinely turn up late.", "Photo credit: Someone who routinely works at the gate."]) {
+    assert.deepEqual((await bridgeReview(text,[])).facts,[],text);
+  }
+  assert.deepEqual((await bridgeReview(ticketCaption,[],{genre:"Fiction or satire"})).facts,[]);
+});
+
 test("publication priority remains an exact reporting question when the model overlooks it", async () => {
   const observation = {kind:"unconfirmed", paragraph:1, quote:bridgeObservation, reason:"Ask the inspector what the reporter saw."};
   const hours = {kind:"supported", paragraph:2, quote:bridgeHours, reason:"The notice gives the hours.",

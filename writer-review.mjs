@@ -232,6 +232,56 @@ export function checkPublicationPriority(lines, facts, {source, genre}) {
   return checked;
 }
 
+// A labeled photograph can show an occasion. A claim about a recurring
+// practice needs its own reporting even when the reviewer selects other facts.
+const captionLabel = /^(?:(?:lead|main)\s+)?(?:(?:photo(?:graph)?|image)\s+)?(?:caption|cutline)\s*(?:[:–—-]\s*|$)/iu;
+const photoCredit = /(?:^|[\s(])(?:photo(?:graph)?(?:s)?\s+(?:by|courtesy of|credit\s*:)|credit\s*:)/iu;
+const habitualAction = /\b(?:routinely|habitually|regularly|repeatedly)\s+[\p{L}][\p{L}’'-]*/giu;
+
+function* captionHabits(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i];
+    const label = captionLabel.exec(line.text);
+    if (!label) continue;
+    let offset = label[0].length;
+    if (offset === line.text.length) {
+      line = lines[i + 1];
+      if (!line || captionLabel.test(line.text)) continue;
+      offset = 0;
+    }
+    const body = line.text.slice(offset).split(photoCredit, 1)[0];
+    for (const {segment, index} of sentences(body)) {
+      if (segment.includes("?")) continue;
+      for (const cue of segment.matchAll(habitualAction)) {
+        if (/\b(?:if|might|could|would|may)\b/iu.test(segment.slice(0, cue.index))) continue;
+        const quote = segment.slice(cue.index).split(/[,;.!?—]|\s+(?:while|whereas|but)\s+/iu, 1)[0].trimEnd();
+        const start = line.start + offset + index + cue.index;
+        yield {quote, start, end:start + quote.length, cue:cue[0]};
+      }
+    }
+  }
+}
+
+export function checkCaptionFrequency(lines, facts, genre) {
+  if (genre === "Fiction or satire") return facts;
+  const checked = [...facts];
+  for (const {quote, start, end, cue} of captionHabits(lines)) {
+    const index = checked.findIndex(note => note.start <= start && note.end >= start + cue.length);
+    const evidence = checked[index]?.evidence;
+    const reason = "What reporting supports “" + cue + "”? Which observations or interviews establish how often this happens?";
+    const note = {quote, start, end, original:quote, decision:"open", kind:"unconfirmed", title:recordTitles.unconfirmed, reason};
+    if (evidence) {
+      // Preserve the cited record for comparison. Only the editor can decide
+      // whether it establishes a pattern or describes a single occurrence.
+      Object.assign(note, {kind:"source-match", title:recordTitles["source-match"], evidence,
+        independentClaim:true, sourceMatch:"pending", reportingQuestion:reason});
+    }
+    if (index < 0) checked.push(note);
+    else checked[index] = note;
+  }
+  return checked;
+}
+
 function adjacentTimeClaims(lines, views, hasRecord) {
   const questions = [];
   if (!views.length) return questions;
@@ -435,7 +485,7 @@ export function setSourceMatch(note, match) {
   } else {
     note.kind = "source-match";
     note.reason = note.game && note.evidence ? note.proposal?.reason ?? (note.game.name + " · " + note.game.field + ". Compare the two quoted values for this game.") :
-      independent ? "Compare this part of your draft with the highlighted words. What does the record establish?" : "Compare the quoted record below with the subject, place, date and unit in your draft.";
+      independent ? (note.reportingQuestion ?? "Compare this part of your draft with the highlighted words. What does the record establish?") : "Compare the quoted record below with the subject, place, date and unit in your draft.";
   }
   note.title = recordTitles[note.kind];
 }
