@@ -29,6 +29,16 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
     replacingAll = false;
     refresh();
   });
+  function markSelection() {
+    if (isArticleLink(draft.value)) return;
+    excerpt = true;
+    site.parentElement.hidden = true;
+    guidance.textContent = "The review will apply to this excerpt. To review the whole piece, first check that its opening and ending are here.";
+    confirm.hidden = false;
+    preview.hidden = false;
+    refresh();
+  }
+  draft.addEventListener("slopcheck-selection",markSelection);
   confirm.addEventListener("click",() => {
     excerpt = false;
     confirm.hidden = true;
@@ -37,7 +47,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
     submit.focus();
   });
   refresh();
-  return async function handleLink() {
+  async function handleLink() {
     const url = draft.value.trim();
     if (!isArticleLink(url)) return false;
     if (current) return true;
@@ -56,6 +66,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
       draft.dispatchEvent(new Event("input",{bubbles:true}));
       site.href = captured.href;
       site.textContent = result.site || captured.hostname;
+      site.parentElement.hidden = false;
       guidance.textContent = result.warning || "Check the opening and ending below. You can edit the text before review.";
       excerpt = Boolean(result.warning);
       confirm.hidden = !excerpt;
@@ -73,5 +84,6 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
       if (!current) submit.disabled = false;
     }
     return true;
-  };
+  }
+  return {handleLink, markSelection, get isExcerpt() { return excerpt; }};
 }

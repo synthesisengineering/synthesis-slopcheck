@@ -29,6 +29,7 @@ export async function sendToEditor(value, extension = chrome) {
       if (!draft || draft.value) return false;
       draft.value = text;
       draft.dispatchEvent(new Event("input",{bubbles:true}));
+      draft.dispatchEvent(new Event("slopcheck-selection"));
       draft.focus();
       return true;
     }

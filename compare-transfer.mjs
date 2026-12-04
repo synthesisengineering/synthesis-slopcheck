@@ -26,6 +26,7 @@ export function receiveComparisonDraft(onInput) {
 }
 async function normalize(input,reading,reviewer) {
   const raw={draftId:input.draftId || crypto.randomUUID(), draft:input.draft,genre:input.genre||"Auto"};
+  if(input.excerpt)raw.excerpt=true;
   if(input.source)raw.source=input.source;if(input.assignment)raw.assignment=input.assignment;
   const identity=reviewer?.model&&reviewer?.provider?reviewer:{provider:"unknown",model:"Reviewer not recorded",settings:{}};
   const review=reading.schemaVersion?reading:await serializeReview(raw,reading,identity);

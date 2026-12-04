@@ -147,9 +147,10 @@ function draw() {
     result.append(el("h2","What the two reviews found"));
     const [a,b]=packets;
     const same=a.review.fingerprint===b.review.fingerprint&&a.review.reviewer?.provider!=="unknown"&&
-      a.input.assignment===b.input.assignment&&a.input.genre===b.input.genre&&a.input.source?.text===b.input.source?.text;
+      a.input.assignment===b.input.assignment&&a.input.genre===b.input.genre&&a.input.source?.text===b.input.source?.text&&
+      a.input.excerpt===b.input.excerpt;
     result.append(el("p",same?("The same reviewer ("+a.review.reviewer.model+") used the same five criteria for both drafts. Each row shows the earlier rating first, then the revised rating. Open a row to read both passages."):
-      "Each row shows the earlier rating first, then the revised rating. The reviewers, assignments or sources differ, or the reviewer is unknown. Open the row to read the reasons for each judgment.","caption"));
+      "Each row shows the earlier rating first, then the revised rating. The reviewers, assignments or sources differ, the reviewer is unknown, or one draft is marked as an excerpt. Open the row to read the reasons for each judgment.","caption"));
     for(const axis of levelComparison(a.review.profile,b.review.profile))result.append(axisPanel(axis,same));
     result.append(factPanel(packets));
   } else result.append(el("p","For ratings and separate fact checks, open Review options under each draft. You can bring a saved review or ask the editor to read that version."));

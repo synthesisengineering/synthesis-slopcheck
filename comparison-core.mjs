@@ -15,6 +15,7 @@ function passageMatches(text, citation, lines) {
 export function portableDraft(input, review) {
   if (!input || typeof input.draft !== "string" || !input.draft.trim()) throw new Error("Supply the original draft text.");
   const article = {draft:input.draft, genre:input.genre || "Auto"};
+  if (input.excerpt === true) article.excerpt = true;
   if (input.assignment) article.assignment = input.assignment;
   if (input.source) {
     if (typeof input.source.name !== "string" || typeof input.source.text !== "string") throw new Error("The source needs a name and text.");

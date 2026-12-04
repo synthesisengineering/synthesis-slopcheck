@@ -49,6 +49,7 @@ export function installPageCapture(draft,status) {
     if (draft.value) return;
     draft.value = data.value;
     draft.dispatchEvent(new Event("input",{bubbles:true}));
+    if (data.kind === "selection") draft.dispatchEvent(new Event("slopcheck-selection"));
     status(data.kind === "selection" ? "Selected text is ready to review." : "Choose Preview article to import this page.");
   }
   window.addEventListener("message",receive);
