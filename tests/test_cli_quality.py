@@ -65,6 +65,17 @@ class QualityReview(unittest.TestCase):
         self.assertTrue(report.startswith("## Writing quality"))
         self.assertEqual(json.loads(requests[0]["messages"][1]["content"])["mode"], "full-response")
 
+    def test_a_conditional_edit_stays_with_its_passage(self):
+        result = reading()
+        choice = "For a travel alert, put the reopening time first."
+        result["profile"][-1]["alternative"] = choice
+        status, report, diagnostics, requests = self.submit(result)
+        self.assertEqual(status, 0, diagnostics)
+        first_rating = report.split("### Contribution", 1)[0]
+        self.assertIn(choice, first_rating)
+        self.assertEqual(report.count(choice), 1)
+        self.assertIn("attribution", requests[0]["messages"][0]["content"].lower())
+
     def test_a_rating_must_point_to_the_right_paragraph(self):
         result = reading()
         result["profile"][0]["paragraph"] = 2

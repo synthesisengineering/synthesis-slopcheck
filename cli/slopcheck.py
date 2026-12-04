@@ -263,11 +263,14 @@ EDITORIAL_RUBRIC = "\n".join([
     "Explain what works or gets in the reader's way and make a specific keep, revise or reporting decision. "
     "If an inference goes beyond what was observed, identify the missing link. For a comparison, identify the baseline, "
     "units and period. For information people will act on, consider audience, order, date and applicability. "
+    "When the same opening could serve two reader needs, give the writer the choice. For a reported scene with "
+    "time-sensitive public guidance, tell them what to lead with in a service alert and what to preserve in a feature. "
     "Read a continuous article in order. A separately opened FAQ answer or forwarded message needs its own context. "
     "Allow specialist knowledge; make advice conditional when the audience is uncertain. "
     "In full-response mode, include conversational material if it changes how well the answer meets the request.",
     "List material factual claims separately. There is no independent reporting record in this review. Name the specific "
     "document, person or comparison an editor could use for each check; never imply verification or outside research. "
+    "For unattributed practical instructions, also say what attribution the published story needs once confirmed. "
     "Separate independently testable parts of a sentence: schedule, location, accessibility and duration can need different evidence. "
     "Claims of priority or exclusivity require a dated comparison across relevant coverage. "
     "Distinguish a policy preference, a recommendation, an opinion and an obvious joke from a factual assertion. "
@@ -276,6 +279,7 @@ EDITORIAL_RUBRIC = "\n".join([
     'dimension with keys id, rating, paragraph, quote, reason, decision and nextStep. Use the dimension IDs above and '
     'the English word rating. The reason names the effect of these exact words on this reader. Use decision "Keep", '
     '"Revise" or "Check" and one concrete nextStep. For an unrated dimension explain which evidence would help. '
+    'On one relevant rating, include an optional "alternative" when the assignment changes the edit. State both choices and when each fits. '
     'In facts give up to six objects with paragraph, quote and check (the next reporting step); an empty array is valid. '
     'Every quotation must be copied verbatim as one short continuous excerpt from the referenced paragraph. '
     'Number the paragraphs in the supplied array starting at 1.',
@@ -334,6 +338,9 @@ def quality_report(raw, paragraphs):
         position = f" ({list(RATING_SCALE).index(rating) + 1}/5)" if rating in RATING_SCALE else ""
         lines.extend(["", f"### {label} · {rating}{position}", "", f"Paragraph {row['paragraph']}",
                       quoted_passage(quote), "", reason, "", f"**{decision}.** {action}"])
+        alternative = single_line(row, "alternative")
+        if alternative:
+            lines.extend(["", f"**Depending on the assignment.** {alternative}"])
 
     lines.extend(["", "## Claims to check", "", "No independent reporting record was checked."])
     facts = reply.get("facts")
