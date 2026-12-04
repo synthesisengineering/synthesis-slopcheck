@@ -217,7 +217,7 @@ async function checkArticleFacts(article, lines, raw, genre) {
   });
   const factual = article.source
     ? await recordFindings(article.draft, article.source, { findings: claims }, lines, undefined, genre !== "Fiction or satire")
-    : draftFindings(lines, { findings: claims });
+    : draftFindings(lines, { findings: claims }, 6);
   return { ...factual, factCheckIncomplete: incomplete || factual.omitted > 0 || factual.unmatchedEvidence > 0 };
 }
 

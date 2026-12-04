@@ -346,7 +346,7 @@ export async function readDraft(draft, analyze) {
   return reading;
 }
 
-export function draftFindings(source, reply) {
+export function draftFindings(source, reply, limit = 5) {
   const views = viewpointNotes(source, reply.findings);
   const questions = adjacentTimeClaims(source, views, false);
   const findings = [];
@@ -371,9 +371,9 @@ export function draftFindings(source, reply) {
     }
     findings.push({ ...passage, reason: item.reason.trim(), revision,
       ...(item.action === "introduce-reference" ? {category:"reader-context"} : {}) });
-    if (findings.length === 5) break;
+    if (findings.length === limit) break;
   }
-  omitted += addPassageNotes(findings, questions, views, 5);
+  omitted += addPassageNotes(findings, questions, views, limit);
   return { findings, omitted };
 }
 
