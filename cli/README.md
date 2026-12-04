@@ -1,6 +1,6 @@
 # Review writing from a terminal
 
-The SlopCheck CLI reads a file, standard input or a URL and prints a Markdown report on the writing. Its detailed analysis asks the model about substance, style patterns and possible revisions. Use the [web editor](https://tools.synthesiswriting.org/slopcheck/) for five passage-backed ratings and a separate comparison against your sources. For that review in an automated workflow, use the [self-hosted API](../hosting/MACHINE-REVIEW.md).
+The SlopCheck CLI reads a file, standard input or a URL and prints a Markdown report. Starting with 0.4.0, it rates reader value, contribution, specificity, clarity and engagement. Each rating has a paragraph number, an exact quotation, a reason and a choice about what to keep, revise or check. The last section identifies claims that need independent reporting. Use the [web editor](https://tools.synthesiswriting.org/slopcheck/) to compare a passage with a separate source, or the [self-hosted API](../hosting/MACHINE-REVIEW.md) for a structured review in another application.
 
 ## Install the released command
 
@@ -33,7 +33,7 @@ slopcheck --provider openai article.md --output analysis.md
 slopcheck --provider anthropic - < article.txt
 ~~~
 
-The tool fetches the [public methodology](https://github.com/synthesisengineering/synthesis-skills/blob/main/tools/slop-detection/manifest.md) from GitHub and reads the draft as an article by default. Use `--mode full-response` when an assistant’s surrounding conversation is also part of what you want reviewed. A style resemblance in the resulting report is a model judgment. It cannot identify who wrote a passage.
+The [editorial rubric](slopcheck.py) ships with the CLI. A review sends the rubric and the whole draft to your chosen provider in one request. For a conversational reply, use `--mode full-response` to include how well the reply addresses its reader’s request. The CLI writes an input estimate and any token counts returned by the provider to standard error. The Markdown report goes to standard output or the file you select.
 
 ## Preview the article before sending it
 

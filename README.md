@@ -18,7 +18,7 @@ For a newsroom or another organization, build the supplied container or run the 
 
 ## Install the command-line analysis
 
-The Python CLI produces a written report on substance, style patterns and possible revisions. It uses your provider key. Its detailed methodology can comment on patterns associated with model writing. These observations do not establish authorship. For the five ratings, source comparisons and structured results, use the editor or the self-hosted API.
+The Python CLI in this checkout reads your article with five editorial questions. Each word rating appears beside the exact passage, the reason for the judgment and a decision you can make. A final section lists claims that need reporting. This format starts in CLI 0.4.0. Version 0.3.0 gives the earlier detailed analysis. Use the editor or self-hosted API to compare a claim with an independent source.
 
 Choose one installation method. The CLI needs Python 3.9 or newer. The npm and Bun wrappers also need Node.js 18 or newer.
 
@@ -48,4 +48,4 @@ Open a published article from the [Chrome or Edge extension](extensions/chrome/R
 
 The [review instructions and validation](article-review.mjs) define what counts as evidence. The [editorial acceptance cases](tests/editorial-acceptance.md) show how to test a defensible judgment, including a choice to keep the writer’s words. The [recorded model comparison](evaluation/README.md#replay-two-actual-model-responses) lets you reproduce two different judgments about the same drafts. To challenge a rating, share a public or fictional passage, the intended audience, the judgment you received and what an editor would do differently. [Open an issue](https://github.com/synthesisengineering/synthesis-slopcheck/issues)
 
-SlopCheck is distributed under the [MIT license](LICENSE). The CLI downloads its detailed methodology from the separately licensed [synthesis skills repository](https://github.com/synthesisengineering/synthesis-skills). [About the project](https://tools.synthesiswriting.org/slopcheck/about.html) · [Support the work](https://github.com/sponsors/rajivpant)
+SlopCheck is distributed under the [MIT license](LICENSE). The [CLI source](cli/slopcheck.py) contains the rubric it sends with a draft. The website’s optional Detailed analysis uses the separately licensed [synthesis skills](https://github.com/synthesisengineering/synthesis-skills). [About the project](https://tools.synthesiswriting.org/slopcheck/about.html) · [Support the work](https://github.com/sponsors/rajivpant)
