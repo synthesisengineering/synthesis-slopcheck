@@ -22,7 +22,7 @@ node --check packages/npm/bin/slopcheck.js
 python3 -m compileall -q cli scripts
 npm ci --prefix article-input --ignore-scripts --no-audit --no-fund
 npm ci --prefix hosting --ignore-scripts --no-audit --no-fund
-node --test tests/writer-review.test.cjs tests/article-review.test.mjs tests/google-docs.test.mjs
+node --test tests/writer-review.test.cjs tests/article-review.test.mjs tests/game-listings.test.mjs tests/google-docs.test.mjs
 node --test tests/article-input.test.mjs tests/service-contract.test.mjs tests/batch-compare.test.mjs
 ~~~
 

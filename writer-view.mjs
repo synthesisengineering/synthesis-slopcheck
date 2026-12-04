@@ -65,7 +65,9 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
       if (recordText) detail.append(element("p", recordText, "excerpt"));
       if (item.evidence) {
         const source = element("div", "", "note-passage");
-        source.append(element("strong", item.evidence.name + " · Paragraph " + item.evidence.paragraph));
+        const sourceHeading = item.game?.sourceHeading?.name;
+        const sourceLabel = [item.evidence.name,sourceHeading,"Paragraph " + item.evidence.paragraph].filter(Boolean).join(" · ");
+        source.append(element("strong",sourceLabel));
         const citation = element("blockquote", "", "excerpt");
         const at = item.evidence.context.indexOf(item.evidence.quote);
         citation.append(item.evidence.context.slice(0, at), element("mark", item.evidence.quote),
@@ -109,6 +111,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
       const current = currentFinding(item);
       const edited = item.decision === "edited";
       heading.textContent = current.title || "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
+      if (item.game) heading.textContent = item.game.name + " · " + item.game.field + " · " + heading.textContent;
       reason.textContent = current.reason;
       if (sourceActions) {
         const pending = !edited && item.sourceMatch === "pending";

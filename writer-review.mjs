@@ -1,3 +1,5 @@
+import { gameSourceNotes } from "./game-listings.mjs";
+
 // The writing review uses the substance, specificity and deletion tests from
 // the A2 pass. A provider can propose an edit. Only the draft supplies its words.
 const revisionQuestions = {
@@ -432,7 +434,8 @@ export function setSourceMatch(note, match) {
     note.reason = "The editor marked the source as different or uncertain. Which record covers this claim?";
   } else {
     note.kind = "source-match";
-    note.reason = independent ? "Compare this part of your draft with the highlighted words. What does the record establish?" : "Compare the quoted record below with the subject, place, date and unit in your draft.";
+    note.reason = note.game && note.evidence ? note.proposal?.reason ?? (note.game.name + " · " + note.game.field + ". Compare the two quoted values for this game.") :
+      independent ? "Compare this part of your draft with the highlighted words. What does the record establish?" : "Compare the quoted record below with the subject, place, date and unit in your draft.";
   }
   note.title = recordTitles[note.kind];
 }
@@ -461,8 +464,9 @@ export async function readWithRecord(draft, record, analyze) {
   return reading;
 }
 
-export async function recordFindings(draft, record, reply, draftLines = paragraphs(draft), recordLines = paragraphs(record.text)) {
+export async function recordFindings(draft, record, reply, draftLines = paragraphs(draft), recordLines = paragraphs(record.text), checkGames = true) {
   const sourceName = record.name.trim();
+  const gameNotes = checkGames ? gameSourceNotes(draftLines, recordLines, sourceName) : [];
   const views = viewpointNotes(draftLines, reply.findings, recordLines, sourceName);
   const questions = adjacentTimeClaims(draftLines, views, true);
   const findings = [];
@@ -470,6 +474,9 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
   let sourceSentences;
   for (const raw of reply.findings) {
     const passage = locate(draftLines, raw);
+    // These fields already have their own game-specific comparison. A free-text
+    // verdict anchored to a repeated TV label must not attach another game's evidence.
+    if (passage && gameNotes.some(note => overlaps(note, passage))) continue;
     // A mixed or truncated suggestion must never apply a timetable's verdict to a wish.
     if (crossesView(passage, views, questions, true)) continue;
     if (!passage || findings.length - extraParts >= 6 || findings.some(f => overlaps(f, passage))) {
@@ -524,7 +531,7 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
   const candidate = typeof reply.takeaway === "string" ? reply.takeaway.trim() : "";
   const lead = candidate && candidate.length <= 260 && draft.includes(candidate) ? candidate : findings.find(f => f.kind === "strength")?.quote;
   const takeaway = lead ? "From your draft. “" + lead + "”" : "Compare the marked passages with “" + sourceName + "”.";
-  return { version: await versionOfOriginal(draft, record), takeaway, sourceName, recordText: record.text, findings, omitted, unmatchedEvidence };
+  return { version: await versionOfOriginal(draft, record), takeaway, sourceName, recordText: record.text, findings:[...gameNotes,...findings], omitted, unmatchedEvidence };
 }
 
 // A finding about the original wording no longer describes an edited passage.
@@ -552,6 +559,7 @@ export function editorialRecord(reading) {
       const edited = note.decision === "edited";
       return {
         original: note.original, current: note.quote, kind: current.kind, speaker: note.speaker, reason: current.reason,
+        ...(note.game ? {game:note.game} : {}),
         previousFinding: edited ? { kind: note.kind, reason: note.reason } : undefined,
         evidence: note.evidence, proposal: note.proposal, sourceMatch: note.sourceMatch, independentClaim: note.independentClaim,
         decision: note.decision, editorReason: note.editorReason || "", needsRecheck: edited,

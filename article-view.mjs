@@ -425,10 +425,15 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
     title.focus();
   }
   function updateFacts() {
+    const previousGroups = new Map(Array.from(list.querySelectorAll("details[data-game]"),
+      group => [group.dataset.game, group.open]));
+    const gameGroups = new Map();
     list.replaceChildren();
-    let conflicts=0, pending=0, unchecked=0, advice=0;
+    let conflicts=0, pending=0, unchecked=0, advice=0, possibleDifferences=0;
     for (const note of reading.facts) {
       const kind=currentFinding(note).kind;
+      const proposedDifference = note.game && kind === "source-match" && note.proposal?.kind === "contradicted";
+      if (proposedDifference) possibleDifferences++;
       if(kind==="contradicted") conflicts++;
       if(kind==="source-match") pending++;
       if(kind==="advice" && note.decision!=="kept") advice++;
@@ -436,17 +441,37 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
       if (needsCheck) unchecked++;
       const item=el("li"); const open=button("", "fact-link");
       const label = kind==="advice" && note.decision==="kept" ? "Advice kept" : factLabels[kind];
-      const state=el("span",label || "Needs review","fact-state");
+      const state=el("span",proposedDifference ? "Possible " + note.game.field.toLowerCase() + " difference" : label || "Needs review","fact-state");
       state.classList.toggle("unchecked", needsCheck || kind === "source-match");
       state.classList.toggle("contradicted",kind === "contradicted");
-      open.append(el("span",note.quote || "Removed passage"),state);
+      const quote = note.quote || "Removed passage";
+      open.append(el("span",note.game ? note.game.field + " · " + quote : quote),state);
       open.addEventListener("click",()=>openPassage(note));
-      item.append(open); list.append(item);
+      item.append(open);
+      if (note.game) {
+        const key = String(note.game.headingParagraph);
+        let group = gameGroups.get(key);
+        if (!group) {
+          const entry = el("li");
+          const details = el("details");
+          const rows = el("ul",null,"fact-list");
+          details.dataset.game = key;
+          details.open = previousGroups.get(key) ?? false;
+          details.append(el("summary",note.game.name),rows);
+          entry.append(details);
+          list.append(entry);
+          group = {details,rows};
+          gameGroups.set(key,group);
+        }
+        if (proposedDifference && !previousGroups.has(key)) group.details.open = true;
+        group.rows.append(item);
+      } else list.append(item);
     }
     const count=reading.facts.length;
     const parts=[];
     if (reading.factCheckIncomplete) parts.push("Incomplete");
     if(conflicts) parts.push(conflicts+(conflicts===1?" contradiction":" contradictions"));
+    if(possibleDifferences) parts.push(possibleDifferences+(possibleDifferences===1?" possible game listing difference":" possible game listing differences"));
     if(pending) parts.push(pending+(pending===1?" source match to confirm":" source matches to confirm"));
     if (unchecked) parts.push(unchecked + (unchecked === 1 ? " claim to check" : " claims to check"));
     if (advice) parts.push(advice + (advice === 1 ? " piece of advice to weigh" : " pieces of advice to weigh"));

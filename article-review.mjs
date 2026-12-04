@@ -1,4 +1,5 @@
 import { paragraphs, locate, parsedReview, draftFindings, recordFindings, uncheckedLeadComparison, checkPublicationPriority, UnreadableReview } from "./writer-review.mjs";
+import { gameIndex } from "./game-listings.mjs";
 import { axes, editorialPlan, pointValue, pointRanges, storyAverage } from "./article-edits.mjs";
 export { axes };
 export const ratingScale = [
@@ -82,6 +83,7 @@ export const editorialInstructions = [
   "Check subject, place, time and units. Do not turn a wish into a factual dispute. Split a schedule and a person's preference into separate passages. For an attributed preference choose viewpoint and copy speaker from the draft; only testimony about that person's view can establish the attribution. Ignore fictional premises and jokes as facts, check real-world factual premises. If there are no material checkable claims, facts is [].",
   "A claim to have broken a story or published the first account is itself a material fact. Quote it separately from what a reporter observed. A notice about the event and a timestamp for one outlet alone cannot establish publication order across outlets. Ask for dated coverage of the same news from the outlets and period at issue. In satire, leave the joke alone and check real directions, dates or other facts readers might act on.",
   "Quote one independently checkable detail per fact. Give hours and directions separate entries with the exact source words for each. When the writer draws practical advice from a source detail, use advice and cite the detail so the editor can judge the inference. An allowance of extra time is a duration. A departure hour is a clock time.",
+  "In a schedule or sports roundup, keep the participants, date, venue, kickoff and broadcaster attached to their own event. Compare venue with venue, kickoff with kickoff (including time zones), and television with television in the record for those same participants and date. Shared times or networks are common. They alone imply no conflict. gameListings identifies the labeled schedule fields checked separately; use the six fact slots for other material claims. Never transfer evidence or propose a change from a neighboring listing.",
   "Return readerContext as its own field. In an independently read answer or message, test the exact words against what this recipient can see. For a specific missing reference, return {paragraph,quote,reason,repair}. Use the author’s exact words and state the concrete detail to add or link. If the source establishes it, you can identify it. A private source can verify a time without telling readers the time. If there is no consequential gap, or if it depends on an unknown audience, return null. Keep this finding even when facts cites the same passage; put other editorial issues in findings.",
   "For genre choose one of these exact labels: " + genres.slice(1).join(", ") + ". Honor the author's selection if supplied.",
 ].join("\n");
@@ -141,8 +143,10 @@ export function articleRequest({draft, genre, source, assignment:brief, excerpt}
   const assignment = reviewerAssignment(brief);
   const submitted = articleForReader(draft, assignment);
   const continuous = Array.isArray(submitted) && submitted.length > 1;
+  const games = gameIndex(paragraphs(draft));
   return {systemPrompt:editorialInstructions, userPrompt:JSON.stringify({
     genre:genre === "Auto" ? "Identify the genre" : genre, draft:submitted,
+    ...(games.length ? {gameListings:{draft:games, record:source ? gameIndex(paragraphs(source.text)) : []}} : {}),
     ...(excerpt ? {scope:"The writer submitted an excerpt. Rate only these words. Leave the opening, ending or reporting outside this excerpt unjudged."} : {}),
     ...(continuous ? {readingSequence:"Read these numbered paragraphs in order unless the assignment identifies another entry point. Before flagging a missing reference, locate its first use in the paragraphs this reader sees. If the writer defines the term, keep that definition and its later callbacks. If a different fact is missing, quote those different words. A request for the history or purpose of an already defined term belongs in another dimension when relevant."} : {}),
     ...(assignment ? {assignment} : {}),
@@ -198,7 +202,7 @@ function anchoredStructure(raw, lines) {
   return {passages:passages.sort((a,b) => a.start - b.start), reason:raw.reason.trim()};
 }
 
-async function checkArticleFacts(article, lines, raw) {
+async function checkArticleFacts(article, lines, raw, genre) {
   const isList = Array.isArray(raw);
   const candidates = isList ? raw : raw?.quote ? [raw] : [];
   let incomplete = !isList;
@@ -211,7 +215,7 @@ async function checkArticleFacts(article, lines, raw) {
     return { paragraph: candidate?.paragraph, quote: candidate?.quote, kind: "fact-to-check" };
   });
   const factual = article.source
-    ? await recordFindings(article.draft, article.source, { findings: claims }, lines)
+    ? await recordFindings(article.draft, article.source, { findings: claims }, lines, undefined, genre !== "Fiction or satire")
     : draftFindings(lines, { findings: claims });
   return { ...factual, factCheckIncomplete: incomplete || factual.omitted > 0 || factual.unmatchedEvidence > 0 };
 }
@@ -237,9 +241,9 @@ export async function readArticle(input, analyze) {
   const context = gap && typeof gap.repair === "string" && gap.repair.trim()
     ? [{paragraph:gap.paragraph, quote:gap.quote, reason:gap.reason, repair:gap.repair, action:"introduce-reference"}] : [];
   const craft = draftFindings(lines, {findings:[...context, ...editorial]});
-  const factual = await checkArticleFacts(article, lines, reply.facts);
   const inferred = genres.includes(reply.genre) && reply.genre !== "Auto" ? reply.genre : "Other";
   const genre = article.genre === "Auto" ? inferred : article.genre;
+  const factual = await checkArticleFacts(article, lines, reply.facts, genre);
   const facts = checkPublicationPriority(lines, factual.findings.filter(note => note.kind && note.kind !== "strength"), {source:article.source, genre});
   if (article.source && genre !== "Fiction or satire") {
     const comparison = uncheckedLeadComparison(lines, facts);
@@ -268,7 +272,9 @@ export async function readArticle(input, analyze) {
   let takeaway = lead.reason;
   if (factual.factCheckIncomplete) takeaway = "Your five writing ratings are ready. The fact check is incomplete.";
   else if (lead.relatedFact) takeaway = "Fact check has a note on this passage. “" + lead.quote + "”";
-  const plan = editorialPlan(reply.plan, lines);
+  const gameFacts = facts.filter(f => f.game);
+  const plan = editorialPlan(reply.plan, lines).filter(edit =>
+    !gameFacts.some(f => f.start < edit.end && f.end > edit.start));
   if (article.source && genre !== "Fiction or satire") {
     const opening = lines.slice(0,3);
     const concern = facts.find(f => opening.some(line => f.start >= line.start && f.end <= line.start+line.text.length) &&
@@ -279,6 +285,13 @@ export async function readArticle(input, analyze) {
         direction:"Check this claim against your reporting before publishing.",reason:concern.reason}],lines);
       if (question) plan.unshift(question);
     }
+  }
+  const difference = gameFacts.find(f => f.proposal?.kind === "contradicted");
+  if (difference) {
+    const paragraph = 1 + lines.findIndex(line => difference.start >= line.start && difference.end <= line.start + line.text.length);
+    const [edit] = editorialPlan([{kind:"report", paragraph, quote:difference.quote,
+      direction:"Check the " + difference.game.field.toLowerCase() + " for " + difference.game.name + ".", reason:difference.reason}], lines);
+    if (edit) plan.unshift(edit);
   }
   return {...factual, inputHash:await inputDigest(article), profile, facts, paragraphCount:lines.length, ...(article.excerpt ? {excerpt:true} : {}),
     structure:anchoredStructure(reply.structure, lines),
