@@ -6,7 +6,8 @@ const months = ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov
 const words = text => text.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/gu,"").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 
 function matchup(text) {
-  let name = text.replace(/^#{1,6}\s+/u,"").replace(/^(?:no\.\s*\d+|(?:game|matchup)(?:\s+\d+)?)\s*:\s*/iu,"").trim();
+  const prefix = /^(?:no\.\s*\d+|(?:game|matchup)(?:\s+\d+)?(?:\s+(?:preview|notes))?)\s*:\s*/iu;
+  let name = text.replace(/^#{1,6}\s+/u,"").replace(prefix,"").trim();
   if (name.length > 125 || /[:.!?]/u.test(name.replace(/\b(?:vs|St|No)\./giu,""))) return null;
   name = name.replace(/^[-*•]\s+/u,"");
   let teams = name.split(/\s+(?:vs\.?|versus|at|@)\s+|\s+[–—-]\s+/iu);
@@ -69,6 +70,9 @@ export function gameListings(lines) {
         group = null;
       } else {
         const time = clock.exec(line.text);
+        if (/^(?:(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\s+)?(?:[A-Z][a-z]{2,8}\.?\s+\d{1,2}|20\d{2}-\d{2}-\d{2})/u.test(line.text)) {
+          group.date ??= gameDate(line.text);
+        }
         if (time && (time[0] === line.text || /^kickoff is (?:scheduled for|set for|at)\s/iu.test(line.text))) {
           addSchedule(group, line, index+1, line.text, 0);
         }
@@ -92,6 +96,10 @@ export function gameListings(lines) {
     } else if (/^(?:tv|television|network)/u.test(kind)) {
       addField(group,"TV network",value.split(/\s+\/\/\s+|:\s+/u)[0],valueLine,index+1,after);
     } else {
+      // Some game cards print "Site: City, State" immediately above the actual
+      // stadium. A city alone cannot identify which ground hosted the game.
+      if (/^(?:site|location)$/u.test(kind) && /^[^,]+,\s*[\p{L}. ]+$/u.test(value)
+        && !/\b(?:stadium|field|bowl|park|arena|ground|court|centre|center|coliseum|dome)\b/iu.test(value)) continue;
       addField(group,"Venue",value.split(/\s+\(\d[\d,]+\)|,\s+/u)[0],valueLine,index+1,after);
     }
   }

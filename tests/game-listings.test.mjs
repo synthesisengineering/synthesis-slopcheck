@@ -102,3 +102,16 @@ test("a real broadcaster difference stays with its game, with matching venue and
   const satire = await read({...input,genre:"Fiction or satire"});
   assert.ok(satire.facts.every(note=>!note.game));
 });
+
+test("a publisher’s game card can give a city and a stadium on different lines", () => {
+  const article = "Forest-Harbor\nVenue: East Field\nKickoff: 7:30 p.m. ET\nTV: Ridge";
+  const card = "Game 12 Preview: Harbor at Forest\nDate/Time: Nov. 27, 2026 / 6:30 p.m.\nSite: Forest, Wis.\nStadium: East Field\nTelevision: Ridge // game crew";
+  const notes = gameSourceNotes(paragraphs(article),paragraphs(card),"Athletics game card");
+  assert.equal(notes[0].evidence?.quote,"East Field");
+  assert.equal(notes[0].proposal?.kind,"supported");
+  assert.equal(notes[1].evidence?.quote,"6:30 p.m.");
+  assert.equal(notes[1].proposal,undefined);
+  assert.equal(notes[2].proposal?.kind,"supported");
+  const competing = card.replace("Forest, Wis.","West Stadium");
+  assert.equal(gameSourceNotes(paragraphs(article),paragraphs(competing),"Two stadiums")[0].evidence,undefined);
+});
