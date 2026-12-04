@@ -242,6 +242,43 @@ test("clarity opens the missing reference without opening the source decision", 
   assert.match(await facts.innerText(),/source match/i);
 });
 
+test("an editor can compare the stadium and confirm the network for a different game", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const draft = "The weekend games\nHarbor vs. Forest\nVenue: East Park\nKickoff: 7 p.m. ET\nTV: Channel One\nValley vs. Lake\nVenue: North Park\nKickoff: 7 p.m. ET\nTV: Channel Two";
+  const source = "Lake at Valley\nSite: North Park\nTime: 6 p.m. CT\nTV: Channel Two\nForest at Harbor\nSite: West Field\nTime: 6 p.m. CT\nTV: Channel One";
+  const reply = {genre:"Report",facts:[],findings:[],
+    profile:guide.reply.profile.map(row=>({...row,paragraph:1,quote:"The weekend games"}))};
+  await page.route("**/api/review", route => route.request().method()==="POST"
+    ? route.fulfill({json:{text:JSON.stringify(reply)}}) : route.continue());
+  await page.goto(url);
+  await page.getByRole("textbox",{name:"Your draft"}).fill(draft);
+  await page.locator("#source-summary").click();
+  await page.getByLabel("Name of the record").fill("Game notes");
+  await page.getByLabel("Passage from the record").fill(source);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  const summary = page.locator("summary").filter({hasText:/^Fact check/});
+  await summary.click();
+  assert.match(await summary.innerText(),/1 possible game listing difference/);
+  const first = page.locator("details[data-game]").filter({hasText:"Harbor vs. Forest"});
+  const second = page.locator("details[data-game]").filter({hasText:"Valley vs. Lake"});
+  assert.equal(await first.getAttribute("open"),"");
+  assert.equal(await second.getAttribute("open"),null);
+  await first.getByRole("button",{name:/Venue · East Park/}).click();
+  const card = page.locator(".writing-note:visible");
+  assert.match(await card.innerText(),/Harbor vs. Forest · Venue/);
+  assert.match(await card.innerText(),/Game notes · Forest at Harbor · Paragraph 6/);
+  assert.deepEqual(await card.locator("mark").allTextContents(),["East Park","West Field"]);
+  await card.getByRole("button",{name:"This source applies"}).click();
+  assert.match(await summary.innerText(),/1 contradiction/);
+  await second.locator("summary").click();
+  await second.getByRole("button",{name:/TV network · Channel Two/}).click();
+  assert.deepEqual(await card.locator("mark").allTextContents(),["Channel Two","Channel Two"]);
+  await card.getByRole("button",{name:"This source applies"}).click();
+  assert.match(await second.getByRole("button",{name:/TV network · Channel Two/}).innerText(),/supported/i);
+  assert.match(await summary.innerText(),/1 contradiction/);
+});
+
 test("the direct quality question defines the rubric and leads to the illustrated radar chart", async t => {
   const { browser, url } = await openSite(t);
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });

@@ -531,6 +531,25 @@
     "claim": {
       "type": "object",
       "properties": {
+        "game": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "headingParagraph": { "type": "integer", "minimum": 1 },
+            "field": { "enum": ["Venue", "Kickoff", "TV network"] },
+            "sourceHeading": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "minLength": 1 },
+                "paragraph": { "type": "integer", "minimum": 1 }
+              },
+              "required": ["name", "paragraph"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["name", "headingParagraph", "field"],
+          "additionalProperties": false
+        },
         "paragraph": {
           "type": "integer",
           "minimum": 1
