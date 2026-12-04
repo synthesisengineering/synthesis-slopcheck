@@ -32,7 +32,7 @@ let sponsor = null;
 let sponsorRead = null;
 let refreshTimer;
 let availabilityRead = false;
-let handleLink;
+let articleIntake;
 let comparisonDraftId;
 const reviewUrl = new URL("api/review", import.meta.url);
 async function refreshSponsor() {
@@ -176,7 +176,7 @@ function init() {
     if (activeRun || !el.resultSection.hidden) abandonReview();
   });
   setupCharCount();
-  handleLink = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,fetchPreview:async (url,signal) => {
+  articleIntake = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,fetchPreview:async (url,signal) => {
     const config = sponsor || await refreshSponsor().catch(() => null);
     const token = await getTurnstileToken(signal, config?.siteKey || "");
     const response = await fetch(new URL("api/import",import.meta.url),{
@@ -192,6 +192,7 @@ function init() {
     if (el.content.value) return;
     el.content.value = input.draft;
     el.content.dispatchEvent(new Event("input",{bubbles:true}));
+    if (input.excerpt) articleIntake.markSelection();
     $("article-genre").value = input.genre || "Auto";
     $("source-name").value = input.source?.name || "";
     $("source-text").value = input.source?.text || "";
@@ -547,7 +548,7 @@ function focusArticleReview() {
 
 async function runAnalysis(kind) {
   abandonReview();
-  if (await handleLink()) return;
+  if (await articleIntake.handleLink()) return;
   const draft = el.content.value;
   if (!draft.trim()) {
     setStatus("Paste or write a draft to review.", true);
@@ -588,7 +589,7 @@ async function runAnalysis(kind) {
   const assignment = kind === "writing" && audience.trim() ? audience : "";
   const inputLength = draft.length + sourceText.length + (sourceText ? sourceName.length : 0) + assignment.length;
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
-    const notice = "The free service takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across your draft, audience note and reporting record. You can review a shorter excerpt.";
+    const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, audience note and source. Try a shorter source or use a provider key under Review options for a longer draft. If you submit an excerpt, the ratings apply only to that text.";
     setStatus(notice, true);
     el.content.focus();
     return;
@@ -608,6 +609,7 @@ async function runAnalysis(kind) {
     if (kind === "writing") {
       setStatus("Reading your draft…");
       const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
+      if (articleIntake.isExcerpt) input.excerpt = true;
       if (assignment) input.assignment = assignment;
       let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
       const review = await readArticle(input, async request => {
@@ -619,7 +621,15 @@ async function runAnalysis(kind) {
           error.code = "daily_allowance_exhausted";
           throw error;
         }
-        const token = await getTurnstileToken(run.signal, config.siteKey);
+        let token;
+        try {
+          token = await getTurnstileToken(run.signal, config.siteKey);
+        } catch (error) {
+          if (run.signal.aborted) throw error;
+          const failure = new Error("The browser check stopped before your draft was sent.", {cause:error});
+          failure.code = "browser_check";
+          throw failure;
+        }
         if (Number.isSafeInteger(config.timeoutMs) && config.timeoutMs > 0 && config.timeoutMs <= 3600000) {
           clearTimeout(deadline);
           deadline = setTimeout(() => run.abort(), config.timeoutMs + 5000);
@@ -639,7 +649,7 @@ async function runAnalysis(kind) {
       });
       if (activeRun !== run) return;
       el.resultSection.hidden = false;
-      el.resultHeading.textContent = "Your article review";
+      el.resultHeading.textContent = input.excerpt ? "Your excerpt review" : "Your article review";
       el.summary.textContent = review.takeaway;
       el.result.className = "writing-notes";
       if (review.sourceName) {
@@ -702,6 +712,8 @@ async function runAnalysis(kind) {
         return;
       }
       if (tier === "hosted" && error.status === 429) notice = "The hosted reviewer may be busy or at its provider limit. Try again later.";
+      if (error.code === "browser_check") notice = "The browser check stopped before your draft was sent. Try again once the check can load.";
+      if (tier === "hosted" && error.status === 403) notice = "The service couldn’t verify the browser check. Try again to start a fresh check.";
       if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
       if (error instanceof UnreadableReview) notice = "The reader couldn’t match its notes to your words. You can request a new reading.";
       if (run.signal.aborted || error.status === 504) notice = "The reading timed out. You can try again.";

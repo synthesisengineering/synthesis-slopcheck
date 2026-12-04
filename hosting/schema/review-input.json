@@ -28,6 +28,10 @@
         "Other"
       ]
     },
+    "excerpt": {
+      "type": "boolean",
+      "description": "True when only a selection of a larger work was submitted. Ratings apply to the supplied text."
+    },
     "assignment": {
       "type": [
         "string",

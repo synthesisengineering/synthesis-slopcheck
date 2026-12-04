@@ -418,7 +418,7 @@ test("a reporter's own complete story reaches sponsored review, with genre, reco
   await page.getByLabel("Name of the record").fill(libraryStory.input.source.name);
   await page.getByLabel("Passage from the record").fill(libraryStory.input.source.text);
   await page.getByRole("button",{name:"Review my draft",exact:true}).click();
-  await page.getByText("Review covers all 9 paragraphs.",{exact:true}).waitFor();
+  await page.getByText("9 paragraphs submitted. The ratings describe this draft and cite selected passages.",{exact:true}).waitFor();
   assert.deepEqual(posted,libraryStory.input);
   assert.equal(await page.locator(".quality-row").count(),5);
   await page.getByText("Across the article",{exact:true}).click();
@@ -752,4 +752,52 @@ test("a shared public link shows a partial article explicitly until the reporter
   await page.getByRole("button",{name:"I’ve checked the whole article"}).click();
   assert.equal(await page.getByRole("button",{name:"Review my draft",exact:true}).isVisible(),true);
   assert.deepEqual(posted,["/api/import"]);
+});
+
+test("an imported excerpt keeps its scope and a replacement draft gets a fresh scope", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const link = "https://news.example.org/walking-guide";
+  await page.route("**/api/import", route => route.fulfill({json:{
+    url:link, text:guide.input.draft, warning:"This article continues on another page."
+  }}));
+  const scopes = [];
+  await page.route("**/api/review", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    scopes.push(route.request().postDataJSON().excerpt ?? false);
+    return route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.goto(url);
+  const field = page.getByRole("textbox",{name:"Your draft"});
+  await field.fill(link);
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  await page.getByRole("button",{name:"Review this excerpt",exact:true}).click();
+  await page.getByRole("heading",{name:"Your excerpt review",exact:true}).waitFor({timeout:5000});
+  assert.match(await page.locator(".reading-scope").innerText(),/1 paragraph submitted.*this excerpt/);
+  assert.equal(await page.locator(".quality-row").count(),5);
+  await field.fill("");
+  await field.fill(guide.input.draft);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.match(await page.locator(".reading-scope").innerText(),/this draft/);
+  assert.deepEqual(scopes,[true,false]);
+});
+
+test("an unavailable browser check explains that the article was never sent", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  let reviews = 0;
+  await page.route("**/api/review", route => {
+    if (route.request().method() === "POST") reviews++;
+    return route.fulfill({json:{provider:"Example reviewer",siteKey:"test-site",maxCharacters:48000}});
+  });
+  await page.route("https://challenges.cloudflare.com/**", route => route.abort("failed"));
+  await page.goto(url);
+  const field = page.getByRole("textbox",{name:"Your draft"});
+  await field.fill(guide.input.draft);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByRole("heading",{name:"Your review couldn’t finish"}).waitFor();
+  assert.match(await page.locator("#review-summary").innerText(),/browser check.*before your draft was sent/i);
+  assert.equal(reviews,0);
+  assert.equal(await field.inputValue(),guide.input.draft);
 });

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { editorialRecord, setSourceMatch } from "../writer-review.mjs";
 import { onRequest } from "../functions/api/review.js";
 import { readArticle, articleRequest, axes } from "../article-review.mjs";
-import { serializeReview } from "../review-contract.mjs";
+import { inputDigest, reviewInput, serializeReview } from "../review-contract.mjs";
 import { modelCatalog, callModel } from "../model-api.mjs";
 import { sponsoredReview, reserveDailyReview } from "../hosting/sponsored-review.mjs";
 import { privateUsagePolicy, quotaStatement } from "../hosting/usage.mjs";
@@ -20,6 +20,51 @@ function reply() {
 
 const guide = JSON.parse(readFileSync(new URL("./footbridge-guide.json", import.meta.url), "utf8"));
 const guideFacts = JSON.parse(readFileSync(new URL("./footbridge-facts.json", import.meta.url), "utf8"));
+
+test("the hosted service sends the ending at the combined limit and rejects oversize input before admission", async () => {
+  const source = {name:"Gate notebook",text:"The first scan takes place inside the gate."};
+  const assignment = "For ferry passengers.";
+  const ending = "The last passenger boarded at six.";
+  const opening = "A cyclist 🚲 joined the queue. ";
+  const overhead = source.name.length + source.text.length + assignment.length;
+  const seen = [];
+  let reservations = 0;
+  for (const size of [47999,48000,48001]) {
+    const draft = opening + "a".repeat(size - overhead - opening.length - ending.length - 2) + "\n\n" + ending;
+    const body = {draft,source,assignment,genre:"Report"};
+    const request = new Request("https://example.org/api/review",{method:"POST",
+      headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+    const response = await sponsoredReview(request,{
+      reserve:async()=>{reservations++;return true;},generate:async job=>{
+        const item=JSON.parse(job.userPrompt);
+        assert.equal(item.draft.map(row=>row.text).join("\n\n"),draft);
+        assert.equal(item.source.name,source.name);
+        assert.equal(item.source.paragraphs[0].text,source.text);
+        seen.push(item.draft.at(-1).text);
+        return "{}";
+      }
+    });
+    assert.equal(response.status,size>48000?413:200);
+  }
+  assert.deepEqual(seen,[ending,ending]);
+  assert.equal(reservations,2);
+});
+
+test("excerpt scope reaches the reviewer and binds the saved reading to that scope", async () => {
+  const whole = {draftId:"ferry",draft,source,genre:"Report"};
+  const part = {...whole,excerpt:true};
+  const input = reviewInput(part);
+  const reading = await readArticle(input, async job=>{
+    assert.match(JSON.parse(job.userPrompt).scope,/excerpt/);
+    return JSON.stringify(reply());
+  });
+  assert.equal(reading.excerpt,true);
+  assert.equal(JSON.parse(articleRequest(whole).userPrompt).scope,undefined);
+  assert.notEqual(await inputDigest(whole),await inputDigest(input));
+  assert.equal(await inputDigest(whole),await inputDigest({...whole,excerpt:false}));
+  assert.throws(()=>reviewInput({...whole,excerpt:"yes"}));
+  await assert.rejects(serializeReview(whole,reading,{provider:"recorded",model:"ferry"}));
+});
 
 const priorityClaim = "Ours is the first published account of the loose board.";
 const bridgeObservation = "At Monday's inspection of the Mill Street footbridge, a worker lifted a loose board with two fingers.";

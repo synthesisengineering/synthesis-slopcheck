@@ -219,9 +219,9 @@ function manualReview(textarea, recordText) {
   return panel;
 }
 
-function structureNote(structure, textarea) {
+function structureNote(structure, textarea, excerpt) {
   const panel = el("details", null, "review-section structure-note");
-  panel.append(el("summary", "Across the article"), el("p", structure.reason));
+  panel.append(el("summary", excerpt ? "Across the excerpt" : "Across the article"), el("p", structure.reason));
   for (const passage of structure.passages) {
     const line = el("div", null, "structure-passage");
     line.dataset.paragraph = passage.paragraph;
@@ -238,7 +238,7 @@ function structureNote(structure, textarea) {
 
 export function showArticle(container, reading, textarea, onEdit, {expandStructure = false} = {}) {
   container.replaceChildren();
-  const structure = reading.structure && structureNote(reading.structure, textarea);
+  const structure = reading.structure && structureNote(reading.structure, textarea, reading.excerpt);
   let selectedPassage;
   const profile=quality(reading,textarea,openPassage,row => {
     selectedPassage = row;
@@ -252,8 +252,9 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
     }
   });
   if (structure) structure.open = expandStructure;
-  const scopeLine = el("p", reading.paragraphCount === 1 ? "Review covers one paragraph." :
-    "Review covers all " + reading.paragraphCount + " paragraphs.", "reading-scope");
+  const count = reading.paragraphCount;
+  const scopeLine = el("p", count + (count === 1 ? " paragraph" : " paragraphs") + " submitted. " +
+    (reading.excerpt ? "The ratings apply only to this excerpt." : "The ratings describe this draft and cite selected passages."), "reading-scope");
   const facts=el("details",null,"review-section fact-panel");
   const summary=el("summary"), status=el("span",null,"fact-status");
   summary.append(el("span","Fact check")," ",status);

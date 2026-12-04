@@ -50,8 +50,10 @@ export async function sha256(text) {
 // Bind the saved reading to the submitted draft, brief and source, including any
 // provenance label removed from the judge’s copy of the brief.
 export function inputDigest(input) {
-  return sha256(JSON.stringify([input.draft, input.genre ?? "Auto", input.assignment ?? null,
-    input.source?.name.trim() ?? null, input.source?.text ?? null]));
+  const fields = [input.draft, input.genre ?? "Auto", input.assignment ?? null,
+    input.source?.name.trim() ?? null, input.source?.text ?? null];
+  if (input.excerpt) fields.push("excerpt");
+  return sha256(JSON.stringify(fields));
 }
 const countWords = s => typeof s === "string" && s.trim().length > 0;
 const comparable = s => s.trim().replace(/\s+/gu, " ");
@@ -104,7 +106,9 @@ export function articleInput(input) {
   if (input.assignment != null && (!countWords(input.assignment) || input.assignment.length > 4000)) {
     throw new UnreadableReview("Provide a writing assignment of 1 to 4,000 characters.");
   }
-  return {draft:input.draft, genre, source, ...(input.assignment ? {assignment:input.assignment} : {})};
+  if (input.excerpt !== undefined && typeof input.excerpt !== "boolean") throw new UnreadableReview("Identify an excerpt with true or false.");
+  return {draft:input.draft, genre, source, ...(input.assignment ? {assignment:input.assignment} : {}),
+    ...(input.excerpt ? {excerpt:true} : {})};
 }
 
 const numbered = text => paragraphs(text).map((p, i) => ({paragraph:i + 1, text:p.text}));
@@ -137,12 +141,13 @@ function reviewerAssignment(brief) {
   const label = /^\s*(?:authorship\s*:\s*)?(?:(?:human|staff)[- ]written|ai[- ](?:written|assisted|generated))\s*[.!]?\s*$/iu;
   return brief.split(/\r?\n/u).filter(line => !label.test(line)).join("\n").trim() || undefined;
 }
-export function articleRequest({draft, genre, source, assignment:brief}) {
+export function articleRequest({draft, genre, source, assignment:brief, excerpt}) {
   const assignment = reviewerAssignment(brief);
   const submitted = articleForReader(draft, assignment);
   const continuous = Array.isArray(submitted) && submitted.length > 1;
   return {systemPrompt:editorialInstructions, userPrompt:JSON.stringify({
     genre:genre === "Auto" ? "Identify the genre" : genre, draft:submitted,
+    ...(excerpt ? {scope:"The writer submitted an excerpt. Rate only these words. Leave the opening, ending or reporting outside this excerpt unjudged."} : {}),
     ...(continuous ? {readingSequence:"Read these numbered paragraphs in order unless the assignment identifies another entry point. Before flagging a missing reference, locate its first use in the paragraphs this reader sees. If the writer defines the term, keep that definition and its later callbacks. If a different fact is missing, quote those different words. A request for the history or purpose of an already defined term belongs in another dimension when relevant."} : {}),
     ...(assignment ? {assignment} : {}),
     source:source ? {name:source.name, paragraphs:numbered(source.text)} : null,
@@ -267,7 +272,7 @@ export async function readArticle(input, analyze) {
   let takeaway = lead.reason;
   if (factual.factCheckIncomplete) takeaway = "Your five writing ratings are ready. The fact check is incomplete.";
   else if (lead.relatedFact) takeaway = "Fact check has a note on this passage. “" + lead.quote + "”";
-  return {...factual, inputHash:await inputDigest(article), profile, facts, paragraphCount:lines.length,
+  return {...factual, inputHash:await inputDigest(article), profile, facts, paragraphCount:lines.length, ...(article.excerpt ? {excerpt:true} : {}),
     structure:anchoredStructure(reply.structure, lines),
     genre,
     takeaway, findings:[...facts,...notes], omitted:craft.omitted + factual.omitted};

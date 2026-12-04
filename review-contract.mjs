@@ -3,9 +3,9 @@ import { locate, paragraphs } from "./writer-review.mjs";
 
 export const schemaVersion = "1.0";
 export const rubricVersion = "whole-article-4";
-export const reviewEngineVersion = "1.2";
+export const reviewEngineVersion = "1.3";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
-const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment"]);
+const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment", "excerpt"]);
 
 export function reviewInput(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||

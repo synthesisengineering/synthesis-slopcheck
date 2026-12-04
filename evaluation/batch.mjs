@@ -15,6 +15,7 @@ import {loadReportAssets,composeReport} from "./report.mjs";
 export function requestFor(row) {
   const input={draftId:row.draftId, draft:row.draft, genre:row.genre || "Auto"};
   if(row.assignment != null) input.assignment=row.assignment;
+  if(row.excerpt !== undefined) input.excerpt=row.excerpt;
   if(row.source != null) input.source=row.source;
   return input;
 }
@@ -25,7 +26,7 @@ function sorted(value) {
 }
 function hash(value) {return createHash("sha256").update(JSON.stringify(sorted(value))).digest("hex");}
 const validId = value => typeof value==="string" && value.trim() && value.length<=160;
-const fields=new Set(["caseId","draftId","draft","genre","source","assignment","writer","variant"]);
+const fields=new Set(["caseId","draftId","draft","genre","source","assignment","excerpt","writer","variant"]);
 function validatedRows(rows) {
   if(!Array.isArray(rows)||!rows.length) throw new Error("The JSONL input must contain at least one draft.");
   const ids=new Set(),assignments=new Map(),byCase=new Map();
@@ -36,9 +37,9 @@ function validatedRows(rows) {
     if(ids.has(row.draftId)) throw new Error("Duplicate draftId on input row "+(i+1)+".");
     ids.add(row.draftId);
     const input=reviewInput(requestFor(row));
-    const assignment=hash([input.assignment??"",input.genre,input.source??null]);
+    const assignment=hash([input.assignment??"",input.genre,input.source??null,Boolean(input.excerpt)]);
     if(assignments.has(row.caseId)&&assignments.get(row.caseId)!==assignment)
-      throw new Error("Drafts in case "+row.caseId+" have different assignments, genres or source records.");
+      throw new Error("Drafts in case "+row.caseId+" differ in assignment, genre, source record or excerpt status.");
     assignments.set(row.caseId,assignment);
     if(row.writer!=null && !(validId(row.writer) || typeof row.writer==="object" && validId(row.writer.provider) && validId(row.writer.model)))
       throw new Error("A writer must be a label or an object describing its provider and model.");

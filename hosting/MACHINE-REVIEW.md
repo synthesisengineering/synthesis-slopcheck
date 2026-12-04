@@ -2,6 +2,8 @@
 
 An installing organization can use one reviewer for its editor, a publishing system and a model evaluation. Every machine result contains the five passage-backed readings and a separate set of factual claims. The calling application sends an installation credential. The operator supplies the reviewing model and pays for any provider calls.
 
+Send the complete draft for a whole-article review. For a passage taken from a larger piece, set the optional boolean `excerpt` to `true`. The reviewer will assess the submitted passage without assuming what the rest of the article says. The same field is available through the MCP tool and batch input.
+
 ## Start a private service
 
 Use Node 22.13 or newer, or the supplied container. In a source checkout, run `npm ci --prefix hosting` and `npm ci --prefix article-input` from the repository root. A build from the supplied Dockerfile includes both dependency sets. Enable machine access by setting `SLOPCHECK_API_TOKEN` to a randomly generated secret of at least 32 characters. Inject this secret into the server and authorized applications using your secret manager. Keep it distinct from the model provider’s key. A private cloud deployment still needs the [authenticated ingress and provider configuration](README.md#private-organization-site). Protect the browser endpoint at ingress too.
