@@ -247,3 +247,17 @@ test("a failed admission during reconciliation holds the original potentially ch
   const counts=await runBatch(run,{review:()=>assert.fail("must not admit a new draft"),limit:1});
   assert.deepEqual(partial,counts);
 });
+
+test("matching point-scored drafts can change within one word band while ordinal study ratings stay comparable", async()=>{
+  const prior=[{id:"clarity",position:4,points:80}];
+  const next=[{id:"clarity",position:4,points:84}];
+  assert.equal(levelComparison(prior,next,{points:true}).find(r=>r.id==="clarity").outcome,"increase");
+  assert.equal(levelComparison(prior,next).find(r=>r.id==="clarity").outcome,"tie");
+  const example=demoCases()[0];
+  const reading=await workedJudge(example);
+  const invalid=structuredClone(reading);
+  invalid.profile[0].points=10000;
+  assert.throws(()=>portableDraft(example,invalid),/point score/);
+  const altered={...reading,editing:{version:"1.0",mean:100,suggestions:[]}};
+  assert.throws(()=>portableDraft(example,altered),/story score/);
+});

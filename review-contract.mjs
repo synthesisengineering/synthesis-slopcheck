@@ -2,8 +2,8 @@ import { articleInput, articleCharacterLimit, editorialInstructions, inputDigest
 import { locate, paragraphs } from "./writer-review.mjs";
 
 export const schemaVersion = "1.0";
-export const rubricVersion = "whole-article-4";
-export const reviewEngineVersion = "1.3";
+export const rubricVersion = "whole-article-5";
+export const reviewEngineVersion = "1.4";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment", "excerpt"]);
 
@@ -54,7 +54,7 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   const draftPassage = row => passage(row, draftLines, input.draft);
   const profile = reading.profile.map(row => {
     const rank = ratings.indexOf(row.rating);
-    return { id: row.id, label: row.label, rating: row.rating, position: rank < 0 ? null : rank + 1,
+    return { id: row.id, label: row.label, rating: row.rating, position: rank < 0 ? null : rank + 1, points:row.points ?? null,
       ...draftPassage(row), reason: row.reason, nextStep: row.nextStep, recommendation:ratingDecision(row) };
   });
   const claims = reading.facts.map(note => {
@@ -82,5 +82,6 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   ]);
   if (reading.inputHash !== inputHash) throw new Error("This reading belongs to a different draft, assignment or source.");
   return { ...meta, draftId: input.draftId, inputHash, draftHash, genre: reading.genre,
-    paragraphCount: reading.paragraphCount, profile, factCheck, findings, structure };
+    paragraphCount: reading.paragraphCount, profile, factCheck, findings, structure,
+    editing:{version:"1.0", mean:reading.average ?? null, suggestions:reading.plan ?? []} };
 }

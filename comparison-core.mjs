@@ -1,4 +1,5 @@
 import {axes, ratings} from "./article-review.mjs";
+import {pointValue, storyAverage} from "./article-edits.mjs";
 import {paragraphs} from "./writer-review.mjs";
 
 export const portableFormat = "slopcheck-comparison-draft/1";
@@ -28,10 +29,12 @@ export function portableDraft(input, review) {
   for (const axis of axes) {
     const row = review.profile.find(item => item.id === axis.id);
     if (!passageMatches(article.draft,row,lines)) throw new Error("A rating's quoted passage does not match this draft.");
+    if (row.points != null && pointValue(row.rating,row.points) == null) throw new Error("The point score disagrees with the recorded rating.");
     const index = ratings.indexOf(row.rating);
     if (index < 0 && !["Not applicable","Insufficient evidence"].includes(row.rating) ||
         row.position !== (index < 0 ? null : index + 1)) throw new Error("A rating label and its position disagree.");
   }
+  if (review.editing && review.editing.mean !== storyAverage(review.profile)) throw new Error("The story score disagrees with the five dimensions.");
   for (const claim of review.factCheck.claims) {
     if (!passageMatches(article.draft,claim,lines)) throw new Error("A fact-check passage does not match this draft.");
     if (claim.evidence && (!article.source || !passageMatches(article.source.text,claim.evidence,paragraphs(article.source.text))))
@@ -40,12 +43,13 @@ export function portableDraft(input, review) {
   return {format:portableFormat,input:article,review};
 }
 
-export function levelComparison(left, right) {
+export function levelComparison(left, right, {points=false}={}) {
   return axes.map(axis => {
     const a = left?.find(row=>row.id===axis.id), b = right?.find(row=>row.id===axis.id);
     let outcome = "unrated";
-    if (Number.isInteger(a?.position) && Number.isInteger(b?.position)) {
-      outcome = b.position > a.position ? "increase" : b.position < a.position ? "decrease" : "tie";
+    const scale=points && Number.isInteger(a?.points) && Number.isInteger(b?.points) ? "points" : "position";
+    if (Number.isInteger(a?.[scale]) && Number.isInteger(b?.[scale])) {
+      outcome = b[scale] > a[scale] ? "increase" : b[scale] < a[scale] ? "decrease" : "tie";
     }
     return {...axis,left:a,right:b,outcome};
   });

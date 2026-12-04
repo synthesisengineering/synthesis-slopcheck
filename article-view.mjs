@@ -1,6 +1,7 @@
 import { genreGuides, ratingDecision, ratings } from "./article-review.mjs";
 import { currentFinding, paragraphs } from "./writer-review.mjs";
 import { showWritingNotes } from "./writer-view.mjs";
+import { applySuggestion } from "./article-edits.mjs";
 
 function el(tag, text, name) {
   const node=document.createElement(tag);
@@ -23,6 +24,10 @@ function ratingLabel(word) {
   return position ? word + " (" + position + "/" + ratings.length + ")" : word;
 }
 
+function pointLabel(row) {
+  return row.points == null ? ratingLabel(row.rating) : row.rating + " (" + row.points + "/100)";
+}
+
 function ratingBand(word) {
   const position = ratings.indexOf(word) + 1;
   if (!position) return "unrated";
@@ -32,9 +37,10 @@ function ratingBand(word) {
 
 function radar(profile) {
   const figure=el("figure",null,"quality-chart");
+  const pointScale = profile.some(row => row.points != null);
   const svg=svgNode("svg",{viewBox:"0 0 400 238",role:"img","aria-labelledby":"radar-title radar-desc"});
   svg.append(svgNode("title",{id:"radar-title"},"Writing quality profile"),svgNode("desc",{id:"radar-desc"},
-    profile.map(row=>row.label+" — "+ratingLabel(row.rating)).join(". ")));
+    profile.map(row=>row.label+" — "+pointLabel(row)).join(". ")));
   const center=[200,115], radius=70;
   const point=(index,level)=>{
     const angle=2*Math.PI*index/profile.length-Math.PI/2;
@@ -46,6 +52,7 @@ function radar(profile) {
     const [x,y]=point(i,1);
     svg.append(svgNode("line",{class:"radar-grid",x1:center[0],y1:center[1],x2:x,y2:y}));
     const rank=ratings.indexOf(row.rating);
+    if (pointScale) return row.points == null ? null : point(i,row.points/100);
     return rank<0 ? null : point(i,(rank+1)/ratings.length);
   });
   if (points.every(Boolean)) svg.append(svgNode("polygon",{class:"radar-profile",points:path(points)}));
@@ -65,10 +72,10 @@ function radar(profile) {
     }
     const [x,y,anchor]=labels[i];
     svg.append(svgNode("text",{class:"radar-label",x,y,"text-anchor":anchor},row.label));
-    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? ratingLabel(row.rating) : "Unrated"));
+    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? pointLabel(row) : (pointScale ? "No points" : "Unrated")));
   });
-  const gaps=profile.filter(r=>!ratings.includes(r.rating));
-  const caption=["Each spoke is one quality. Farther out means a stronger reading.",...gaps.map(r=>r.label+" — "+r.rating+".")];
+  const gaps=profile.filter(r=>pointScale ? r.points == null : !ratings.includes(r.rating));
+  const caption=[pointScale ? "Each ring is 20 points. Farther out means a stronger reading." : "Each spoke is one quality. Farther out means a stronger reading.", ...gaps.map(r=>r.label+" — "+(pointScale ? "no points assigned" : r.rating)+".")];
   figure.append(svg,el("figcaption",caption.join(" ")));
   return figure;
 }
@@ -85,6 +92,7 @@ function quality(reading, textarea, openPassage, onSelect) {
   const {profile, genre} = reading;
   const box = el("details", null, "review-profile review-section");
   box.open = true;
+  box.id = "review-quality-profile";
   box.append(el("summary", "Quality profile"));
   const intro = el("p", "How well does this draft serve its readers? Select a rating to see which words you might keep or change.", "profile-intro-copy");
   const overview = el("div", null, "profile-overview");
@@ -159,7 +167,7 @@ function quality(reading, textarea, openPassage, onSelect) {
     control.dataset.axis = row.id;
     control.dataset.band = ratingBand(row.rating);
     control.setAttribute("aria-controls", evidence.id);
-    control.append(el("span", row.label), el("span", ratingLabel(row.rating), "quality-word"));
+    control.append(el("span", row.label), el("span", pointLabel(row), "quality-word"));
     control.addEventListener("click", () => select(row));
     buttons.set(row.id, control);
     rows.append(control);
@@ -236,8 +244,101 @@ function structureNote(structure, textarea, excerpt) {
   return panel;
 }
 
-export function showArticle(container, reading, textarea, onEdit, {expandStructure = false} = {}) {
+function editorDesk(reading, textarea, onChange, showAxis, previous) {
+  const box = el("section", null, "editor-desk");
+  box.setAttribute("aria-label", "Your editing plan");
+  const summary = el("div", null, "draft-score-summary");
+  const heading = el("h3", "This draft");
+  heading.tabIndex = -1;
+  summary.append(heading);
+  if (reading.average != null) {
+    const before = previous?.average;
+    const score = el("p", "Story quality · " + reading.average + "/100", "story-average");
+    if (before != null) score.append(el("small", "Previous draft " + before + "/100"));
+    summary.append(score);
+  } else {
+    summary.append(el("p", "An average needs point scores for all five dimensions."));
+  }
+  const scoreList = el("ul", null, "component-scores");
+  for (const row of reading.profile) {
+    const item = el("li");
+    const score = row.points == null ? "— no point score" : row.points + "/100";
+    item.append(el("span", row.label + " " + score));
+    const before = previous?.profile.find(previousRow => previousRow.id === row.id)?.points;
+    if (before != null && row.points != null && before !== row.points) item.append(el("small", "was " + before));
+    scoreList.append(item);
+  }
+  summary.append(scoreList);
+  const radarLink = el("a", "View radar chart", "desk-chart-link");
+  radarLink.href = "#review-quality-profile";
+  summary.append(radarLink);
+  const scored = reading.profile.filter(row => row.points != null);
+  const lowest = Math.min(...scored.map(row => row.points));
+  for (const row of scored.filter(row => row.points === lowest && lowest < 75)) {
+    const link = button("See the " + row.label.toLowerCase() + " passage", "link-button");
+    link.addEventListener("click", () => showAxis(row.id));
+    summary.append(link);
+  }
+  box.append(summary);
+  if (!reading.plan.length) return box;
+  box.append(el("h3", "Edits to try"));
+  const list = el("ul", null, "draft-edits");
+  const submitted = textarea.value;
+  for (const [index, edit] of reading.plan.entries()) {
+    const item = el("li");
+    const content = index === 0 ? item : el("details", null, "another-edit");
+    if (index !== 0) item.append(content);
+    content.append(el(index === 0 ? "strong" : "summary", edit.direction), el("p", "Paragraph " + edit.paragraph, "edit-location"),
+      el("blockquote", edit.kind === "move" ? edit.sourceText : edit.quote));
+    if (edit.kind === "move") content.append(el("p", "Move before paragraph " + edit.beforeParagraph + ":"), el("blockquote", edit.destinationText));
+    if (edit.reason) content.append(el("p", edit.reason, "edit-reason"));
+    const bar = el("div", null, "edit-choices");
+    const notice = el("span", null, "decision-status");
+    notice.setAttribute("role", "status");
+    function use(wording) {
+      const revised = applySuggestion(textarea.value, submitted, edit, wording);
+      if (revised === null) { notice.textContent = "The draft changed. Review it again before using this edit."; return; }
+      if (revised === submitted) { notice.textContent = "Your original wording is in the draft."; return; }
+      onChange(submitted, revised, edit, wording);
+    }
+    if (edit.kind === "replace") {
+      content.append(el("p", "Possible wording", "edit-location"), el("p", edit.replacement, "suggested-wording"));
+      const useProposed = button("Use this wording", "note-button");
+      useProposed.addEventListener("click", () => use(edit.replacement));
+      const adapt = el("details", null, "adapt-wording");
+      const label = el("label", "Your version");
+      const field = el("textarea");
+      field.rows = 3;
+      field.value = edit.replacement;
+      label.append(field);
+      const useOwn = button("Use my version", "note-button");
+      useOwn.addEventListener("click", () => use(field.value));
+      adapt.append(el("summary", "Try my own wording"), label, useOwn);
+      bar.append(useProposed, adapt);
+    } else if (edit.kind === "move") {
+      const move = button("Try this move", "note-button");
+      move.addEventListener("click", () => use());
+      bar.append(move);
+    }
+    const keep = button("Keep my draft", "link-button");
+    keep.setAttribute("aria-pressed", "false");
+    keep.addEventListener("click", () => {
+      const kept = keep.getAttribute("aria-pressed") !== "true";
+      keep.setAttribute("aria-pressed", String(kept));
+      notice.textContent = kept ? "Original kept. You can still try the alternative." : "";
+    });
+    bar.append(keep, notice);
+    content.append(bar);
+    list.append(item);
+  }
+  box.append(list);
+  return box;
+}
+
+export function showArticle(container, reading, textarea, onEdit, options = {}) {
+  const {expandStructure = false, previous, reviewAgain} = options;
   container.replaceChildren();
+  container.classList.remove("has-editor-desk");
   const structure = reading.structure && structureNote(reading.structure, textarea, reading.excerpt);
   let selectedPassage;
   const profile=quality(reading,textarea,openPassage,row => {
@@ -255,6 +356,49 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
   const count = reading.paragraphCount;
   const scopeLine = el("p", count + (count === 1 ? " paragraph" : " paragraphs") + " submitted. " +
     (reading.excerpt ? "The ratings apply only to this excerpt." : "The ratings describe this draft and cite selected passages."), "reading-scope");
+  let desk;
+  if (reading.plan?.length || reading.profile.some(row => row.points != null)) {
+    container.classList.add("has-editor-desk");
+    desk = editorDesk(reading, textarea, (original, revised, edit, wording) => {
+      textarea.value = revised;
+      onEdit({fromPlan:true});
+      const receipt = el("section", null, "editor-desk");
+      const title = el("h3", "Your revision");
+      title.tabIndex = -1;
+      receipt.append(title, el("p", edit.kind === "move" ? "The paragraph is in its new position." : "Your draft now reads:"),
+        el("blockquote", edit.kind === "move" ? edit.sourceText : wording),
+        el("p", "The earlier ratings describe the previous draft."));
+      const undo = button("Undo this change", "link-button");
+      undo.addEventListener("click", () => {
+        if (textarea.value !== revised) {
+          const feedback = el("p", "You edited the draft again. Undo would replace your newer wording.");
+          feedback.setAttribute("role", "status");
+          undo.replaceWith(feedback);
+          return;
+        }
+        textarea.value = original;
+        onEdit({restored:true});
+        showArticle(container, reading, textarea, onEdit, options);
+        container.querySelector(".editor-desk h3")?.focus();
+      });
+      if (reviewAgain) {
+        const next = button("Review this revision", "note-button");
+        next.addEventListener("click", () => reviewAgain(reading));
+        receipt.append(next);
+      }
+      receipt.append(undo);
+      container.replaceChildren(receipt);
+      container.classList.remove("has-editor-desk");
+      title.focus();
+    }, id => {
+      const choice = profile.querySelector('[data-axis="' + id + '"].quality-row');
+      profile.open = true;
+      choice.click();
+      const evidence = profile.querySelector(".quality-evidence");
+      evidence.tabIndex = -1;
+      evidence.focus();
+    }, previous);
+  }
   const facts=el("details",null,"review-section fact-panel");
   const summary=el("summary"), status=el("span",null,"fact-status");
   summary.append(el("span","Fact check")," ",status);
@@ -322,10 +466,18 @@ export function showArticle(container, reading, textarea, onEdit, {expandStructu
       scopeLine.textContent = "These notes refer to the submitted version.";
       profile.replaceChildren(el("summary","Quality profile"),el("p","The draft has changed. Review it again for current ratings."));
       profile.open=true;
+      desk?.remove();
+      container.classList.remove("has-editor-desk");
       updateFacts(); onEdit();
     }});
   updateFacts();
-  container.append(scopeLine, facts, profile);
+  if (desk) {
+    const overview = el("div", null, "editor-overview");
+    overview.append(scopeLine, facts, profile);
+    container.append(desk, overview);
+  } else {
+    container.append(scopeLine, facts, profile);
+  }
   if (structure) container.append(structure);
   if (decisions) {
     decisions.append(el("summary","Review passage decisions (" + reading.findings.length + ")"),title,notes);

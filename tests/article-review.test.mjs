@@ -603,3 +603,15 @@ test("the lead quotes the draft when the reader takeaway rests on a material fac
   assert.equal(reading.profile[0].relatedFact,reading.facts[0]);
   assert.equal(reading.profile[1].relatedFact,undefined);
 });
+
+test("a weakly sourced lead still reaches the first edit when the model only praises a detail", async()=>{
+  const {libraryStory}=await import("../library-reading.mjs");
+  const reply=structuredClone(libraryStory.reply);
+  reply.plan=[{kind:"keep",paragraph:9,quote:reply.profile[4].quote,direction:"Keep the closing scene."}];
+  reply.facts=reply.facts.filter(f=>f.kind==="supported");
+  const reading=await readArticle(libraryStory.input,async()=>JSON.stringify(reply));
+  assert.equal(reading.plan[0].kind,"report");
+  assert.match(reading.plan[0].quote,/twice as many people/);
+  assert.equal(reading.plan[1].kind,"keep");
+  assert.equal(reading.average,null);
+});

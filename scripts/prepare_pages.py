@@ -7,16 +7,16 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PUBLIC = ("index.html", "faq.html", "about.html", "tutorial.html", "article-example.html", "library-reading.mjs", "quality-profile.html",
+PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mjs", "faq.html", "about.html", "tutorial.html", "article-example.html", "library-reading.mjs", "quality-profile.html",
           "style.css", "learn.css", "tutorial.mjs", "footbridge-reading.mjs", "_headers", "LICENSE", "app.js", "providers.js",
           "passes.js", "orchestrator.js", "writer-view.mjs", "writer-review.mjs", "article-view.mjs",
-          "article-review.mjs", "model-api.mjs", "developers.html", "compare.html", "compare.css", "compare.mjs",
+          "article-review.mjs", "article-edits.mjs", "model-api.mjs", "developers.html", "compare.html", "compare.css", "compare.mjs",
           "comparison-core.mjs", "compare-transfer.mjs", "review-contract.mjs", "evaluation/library-pair.mjs",
           "evaluation/recorded-pair.mjs", "evaluation/recordings/library-before.json", "evaluation/recordings/library-after.json",
           "draft-intake.mjs", "page-capture.mjs")
 
 
-def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public", installation_config=None):
+def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public", installation_config=None, involvement_profile=None):
     if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", database_id):
         raise ValueError("Set the public installation's SLOPCHECK_REVIEW_DATABASE_ID.")
     if not daily_limit.isascii() or not daily_limit.isdecimal() or not 0 < int(daily_limit) <= 2**53 - 1:
@@ -35,6 +35,12 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
     for name in PUBLIC:
         (public / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, public / name)
+    origin_file = public / "involvement-profile.json"
+    if involvement_profile:
+        subprocess.run(["node", str(ROOT / "evaluation/build-involvement-reference.mjs"), "--export",
+                        str(involvement_profile), str(origin_file)], check=True)
+    else:
+        origin_file.write_text("null\n")
     if installation_config:
         subprocess.run(["node", str(ROOT / "scripts/brand-pages.mjs"), str(installation_config), str(public)], check=True)
     # Pages normally redirects HTML filenames to root-relative URLs. Serve the
@@ -44,7 +50,7 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
         target = "/" if page.name == "index.html" else "/" + page.stem
         rewrites.append(f"/{page.name} {target} 200")
     (public / "_redirects").write_text("\n".join(rewrites) + "\n")
-    for name in ("writer-review.mjs", "article-review.mjs", "model-api.mjs"):
+    for name in ("writer-review.mjs", "article-review.mjs", "article-edits.mjs", "model-api.mjs"):
         shutil.copyfile(ROOT / name, out / name)
     shutil.copytree(ROOT / "functions", out / "functions")
     # Only the public-page reader and its pinned dependencies belong in Pages.
@@ -76,7 +82,8 @@ if __name__ == "__main__":
     try:
         prepare(args.output, *(os.environ.get(k,"") for k in ("SLOPCHECK_REVIEW_DATABASE_ID", "SLOPCHECK_DAILY_LIMIT",
                 "SLOPCHECK_SITE_KEY", "SLOPCHECK_REVIEW_PROVIDER", "SLOPCHECK_REVIEW_MODEL")),
-                scope=os.environ.get("SLOPCHECK_USAGE_SCOPE","public"), installation_config=os.environ.get("SLOPCHECK_INSTALLATION_CONFIG"))
+                scope=os.environ.get("SLOPCHECK_USAGE_SCOPE","public"), installation_config=os.environ.get("SLOPCHECK_INSTALLATION_CONFIG"),
+                involvement_profile=os.environ.get("SLOPCHECK_INVOLVEMENT_PROFILE"))
         subprocess.run(["npm", "ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"],
                        cwd=args.output / "article-input", check=True)
     except ValueError as error:

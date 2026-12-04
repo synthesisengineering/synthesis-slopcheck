@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Optional AI-drafting estimate · Synthesis SlopCheck</title>
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="learn.css">
+</head>
+<body class="guide-page">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="sitebar"><nav class="bar-inner" aria-label="SlopCheck">
+    <a class="brand" href="index.html"><!-- installation-name -->Synthesis SlopCheck<!-- /installation-name --></a>
+    <div class="page-links"><a href="faq.html#authorship">About authorship</a></div>
+    <a class="editor-link" href="index.html">Review a draft</a>
+  </nav><!-- installation-owner --></header>
+  <main class="guide-main" id="main">
+  <h1>Optional AI-drafting estimate</h1>
+  <p>Does this text resemble drafts written by a language model? This check compares patterns in the text with examples of known origin. A human can write in the same style, and a model can sound like a human. Only a writing or revision record can document how a particular draft was made.</p>
+  <p>Your draft stays in this browser during this check. The writing review has its own scores and never runs this estimate.</p>
+  <p id="origin-scope" role="status">Checking which reference is available…</p>
+  <form id="origin-form" hidden>
+    <label for="origin-text">Draft to compare</label><textarea id="origin-text" maxlength="48000" rows="8" required></textarea>
+    <label for="origin-match">Which description fits the draft?</label>
+    <select id="origin-match" required><option value="">Choose a description</option><option value="match" id="origin-choice"></option><option value="mixed">A person and a model both wrote or revised the wording</option><option value="other">Another kind of writing, or I’m unsure</option></select>
+    <button type="submit" class="note-button">Estimate drafting origin</button>
+  </form>
+  <section id="origin-result" aria-live="polite" hidden></section>
+  <p>Running an editing tool documents a review. A story could have been drafted entirely by its reporter. A verified watermark may identify an output from a particular system. <a href="faq.html#synthid">Read what a watermark can establish</a>.</p>
+  <script type="module" src="involvement-view.mjs"></script>
+</main></body></html>
