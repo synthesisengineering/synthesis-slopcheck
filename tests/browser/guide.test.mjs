@@ -268,6 +268,23 @@ test("the direct quality question defines the rubric and leads to the illustrate
   }
 });
 
+test("a reader can follow a direct textGrain link and understand what SlopCheck checks", async t => {
+  const { browser, url } = await openSite(t);
+  const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
+  t.after(() => page.close());
+  await page.goto(url + "/faq.html#textgrain");
+  const answer = page.getByRole("region", { name: /what is OpenAI’s textGrain/i });
+  assert.equal(await answer.count(), 1, "the question is accessible without expanding another answer");
+  const copy = await answer.innerText();
+  assert.match(copy, /word choices/i);
+  assert.match(copy, /European Union/);
+  assert.match(copy, /worldwide/i);
+  assert.match(copy, /SlopCheck does not run/i);
+  assert.match(copy, /without a match|no match/i);
+  assert.ok(await answer.getByRole("link", { name: /OpenAI’s text watermark policy/i }).isVisible());
+  assert.equal(await page.locator("h2:target").textContent(), await answer.getByRole("heading").textContent());
+});
+
 test("a reader can open the scoring answer directly and understand the separate ratings before an example", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage();
