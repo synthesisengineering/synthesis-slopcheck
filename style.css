@@ -613,3 +613,30 @@ textarea:focus {
 .import-preview strong { font-family:var(--font-sans); }
 .article-passages .writing-note { margin-top: .5rem; }
 @media (max-width: 34rem) { .fact-link { flex-direction: column; gap: .1rem; } .fact-status { display: block; margin-left: 1.1rem; } }
+.editor-desk { margin: .5rem 0 1.25rem; padding: clamp(.85rem, 2vw, 1.4rem); border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); color: var(--text); scroll-margin-top: .5rem; }
+.editor-desk h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
+.draft-score-summary { border-bottom: 1px solid var(--border); margin: 0 0 .85rem; padding-bottom: .65rem; }
+.story-average { margin: .15rem 0; font-size: 1.2rem; font-weight: 700; }
+.story-average small, .component-scores small { margin-inline-start: .4rem; font-size: .8rem; font-weight: 400; }
+.component-scores { display: flex; flex-wrap: wrap; list-style: none; gap: .1rem .7rem; margin: .4rem 0 0; padding: 0; }
+.component-scores li { font-size: .86rem; }
+.draft-edits { margin: .4rem 0 0; padding-inline-start: 1.3rem; }
+.draft-edits > li + li { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--border); }
+.editor-desk .edit-location { margin: .35rem 0 .1rem; font-size: .79rem; color: var(--text-muted); }
+.editor-desk blockquote { margin: .2rem 0 .5rem; padding-inline-start: .7rem; border-inline-start: 2px solid var(--border); }
+.editor-desk .suggested-wording { margin: .2rem 0 .5rem; }
+.edit-choices { display:flex; flex-wrap:wrap; align-items:baseline; gap:.35rem .75rem; }
+.edit-choices summary { cursor:pointer; text-decoration:underline; }
+.edit-choices details[open] { flex-basis:100%; }
+.edit-choices textarea { display:block; width:100%; font:inherit; margin:.3rem 0; }
+.editor-desk button:focus-visible, .edit-choices summary:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
+.desk-chart-link { margin-right:.65rem; font: .85rem var(--font-sans); }
+.another-edit > summary { cursor:pointer; font-weight:600; }
+@media(min-width: 58rem) {
+  main.container:has(.has-editor-desk) { max-width: 66rem; }
+  .writing-notes.has-editor-desk { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem 1.6rem; align-items:start; }
+  .has-editor-desk > .editor-desk { margin-top:0; }
+  .has-editor-desk > .editor-overview { min-width:0; }
+  .has-editor-desk > :nth-child(n+3) { grid-column:1 / -1; }
+  .has-editor-desk .profile-overview { display:flex; flex-direction:column; }
+}

@@ -33,7 +33,8 @@ test("the published worked comparison shows the changed lead, a retained ending,
   assert.match(await page.locator("ins").innerText(),/24 entries/);
   assert.match(await page.getByRole("heading",{name:"The ending you kept"}).locator("..").innerText(),/brass key/);
   assert.equal(await page.locator(".review-axis").count(),5);
-  assert.match(await page.locator(".review-axis[open]").innerText(),/Clarity.*2\/5.*4\/5/s);
+  assert.match(await page.locator(".review-axis[open]").innerText(),/Clarity.*48\/100.*82\/100/s);
+  assert.match(await page.locator("#comparison").innerText(),/78\.8\/100 → 85\.6\/100/);
   await page.getByText("Fact check · compare the claims and their sources",{exact:true}).click();
   assert.ok(await page.getByText(/^Proposed source match · Paragraph/).count()>=2);
   assert.equal(submissions,0);

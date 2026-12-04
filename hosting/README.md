@@ -88,3 +88,7 @@ npm ci --prefix article-input
 ~~~
 
 Start Ollama and use `ollama list` to find an installed model name. Set `SLOPCHECK_LOCAL_MODEL` to that exact name in the server environment, then run `node hosting/server.mjs`. Open `http://127.0.0.1:8080/`. The editor sends the draft and rubric to the local model and displays its judgments. For an offline exercise without a model, open the worked tutorial from the website or run the [saved two-draft comparison](../evaluation/README.md#try-two-drafts-without-a-key).
+
+### Optional drafting estimate
+
+The writing editor works independently of the drafting estimate. A self-hoster can enable that separate, browser-local check with `SLOPCHECK_INVOLVEMENT_PROFILE` after evaluating a reference on the kinds of writing the installation serves. The [operator guide](../evaluation/drafting-estimate.md) explains the population, test data, versioned result and unavailable cases.

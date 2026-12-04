@@ -76,3 +76,9 @@ Receipts include quoted draft and source passages and the completed review. Prot
 Use the standard stdio transport. In your agent client's MCP server settings, run `node` with the absolute path to `hosting/mcp.mjs` from the installed checkout. Set `SLOPCHECK_API_URL` to the base URL of the private installation and pass `SLOPCHECK_API_TOKEN` through the client's secret or environment binding. The adapter accepts HTTPS for remote services and HTTP on loopback. It uses the [official MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
 First call **get_review_configuration**. It makes no provider call. Then use **review_article** with the same request fields as HTTP. The optional `idempotencyKey` and `expectedFingerprint` tool arguments correspond to the HTTP headers described above. An agent can inspect `structuredContent.profile`, `structuredContent.factCheck.claims` and the exact passage ranges directly. The service selected by the operator performs all review and validation.
+
+### Story scores and edit suggestions
+
+A new reading can include integer `points` from 0 to 100 on each of the five profile rows. A missing point score is `null`. The `editing` object (version `1.0`) contains `mean` and up to three `suggestions`. The mean is the sum of all five point scores divided by five. A missing score leaves the mean null. Earlier stored readings can omit these fields. Keep the quoted passage, reason and reader decision with each dimension.
+
+A suggestion identifies a paragraph and its exact quotation and offsets. A replacement supplies alternative wording. A move includes the full source and destination paragraphs and places the former immediately before the latter. A reporting question or an invitation to keep a passage changes no text. Match an edit to its original draft before applying it. Source verification and the optional drafting estimate have separate results.

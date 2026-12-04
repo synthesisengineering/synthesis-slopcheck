@@ -1,3 +1,4 @@
+import {storyAverage} from "./article-edits.mjs";
 import {changedParagraphs, changedWords, levelComparison, portableDraft} from "./comparison-core.mjs";
 import {checkedPacket, connectComparison} from "./compare-transfer.mjs";
 import {demoCases, workedJudge} from "./evaluation/library-pair.mjs";
@@ -93,14 +94,15 @@ function pairedPassage(row) {
 }
 function axisPanel(row,comparable) {
   const sections=el("div",null,"comparison-columns");
+  const hasPoints=row.left.points != null && row.right.points != null;
+  const positions=data=>hasPoints ? data.points+"/100" : data.position==null ? data.rating : data.position+"/5";
   [row.left,row.right].forEach((data,side)=>{
     const panel=el("div",null,"quote-panel");
-    panel.append(el("h3",names[side]),el("p",data.rating+(data.position==null?"":" ("+data.position+"/5)")+" · Paragraph "+data.paragraph,"caption"),
+    panel.append(el("h3",names[side]),el("p",data.rating+(data.position==null?"":" ("+positions(data)+")")+" · Paragraph "+data.paragraph,"caption"),
       quote(data.quote),el("p",data.reason));
     const advice=data.recommendation?.text || data.nextStep;
     if(advice)panel.append(el("p",advice));sections.append(panel);
   });
-  const positions=data=>data.position==null?data.rating:data.position+"/5";
   const title=row.label+" · "+positions(row.left)+" → "+positions(row.right);
   const view=fold(title,sections,comparable && row.outcome!=="tie" && row.outcome!=="unrated");
   view.classList.add("review-axis");return view;
@@ -146,12 +148,17 @@ function draw() {
   if(packets.every(p=>p.review)){
     result.append(el("h2","What the two reviews found"));
     const [a,b]=packets;
-    const same=a.review.fingerprint===b.review.fingerprint&&a.review.reviewer?.provider!=="unknown"&&
+    const same=typeof a.review.fingerprint==="string" && a.review.fingerprint===b.review.fingerprint &&
+      a.review.reviewer?.provider && a.review.reviewer.provider!=="unknown" && a.input.source?.name===b.input.source?.name &&
       a.input.assignment===b.input.assignment&&a.input.genre===b.input.genre&&a.input.source?.text===b.input.source?.text&&
       a.input.excerpt===b.input.excerpt;
     result.append(el("p",same?("The same reviewer ("+a.review.reviewer.model+") used the same five criteria for both drafts. Each row shows the earlier rating first, then the revised rating. Open a row to read both passages."):
       "Each row shows the earlier rating first, then the revised rating. The reviewers, assignments or sources differ, the reviewer is unknown, or one draft is marked as an excerpt. Open the row to read the reasons for each judgment.","caption"));
-    for(const axis of levelComparison(a.review.profile,b.review.profile))result.append(axisPanel(axis,same));
+    if (same) {
+      const before=storyAverage(a.review.profile), after=storyAverage(b.review.profile);
+      if (before != null && after != null) result.append(el("p","Story quality · "+before+"/100 → "+after+"/100"));
+    }
+    for(const axis of levelComparison(a.review.profile,b.review.profile,{points:true}))result.append(axisPanel(axis,same));
     result.append(factPanel(packets));
   } else result.append(el("p","For ratings and separate fact checks, open Review options under each draft. You can bring a saved review or ask the editor to read that version."));
   controls.open=false;status.textContent="Comparison ready.";result.focus({preventScroll:true});
@@ -160,7 +167,7 @@ find("compare-text").addEventListener("click",()=>{try{draw();result.scrollIntoV
 async function library(recorded=false) {
   const turn=++changes;
   try{
-    const judge=recorded ? (await import("./evaluation/recorded-pair.mjs")).recordedJudge : workedJudge;
+    const judge=recorded ? (await import("./evaluation/recorded-pair.mjs")).recordedJudge : row=>workedJudge(row,{pointScores:true});
     const rows=demoCases(),packets=await Promise.all(rows.map(async row=>portableDraft(row,await judge(row))));
     if(turn!==changes)return;
     packets.forEach((p,i)=>setSide(i,p));draw();status.textContent=recorded

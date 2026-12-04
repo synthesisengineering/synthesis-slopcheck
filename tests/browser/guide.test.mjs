@@ -8,7 +8,7 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { axes } from "../../article-review.mjs";
-import { libraryStory } from "../../library-reading.mjs";
+import { libraryStory, libraryTrial } from "../../library-reading.mjs";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
@@ -275,9 +275,12 @@ test("a reader can open the scoring answer directly and understand the separate 
   await page.goto(url+"/faq.html#overall-score");
   const answer = page.locator('section[aria-labelledby="overall-score"]');
   const opening = await answer.locator("p").first().innerText();
-  assert.match(opening, /five (separate )?ratings/i);
+  assert.match(opening, /five dimensions/i);
+  assert.match(opening, /divides by five/i);
+  assert.match(opening, /average needs all five/i);
   assert.doesNotMatch(opening, /our library feature|brass key/i);
-  assert.match(opening, /passage/i);
+  assert.match(await answer.innerText(), /clarity is 48/i);
+  assert.match(await answer.innerText(), /passage/i);
   await page.goto(url+"/quality-profile.html#rings");
   const levels = page.locator('section[aria-labelledby="rings"]');
   assert.doesNotMatch(await levels.innerText(), /the library feature/i);
@@ -316,13 +319,13 @@ test("the editor's full-article example opens a usable offline reading without r
   assert.ok(await chart.isVisible());
   assert.equal(await page.getByRole("checkbox", {name:"Show scale positions"}).count(), 0);
   assert.equal(await chart.locator("polygon.radar-grid").count(), 5);
-  assert.deepEqual(await chart.locator(".radar-rating").allTextContents(), ["Strong (4/5)","Strong (4/5)","Strong (4/5)","Developing (2/5)","Standout (5/5)"]);
+  assert.deepEqual(await chart.locator(".radar-rating").allTextContents(), ["Strong (82/100)","Strong (84/100)","Strong (86/100)","Developing (48/100)","Standout (94/100)"]);
   assert.match(await evidence.innerText(), /twice as many people/);
   assert.match(await evidence.locator(".quality-action").innerText(), /entries/);
   const point = chart.locator('.radar-dot[data-axis="reader-value"]');
   await point.click();
   assert.match(await evidence.locator("h4").innerText(), /Reader value/);
-  const engagement = page.getByRole("button", {name:"Engagement Standout (5/5)"});
+  const engagement = page.getByRole("button", {name:"Engagement Standout (94/100)"});
   await engagement.focus();
   await page.keyboard.press("Enter");
   assert.equal(await engagement.getAttribute("aria-pressed"), "true");
@@ -385,8 +388,8 @@ test("a writer can keep a chart passage or edit its exact words without confirmi
   const before = await factStatus.innerText();
   assert.equal(await evidence.getByRole("button",{name:"Keep this wording"}).count(),1);
   await evidence.getByRole("button",{name:"Keep this wording"}).click();
-  await page.getByRole("button",{name:"Engagement Standout (5/5)"}).click();
-  await page.getByRole("button",{name:"Clarity Developing (2/5)"}).click();
+  await page.getByRole("button",{name:"Engagement Standout (94/100)"}).click();
+  await page.getByRole("button",{name:"Clarity Developing (48/100)"}).click();
   assert.equal(await evidence.getByRole("button",{name:"Wording kept"}).getAttribute("aria-pressed"),"true");
   assert.equal(await factStatus.innerText(),before);
   await evidence.getByRole("button",{name:"Edit in draft"}).click();
@@ -688,8 +691,8 @@ test("library article shows distinct ratings and a single decision for the openi
   await page.goto(url + "/article-example.html");
   const evidence = page.getByRole("region",{name:"Passage behind the rating"});
   await evidence.waitFor();
-  const clarity = page.getByRole("button",{name:"Clarity Developing (2/5)"});
-  const strength = page.getByRole("button",{name:"Engagement Standout (5/5)"});
+  const clarity = page.getByRole("button",{name:"Clarity Developing (48/100)"});
+  const strength = page.getByRole("button",{name:"Engagement Standout (94/100)"});
   assert.equal(await clarity.getAttribute("data-band"),"developing");
   assert.equal(await strength.getAttribute("data-band"),"strong");
   const color = row => row.locator(".quality-word").evaluate(el=>getComputedStyle(el).color);
@@ -800,4 +803,104 @@ test("an unavailable browser check explains that the article was never sent", as
   assert.match(await page.locator("#review-summary").innerText(),/browser check.*before your draft was sent/i);
   assert.equal(reviews,0);
   assert.equal(await field.inputValue(),guide.input.draft);
+});
+
+test("a reporter sees the story score and first change, owns the wording, and can compare a revision", async t => {
+  const {browser,url}=await openSite(t);
+  for (const viewport of [{width:1280,height:720},{width:390,height:844}]) {
+    const page=await browser.newPage({viewport});
+    const requests=[];
+    await page.route("**/api/review",async route=>{
+      if (route.request().method() !== "POST") return route.continue();
+      requests.push(route.request().postDataJSON());
+      const reply=structuredClone(libraryTrial.reply);
+      if (requests.length===2) {
+        const clarity=reply.profile.find(row=>row.id==="clarity");
+        clarity.points=68;
+        clarity.rating="Mixed";
+        clarity.quote="The gate counted entries, including repeat visits.";
+        const engagement=reply.profile.find(row=>row.id==="engagement");
+        engagement.points=90;
+        reply.structure=undefined;
+      }
+      return route.fulfill({json:{text:JSON.stringify(reply),reviewer:{provider:"local",model:"recorded",settings:{temperature:0}}}});
+    });
+    const draft=libraryTrial.input.draft;
+    await page.goto(url);
+    const field=page.getByRole("textbox",{name:"Your draft",exact:true});
+    await field.fill(draft);
+    await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+    const desk=page.getByRole("region",{name:"Your editing plan"});
+    await desk.getByText("Story quality · 78.8/100").waitFor();
+    assert.equal(await desk.locator(".component-scores li").count(),5);
+    const first=desk.locator(".draft-edits > li").first();
+    assert.match(await first.innerText(),/twice as many people/);
+    assert.match(await first.innerText(),/12 entries in one hour/);
+    await page.waitForFunction(()=>document.activeElement?.id==="review-heading" || document.querySelector(".editor-desk")?.getBoundingClientRect().top < innerHeight);
+    const originalBox=await first.locator("blockquote").boundingBox();
+    assert.ok(originalBox.y>=-1 && originalBox.y+originalBox.height<=viewport.height,JSON.stringify({viewport,originalBox}));
+    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"editor-"+viewport.width+".png")});
+    await first.getByRole("button",{name:"Keep my draft"}).click();
+    assert.equal(await field.inputValue(),draft);
+    await first.getByRole("button",{name:"Use this wording"}).click();
+    assert.ok((await field.inputValue()).includes(libraryTrial.reply.plan[0].replacement));
+    await page.getByRole("button",{name:"Undo this change"}).click();
+    assert.equal(await field.inputValue(),draft);
+    const move=desk.locator(".draft-edits > li").last();
+    await move.locator("summary").click();
+    await move.getByRole("button",{name:"Try this move"}).click();
+    assert.equal((await field.inputValue()).split(/\n\s*\n/)[2],draft.split(/\n\s*\n/)[4]);
+    await page.getByRole("button",{name:"Undo this change"}).click();
+    await first.getByText("Try my own wording").click();
+    await first.getByLabel("Your version").fill("The gate counted entries, including repeat visits.");
+    await first.getByRole("button",{name:"Use my version"}).click();
+    assert.equal(requests.length,1);
+    await page.getByRole("button",{name:"Review this revision"}).click();
+    await desk.getByText("Previous draft 78.8/100").waitFor();
+    assert.match(await desk.innerText(),/82\/100/);
+    assert.match(await desk.locator(".component-scores").innerText(),/Clarity 68\/100\s*was 48/);
+    assert.match(await desk.locator(".component-scores").innerText(),/Engagement 90\/100\s*was 94/);
+    assert.equal(requests.length,2);
+    await page.close();
+  }
+});
+
+test("the optional drafting check runs inside its own page and leaves the writing editor alone", async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"slopcheck-origin-"));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const counts=[{human:90,model:10},{human:80,model:20},{human:50,model:50},{human:20,model:80},{human:10,model:90}];
+  const config={method:"draft-origin/1",id:"fixture",description:"Invented reference counts for a browser test.",source:"Test fixture",
+    language:"English",genre:"Report",linear:{center:Array(8).fill(0),weights:Array(8).fill(0),cuts:[-4,-3,-2,-1]},calibration:counts,test:counts};
+  const path=join(dir,"reference.json");
+  await writeFile(path,JSON.stringify(config));
+  const {browser,url}=await openSite(t,{SLOPCHECK_INVOLVEMENT_PROFILE:path});
+  const page=await browser.newPage();
+  const article="The reporter waited at the door until it opened. ".repeat(21);
+  let referenceRequests=0;
+  const posts=[];
+  page.on("request",r=>{
+    if (r.url().endsWith("involvement-profile.json")) referenceRequests++;
+    if (r.method()==="POST") posts.push(r.url());
+  });
+  await page.goto(url);
+  await page.getByRole("textbox",{name:"Your draft",exact:true}).fill(article);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).waitFor();
+  assert.equal(referenceRequests,0);
+  await page.getByText("Check possible AI drafting separately",{exact:true}).click();
+  await page.getByRole("link",{name:"optional AI-drafting estimate"}).click();
+  await page.getByText(/Reference set · Invented/).waitFor();
+  assert.equal(await page.getByLabel("Draft to compare").inputValue(),"");
+  await page.getByLabel("Draft to compare").fill(article);
+  await page.getByLabel("Which description fits the draft?").selectOption("match");
+  await page.getByRole("button",{name:"Estimate drafting origin"}).click();
+  assert.match(await page.locator("#origin-result").innerText(),/90\/100/);
+  await page.getByLabel("Which description fits the draft?").selectOption("mixed");
+  assert.equal(await page.locator("#origin-result").isVisible(),false);
+  await page.getByRole("button",{name:"Estimate drafting origin"}).click();
+  assert.match(await page.locator("#origin-result").innerText(),/cannot measure mixed drafting/);
+  assert.deepEqual(posts,[]);
+  await page.route("**/involvement-profile.json",r=>r.fulfill({contentType:"application/json",body:"null"}));
+  await page.reload();
+  await page.getByText(/This installation has no validated reference set/).waitFor();
+  assert.equal(await page.locator("#origin-form").isVisible(),false);
 });

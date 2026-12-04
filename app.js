@@ -531,6 +531,12 @@ function showWordingNotes(findings) {
 }
 
 function focusArticleReview() {
+  const desk = el.result.querySelector(".editor-desk");
+  if (desk) {
+    desk.querySelector("h3").focus({preventScroll:true});
+    desk.scrollIntoView({block:"start"});
+    return;
+  }
   const quoteBottom = el.result.querySelector(".quality-quote").getBoundingClientRect().bottom;
   const viewportHeight = window.visualViewport?.height ?? document.documentElement.clientHeight;
   const starts = [
@@ -546,7 +552,7 @@ function focusArticleReview() {
   start.scrollIntoView({block:"start"});
 }
 
-async function runAnalysis(kind) {
+async function runAnalysis(kind, prior = null) {
   abandonReview();
   if (await articleIntake.handleLink()) return;
   const draft = el.content.value;
@@ -662,12 +668,29 @@ async function runAnalysis(kind) {
         if (review.omitted) scope.push("Omitted passage notes: " + review.omitted + ".");
         $("record-scope").textContent = scope.join(" ");
       }
-      showArticle(el.result,review,el.content,()=>{
+      const sameReviewer = prior && reviewer && prior.reviewer &&
+        prior.reviewer.provider === reviewer.provider && prior.reviewer.model === reviewer.model &&
+        JSON.stringify(prior.reviewer.settings ?? {}) === JSON.stringify(reviewer.settings ?? {}) &&
+        prior.input.genre === input.genre && prior.input.assignment === input.assignment &&
+        prior.input.excerpt === input.excerpt && JSON.stringify(prior.input.source) === JSON.stringify(input.source);
+      showArticle(el.result,review,el.content,(decision)=>{
         updateDraftCount();
+        if (decision?.restored) {
+          el.summary.textContent = review.takeaway;
+          sourcedReading = review.sourceName ? review : null;
+          $("reading-record").hidden = !sourcedReading;
+          $("compare-reviewed").textContent = "Compare a revision";
+          setStatus("Original draft restored.");
+          return;
+        }
+        if (decision?.fromPlan) {
+          sourcedReading = null;
+          $("reading-record").hidden = true;
+        }
         el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
         $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
         setStatus("Edit saved to your draft.");
-      });
+      }, {previous:sameReviewer ? prior.reading : null, reviewAgain:reading => runAnalysis("writing",{reading, reviewer, input})});
       const compare = $("compare-reviewed");
       compare.textContent = "Compare a revision";
       compare.hidden = false;

@@ -53,3 +53,23 @@ Board trial notice: The branch will close at 8 p.m. on Thursdays for six weeks. 
     ],
   },
 };
+
+// An editorial example with independently assigned points for this revision.
+// The earlier saved reading above retains its original word-only judgments.
+const examplePoints = {"reader-value":82, contribution:84, specificity:86, clarity:48, engagement:94};
+export const libraryTrial = {
+  input: libraryStory.input,
+  reply: {
+    ...libraryStory.reply,
+    profile: libraryStory.reply.profile.map(row => ({...row, points:examplePoints[row.id]})),
+    plan: [
+      {kind:"replace", paragraph:2, quote:"Longer Thursday hours brought twice as many people to the library.",
+        direction:"Say what the gate counted.", reason:"One reader could enter twice, and the two counts cover different hours.",
+        replacement:"The gate logged 12 entries in one hour on April 2 and 24 in three hours on April 9. A visitor who returned counted twice."},
+      {kind:"replace", paragraph:5, quote:"An entry tells you that somebody came in. A reader who went out for dinner and came back made two entries.",
+        direction:"Keep the dinner example and cut the repeated explanation.", replacement:"A reader who returned after dinner counted twice."},
+      {kind:"move", paragraph:5, quote:"Both counts began at five and stopped when the doors shut.", beforeParagraph:3,
+        direction:"Another option is to put the gate figures just after the opening claim."},
+    ],
+  },
+};

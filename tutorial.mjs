@@ -37,7 +37,7 @@ draft.addEventListener("input", () => {
 async function openReview() {
   start.disabled = true;
   try {
-    const example = isStory ? (await import("./library-reading.mjs")).libraryStory : footbridge;
+    const example = isStory ? (await import("./library-reading.mjs")).libraryTrial : footbridge;
     // Each replay recreates the decisions and anchors from the original texts.
     const reading = await readArticle(example.input, () => JSON.stringify(example.reply));
     const restart = !workspace.hidden;
@@ -47,9 +47,9 @@ async function openReview() {
       source.textContent = example.input.source.text;
       updateStoryLength();
     }
-    showArticle(result, reading, draft, () => {
+    showArticle(result, reading, draft, decision => {
       updateStoryLength();
-      status.textContent = "Practice edit saved. Restart to explore the original reading again.";
+      status.textContent = decision?.restored ? "Original practice draft restored." : "Practice edit saved. Restart to explore the original reading again.";
     }, {expandStructure:isStory});
     workspace.hidden = false;
     start.textContent = "Restart practice review";

@@ -81,6 +81,39 @@
       "type": "integer",
       "minimum": 1
     },
+    "editing": {
+      "type":"object",
+      "properties":{
+        "version":{"const":"1.0"},
+        "mean":{"type":["number","null"],"minimum":0,"maximum":100},
+        "suggestions":{
+          "type":"array","maxItems":3,
+          "items":{
+            "type":"object",
+            "properties":{
+              "kind":{"enum":["replace","move","keep","report"]},
+              "direction":{"type":"string","minLength":1},
+              "reason":{"type":"string","minLength":1,"maxLength":360},
+              "paragraph":{"type":"integer","minimum":1},
+              "quote":{"type":"string","minLength":1},
+              "start":{"type":"integer","minimum":0},
+              "end":{"type":"integer","minimum":1},
+              "replacement":{"type":"string","minLength":1},
+              "beforeParagraph":{"type":"integer","minimum":1},
+              "sourceText":{"type":"string","minLength":1},
+              "destinationText":{"type":"string","minLength":1}
+            },
+            "required":["kind","direction","paragraph","quote","start","end"],
+            "allOf":[
+              {"if":{"properties":{"kind":{"const":"replace"}}},"then":{"required":["replacement"]}},
+              {"if":{"properties":{"kind":{"const":"move"}}},"then":{"required":["beforeParagraph","sourceText","destinationText"]}}
+            ],
+            "additionalProperties":false
+          }
+        }
+      },
+      "required":["version","mean","suggestions"],"additionalProperties":false
+    },
     "profile": {
       "type": "array",
       "minItems": 5,
@@ -320,6 +353,7 @@
             "Insufficient evidence"
           ]
         },
+        "points": {"type":["integer","null"],"minimum":0,"maximum":100},
         "position": {
           "type": [
             "integer",

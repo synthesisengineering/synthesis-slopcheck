@@ -4,11 +4,12 @@ import { Readable } from "node:stream";
 import { privateAdmissions } from "./private-usage.mjs";
 import { readInstallation, renderInstallation } from "./installation.mjs";
 import { sponsoredReview, providerSettings, maxCharacters, json, generateReading, reviewerIdentity } from "./sponsored-review.mjs";
+import { publicReference } from "../involvement.mjs";
 import { dailyLimit } from "./usage.mjs";
 
 // Serve only public UI assets. Configuration, source records and host files are private.
-const assets = new Set(["index.html","faq.html","about.html","tutorial.html","article-example.html","library-reading.mjs","quality-profile.html",
-  "style.css","learn.css","tutorial.mjs","footbridge-reading.mjs","app.js","article-review.mjs","article-view.mjs",
+const assets = new Set(["index.html","estimate.html","involvement.mjs","involvement-view.mjs","faq.html","about.html","tutorial.html","article-example.html","library-reading.mjs","quality-profile.html",
+  "style.css","learn.css","tutorial.mjs","footbridge-reading.mjs","app.js","article-review.mjs","article-edits.mjs","article-view.mjs",
   "writer-review.mjs","writer-view.mjs","providers.js","model-api.mjs","passes.js","orchestrator.js","LICENSE",
   "review-contract.mjs","compare.html","compare.mjs","compare.css","comparison-core.mjs","compare-transfer.mjs",
   "evaluation/library-pair.mjs","evaluation/recorded-pair.mjs","evaluation/recordings/library-before.json",
@@ -33,6 +34,11 @@ if (!localModel && (process.env.SLOPCHECK_HOST_ACCESS !== "private" || !settings
 }
 const admissions = await privateAdmissions(process.env);
 const installation = await readInstallation(process.env.SLOPCHECK_INSTALLATION_CONFIG);
+let originReference = null;
+if (process.env.SLOPCHECK_INVOLVEMENT_PROFILE) {
+  const ref = JSON.parse(await readFile(process.env.SLOPCHECK_INVOLVEMENT_PROFILE,"utf8"));
+  originReference=publicReference(ref);
+}
 const articleTimeout = dailyLimit(process.env.SLOPCHECK_REVIEW_TIMEOUT_MS ?? (localModel ? "300000" : "85000"));
 if (!articleTimeout || articleTimeout > 3600000) throw new Error("Set an article review timeout of 1 to 3,600,000 milliseconds.");
 const token = process.env.SLOPCHECK_API_TOKEN;
@@ -86,6 +92,9 @@ const server=createServer(async (req,res)=>{
       const body = ["GET","HEAD"].includes(req.method) ? {} : {body:Readable.toWeb(req),duplex:"half"};
       const request = new Request("http://localhost" + path,{method:req.method,headers:req.headers,...body,signal:controller.signal});
       response = await machine(request);
+    }
+    else if (path === "/involvement-profile.json" && req.method === "GET") {
+      response=json(originReference);
     }
     else if (path === "/api/review" && req.method === "GET") {
       response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout,

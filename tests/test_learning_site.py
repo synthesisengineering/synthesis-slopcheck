@@ -12,7 +12,7 @@ from scripts.prepare_pages import prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ("about.html", "tutorial.html", "article-example.html", "quality-profile.html", "faq.html", "index.html", "developers.html", "compare.html")
+PAGES = ("about.html", "tutorial.html", "article-example.html", "quality-profile.html", "faq.html", "index.html", "developers.html", "compare.html", "estimate.html")
 
 
 class PageLinks(HTMLParser):
