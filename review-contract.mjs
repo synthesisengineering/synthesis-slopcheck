@@ -2,8 +2,8 @@ import { articleInput, articleCharacterLimit, editorialInstructions, inputDigest
 import { locate, paragraphs } from "./writer-review.mjs";
 
 export const schemaVersion = "1.0";
-export const rubricVersion = "whole-article-6";
-export const reviewEngineVersion = "1.5";
+export const rubricVersion = "whole-article-7";
+export const reviewEngineVersion = "1.6";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment", "excerpt"]);
 
