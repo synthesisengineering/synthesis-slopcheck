@@ -52,9 +52,16 @@ for(const [i,name] of names.entries()) {
   const col=el("section",null,"comparison-card");
   const label=el("label",name);const area=el("textarea");area.rows=6;area.id=i?"revised-draft":"earlier-draft";label.append(area);
   editors.push(area);const hint=el("p","", "caption");hints.push(hint);
+  let replacingDraft=false;
+  area.addEventListener("beforeinput",()=>{
+    replacingDraft=area.selectionStart===0 && area.selectionEnd===area.value.length;
+  });
   area.addEventListener("input",()=>{
     changes++;
-    const old=slots[i];slots[i]=area.value.trim()?portableDraft({...old?.input,draft:area.value},null):null;
+    const input={...slots[i]?.input,draft:area.value};
+    if(replacingDraft) delete input.coverage;
+    replacingDraft=false;
+    slots[i]=area.value.trim()?portableDraft(input,null):null;
     hint.textContent=area.value.trim()?area.value.trim().split(/\s+/u).length+" words":"";
     result.replaceChildren();status.textContent="Choose Compare passages to update the comparison.";
   });
@@ -151,9 +158,9 @@ function draw() {
     const same=typeof a.review.fingerprint==="string" && a.review.fingerprint===b.review.fingerprint &&
       a.review.reviewer?.provider && a.review.reviewer.provider!=="unknown" && a.input.source?.name===b.input.source?.name &&
       a.input.assignment===b.input.assignment&&a.input.genre===b.input.genre&&a.input.source?.text===b.input.source?.text&&
-      a.input.excerpt===b.input.excerpt;
+      a.input.excerpt===b.input.excerpt && JSON.stringify(a.input.coverage)===JSON.stringify(b.input.coverage);
     result.append(el("p",same?("The same reviewer ("+a.review.reviewer.model+") used the same five criteria for both drafts. Each row shows the earlier rating first, then the revised rating. Open a row to read both passages."):
-      "Each row shows the earlier rating first, then the revised rating. The reviewers, assignments or sources differ, the reviewer is unknown, or one draft is marked as an excerpt. Open the row to read the reasons for each judgment.","caption"));
+      "Each row shows the earlier rating first, then the revised rating. The reviews may differ in reviewer, assignment, reporting source, page material or excerpt status. Open the row to read the reasons for each judgment.","caption"));
     if (same) {
       const before=storyAverage(a.review.profile), after=storyAverage(b.review.profile);
       if (before != null && after != null) result.append(el("p","Story quality · "+before+"/100 → "+after+"/100"));

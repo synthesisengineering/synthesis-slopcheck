@@ -1,6 +1,7 @@
 import { genreGuides, ratingDecision, ratings } from "./article-review.mjs";
 import { currentFinding, paragraphs } from "./writer-review.mjs";
 import { findingNote, passageNote, showWritingNotes, sourceReason } from "./writer-view.mjs";
+import {materialPanel} from "./material-view.mjs";
 import { applySuggestion } from "./article-edits.mjs";
 
 function el(tag, text, name) {
@@ -380,7 +381,10 @@ function editorDesk(reading, textarea, onChange, showAxis, previous) {
   const remaining = el("section", null, "more-open-claims");
   body.append(actions);
   actions.append(remaining);
-  box.append(summary, firstRead, body);
+  const material = materialPanel(reading.coverage,textarea.value,reading.sourceName);
+  box.append(summary, firstRead);
+  if (material) box.append(material);
+  box.append(body);
   if (!changes.length) return box;
   actions.append(el("h3", "Edits to try"));
   const list = el("ul", null, "draft-edits");

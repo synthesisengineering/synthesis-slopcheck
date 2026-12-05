@@ -1,0 +1,69 @@
+export const limits = Object.freeze({items:32, label:160, near:140, text:800});
+export const components = Object.freeze({
+  video:["Video","Playback and on-screen details need a separate check."],
+  audio:["Audio","The recording needs a separate listen."],
+  image:["Image","The review can read its description or caption. Check the picture itself."],
+  table:["Table","Check the original layout, units and any rows beyond the excerpt."],
+  poll:["Poll","Only printed choices and totals can be read. Voting and live results need a separate check."],
+  quiz:["Quiz","Check the answer key and what readers see after answering."],
+  game:["Game","Play and scoring need a separate check."],
+  tool:["Toolkit","Open the tool to check its contents and how it works."],
+  graphic:["Graphic","Check the visual relationships and any values revealed by interaction."],
+  interactive:["Interactive","Open the component on the published page to check how it works."]
+});
+
+export function checkedCoverage(value) {
+  if (value == null) return undefined;
+  const invalid = () => { throw new TypeError("Invalid list of components from the published page."); };
+  if (!Array.isArray(value.components) || !value.components.length || value.components.length > limits.items ||
+      !Number.isSafeInteger(value.additional) || value.additional < 0 || value.additional > 45000 ||
+      Object.keys(value).some(key => key !== "components" && key !== "additional")) invalid();
+  return {components:value.components.map(item => {
+    if (!item || typeof item.kind !== "string" || !Object.hasOwn(components,item.kind) || typeof item.clipped !== "boolean" ||
+        Object.keys(item).some(key => !["kind","label","near","text","clipped"].includes(key))) invalid();
+    for (const key of ["label","near","text"]) {
+      if (typeof item[key] !== "string" || item[key].length > limits[key]) invalid();
+    }
+    return {kind:item.kind,label:item.label,near:item.near,text:item.text,clipped:item.clipped};
+  }), additional:value.additional};
+}
+
+export function coverageLength(coverage) {
+  return coverage?.components.reduce((n,item)=>n + item.label.length + item.text.length + item.near.length,0) ?? 0;
+}
+
+const cue = /\b(?:this|our|the|accompanying|embedded|following|linked)\s+(?:(?:reader|interactive|data|online|video|photo)\s+)?(poll|survey|quiz|game|calculator|toolkit|chart|map|graphic|video|audio|recording|photo|image|table)\b/i;
+const cueKinds = {survey:"poll", calculator:"tool", toolkit:"tool", chart:"graphic", map:"graphic", recording:"audio", photo:"image"};
+const categoryCue = /\b(?:below|above|alongside|accompanying|embedded|linked|shows?|illustrates?|displays?|reports?|results?|votes?|choose|click|watch|listen|play|explore|according to)\b/i;
+
+export function componentReference(words, coverage) {
+  const match = cue.exec(words);
+  if (!match || !categoryCue.test(words)) return undefined;
+  const name = match[1].toLowerCase();
+  if (name === "game" && !/\b(?:below|above|interactive|embedded|click|on.screen)\b/i.test(words)) return undefined;
+  const kind = cueKinds[name] ?? name;
+  const pointsToComponent = /\b(?:below|above|alongside|accompanying|embedded|linked|click|watch|listen|play|explore)\b/i.test(words);
+  if (!pointsToComponent && !coverage?.components.some(item=>item.kind===kind && item.near && words.includes(item.near))) return undefined;
+  return kind;
+}
+
+export function passageScope(words, coverage, quote = words) {
+  // A single paragraph can give a poll result and an unrelated meeting time.
+  const index = words.indexOf(quote);
+  if (index < 0) return undefined;
+  const before = words.slice(0,index).split(/[.!?](?:[”’"']*)\s+/u).at(-1);
+  const after = words.slice(index+quote.length).split(/[.!?](?:[”’"']*)\s+/u)[0];
+  const kind = componentReference(before + quote + after,coverage) ||
+    (quote===words ? componentReference(words,coverage) : undefined);
+  if (!kind) return undefined;
+  const available = coverage?.components.filter(item => item.kind === kind) ?? [];
+  const matches = available.filter(item => item.near && (words.includes(item.near) || item.near.includes(words.trim())));
+  const related = matches.length === 1 ? matches[0] : available.length === 1 ? available[0] : null;
+  const name = components[kind][0];
+  if (!related) return available.length
+    ? name + ": check which item this passage refers to on the published page. " + components[kind][1]
+    : name + ": the submitted words refer to material the reviewer could not inspect directly. " + components[kind][1];
+  const availableText = related.text ? "The preview includes text from this " + name.toLowerCase() + "." :
+    related.label ? "Only its label was available." : "No readable description was available.";
+  return [name + (related.label ? " · " + related.label + "." : "."),availableText,components[kind][1]].join(" ");
+}

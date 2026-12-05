@@ -21,7 +21,7 @@ export function findingNote(item, describe) {
   panel.append(element("summary", "Copy finding"));
   panel.addEventListener("toggle", () => {
     if (!panel.open) return;
-    const original = describe().filter(Boolean).join("\n\n");
+    const original = [...describe(),item.componentScope].filter(Boolean).join("\n\n");
     let draft = noteDrafts.get(item);
     if (draft?.original !== original) {
       draft = {original, text:original, comment:""};
@@ -80,6 +80,11 @@ export function findingNote(item, describe) {
     panel.replaceChildren(panel.firstElementChild, ...fields, commentLabel, copy, status, manual);
     changed();
   });
+  if (item.componentScope) {
+    const group = document.createDocumentFragment();
+    group.append(element("p",item.componentScope,"component-scope"),panel);
+    return group;
+  }
   return panel;
 }
 

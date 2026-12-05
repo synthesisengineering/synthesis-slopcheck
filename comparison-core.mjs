@@ -1,4 +1,5 @@
 import {axes, ratings} from "./article-review.mjs";
+import {checkedCoverage} from "./article-coverage.mjs";
 import {pointValue, storyAverage} from "./article-edits.mjs";
 import {paragraphs} from "./writer-review.mjs";
 
@@ -17,6 +18,7 @@ export function portableDraft(input, review) {
   if (!input || typeof input.draft !== "string" || !input.draft.trim()) throw new Error("Supply the original draft text.");
   const article = {draft:input.draft, genre:input.genre || "Auto"};
   if (input.excerpt === true) article.excerpt = true;
+  if (input.coverage) article.coverage = checkedCoverage(input.coverage);
   if (input.assignment) article.assignment = input.assignment;
   if (input.source) {
     if (typeof input.source.name !== "string" || typeof input.source.text !== "string") throw new Error("The source needs a name and text.");

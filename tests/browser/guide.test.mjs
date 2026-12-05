@@ -1112,3 +1112,75 @@ test("the optional drafting check runs inside its own page and leaves the writin
   await page.getByText(/This installation has no validated reference set/).waitFor();
   assert.equal(await page.locator("#origin-form").isVisible(),false);
 });
+test("a bookmark returns to its installation and carries a poll from preview to a copied finding", async t => {
+  const {browser,url} = await openSite(t);
+  const {pollStory,pollReport,pollClaim} = await import("../interactive-feature.mjs");
+  const {extractArticle} = await import("../../article-input/extract.mjs");
+  const {sponsoredReview} = await import("../../hosting/sponsored-review.mjs");
+  const publisher="https://news.example.org/last-bus", install="https://desk.example.org/editor/openai/";
+  const context=await browser.newContext({permissions:["clipboard-read","clipboard-write"]});
+  const preview=extractArticle(pollStory,publisher);
+  let reviews=0,imports=0;
+  await context.route(install+"**",async route=>{
+    const dest=new URL(route.request().url());
+    const path=dest.pathname.slice(new URL(install).pathname.length);
+    if (path==="api/import") {
+      imports++; assert.equal(route.request().postDataJSON().url,publisher);
+      return route.fulfill({json:preview});
+    }
+    if (path==="api/review" && route.request().method()==="POST") {
+      reviews++;
+      const input=route.request().postDataJSON();
+      assert.equal(input.source.name,pollReport.name);
+      const response=await sponsoredReview(new Request("https://desk.example/api/review",{method:"POST",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}),{reserve:async()=>true,generate:async job=>{
+        const data=JSON.parse(job.userPrompt);
+        assert.doesNotMatch(data.publishedPage.components[0].text,/30 of 50/);
+        assert.equal(data.source.paragraphs[0].text,pollReport.text);
+        return JSON.stringify({genre:"Report",profile:axes.map(({id})=>({id,rating:"Strong",paragraph:3,
+          quote:pollClaim,reason:"The passage names the winning service."})),findings:[],facts:[{kind:"supported",
+          paragraph:3,quote:pollClaim,reason:"The recorded count supports the proportion.",
+          evidence:{paragraph:1,quote:"30 of 50 votes (60 percent)"}}]});
+      }});
+      return route.fulfill({status:response.status,json:await response.json()});
+    }
+    const upstream=await fetch(new URL(path+dest.search,url+"/"));
+    return route.fulfill({status:upstream.status,contentType:upstream.headers.get("content-type")||"text/plain",body:Buffer.from(await upstream.arrayBuffer())});
+  });
+  await context.route(publisher,route=>route.fulfill({contentType:"text/html",body:pollStory}));
+  const original=await context.newPage();
+  await original.goto(install+"?from=compare");
+  const saved=await original.locator(".bookmarklet").getAttribute("href");
+  assert.ok(saved.startsWith("javascript:"));
+  const page=await context.newPage();
+  await page.goto(publisher);
+  await page.evaluate(href=>{const link=document.createElement("a");link.textContent="My saved bookmark";link.href=href;document.body.append(link);},saved);
+  const opened=page.waitForEvent("popup");
+  await page.getByRole("link",{name:"My saved bookmark"}).click();
+  const editor=await opened;
+  const draft=editor.getByRole("textbox",{name:"Your draft",exact:true});
+  await editor.waitForFunction(expected=>document.querySelector("#content")?.value===expected,publisher);
+  assert.equal(editor.url(),install);
+  assert.equal(imports,0); assert.equal(reviews,0);
+  await editor.getByRole("button",{name:"Preview article",exact:true}).click();
+  const inventory = editor.locator("#import-material");
+  await inventory.getByText(/Which service would you use/).first().waitFor();
+  assert.match(await inventory.innerText(),/Near paragraph 3/);
+  assert.equal(imports,1); assert.equal(reviews,0);
+  await editor.getByLabel("Passage from the record").fill(pollReport.text);
+  await editor.getByLabel("Name of the record").fill(pollReport.name);
+  assert.match(await inventory.innerText(),/Separate reporting record: April 13 results sheet/);
+  await editor.getByRole("button",{name:"Review my draft",exact:true}).click();
+  const desk=editor.getByRole("region",{name:"Your editing plan"});
+  await desk.locator(".page-material").waitFor();
+  assert.equal(reviews,1);
+  const finding=desk.locator(".review-check .finding-note").first();
+  await finding.locator("summary").click();
+  await finding.getByLabel("Your comment (optional)").fill("Check the closing count with the desk.");
+  await finding.getByRole("button",{name:"Copy note",exact:true}).click();
+  const copied=await editor.evaluate(()=>navigator.clipboard.readText());
+  assert.match(copied,/Voting and live results/);assert.match(copied,/closing count with the desk/);
+  await draft.fill("A different article with its own reporting.");
+  assert.equal(await inventory.innerText(),"");
+  await context.close();
+});

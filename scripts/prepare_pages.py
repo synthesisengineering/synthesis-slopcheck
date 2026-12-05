@@ -13,7 +13,7 @@ PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mj
           "article-review.mjs", "article-edits.mjs", "model-api.mjs", "developers.html", "compare.html", "compare.css", "compare.mjs",
           "comparison-core.mjs", "compare-transfer.mjs", "review-contract.mjs", "evaluation/library-pair.mjs",
           "evaluation/recorded-pair.mjs", "evaluation/recordings/library-before.json", "evaluation/recordings/library-after.json",
-          "draft-intake.mjs", "page-capture.mjs")
+          "draft-intake.mjs", "page-capture.mjs", "article-coverage.mjs", "material-view.mjs")
 
 
 def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public", installation_config=None, involvement_profile=None):
@@ -50,14 +50,14 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
         target = "/" if page.name == "index.html" else "/" + page.stem
         rewrites.append(f"/{page.name} {target} 200")
     (public / "_redirects").write_text("\n".join(rewrites) + "\n")
-    for name in ("writer-review.mjs", "article-review.mjs", "article-edits.mjs", "model-api.mjs", "game-listings.mjs"):
+    for name in ("writer-review.mjs", "article-review.mjs", "article-edits.mjs", "model-api.mjs", "game-listings.mjs", "article-coverage.mjs"):
         shutil.copyfile(ROOT / name, out / name)
     shutil.copytree(ROOT / "functions", out / "functions")
     # Only the public-page reader and its pinned dependencies belong in Pages.
     # The machine API, provider credentials and bulk runner belong to the installing organization.
     reader = out / "article-input"
     reader.mkdir()
-    for name in ("package.json", "package-lock.json", "extract.mjs", "errors.mjs", "import.mjs"):
+    for name in ("package.json", "package-lock.json", "extract.mjs", "components.mjs", "errors.mjs", "import.mjs"):
         shutil.copyfile(ROOT / "article-input" / name, reader / name)
     (out / "hosting").mkdir()
     for name in ("sponsored-review.mjs", "usage.mjs"):

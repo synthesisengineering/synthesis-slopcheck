@@ -1,9 +1,71 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "SlopCheck article review request",
-  "description": "Keep generator identity outside the assignment and draft. Draft, source and assignment together are limited to 48,000 UTF-16 code units.",
+  "description": "Keep generator identity outside the assignment and draft. Draft, source, assignment and page material together are limited to 48,000 UTF-16 code units.",
   "type": "object",
   "properties": {
+    "coverage": {
+      "type": "object",
+      "required": [
+        "components",
+        "additional"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "components": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "kind",
+              "label",
+              "near",
+              "text",
+              "clipped"
+            ],
+            "properties": {
+              "kind": {
+                "enum": [
+                  "video",
+                  "audio",
+                  "image",
+                  "table",
+                  "poll",
+                  "quiz",
+                  "game",
+                  "tool",
+                  "graphic",
+                  "interactive"
+                ]
+              },
+              "label": {
+                "type": "string",
+                "maxLength": 160
+              },
+              "near": {
+                "type": "string",
+                "maxLength": 140
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 800
+              },
+              "clipped": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "additional": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 45000
+        }
+      }
+    },
     "draftId": {
       "type": "string",
       "minLength": 1,

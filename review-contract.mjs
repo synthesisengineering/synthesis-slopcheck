@@ -1,11 +1,11 @@
-import { articleInput, articleCharacterLimit, editorialInstructions, inputDigest, ratingDecision, ratings, sha256 } from "./article-review.mjs";
+import { articleInput, articleCharacterLimit, articleSize, editorialInstructions, inputDigest, ratingDecision, ratings, sha256 } from "./article-review.mjs";
 import { locate, paragraphs } from "./writer-review.mjs";
 
 export const schemaVersion = "1.0";
-export const rubricVersion = "whole-article-7";
-export const reviewEngineVersion = "1.6";
+export const rubricVersion = "whole-article-8";
+export const reviewEngineVersion = "1.7";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
-const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment", "excerpt"]);
+const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment", "excerpt", "coverage"]);
 
 export function reviewInput(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
@@ -18,9 +18,7 @@ export function reviewInput(raw) {
     throw new TypeError("Supply a source with a name and text.");
   }
   const article = articleInput(raw);
-  const characters = article.draft.length + (article.source?.text.length ?? 0)
-    + (article.source?.name.length ?? 0) + (article.assignment?.length ?? 0);
-  if (characters > articleCharacterLimit) throw new RangeError("The draft, assignment and source exceed 48,000 UTF-16 code units.");
+  if (articleSize(article) > articleCharacterLimit) throw new RangeError("The draft, assignment, page material and source exceed 48,000 UTF-16 code units.");
   return { draftId: raw.draftId, ...article };
 }
 
@@ -55,7 +53,8 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   const profile = reading.profile.map(row => {
     const rank = ratings.indexOf(row.rating);
     return { id: row.id, label: row.label, rating: row.rating, position: rank < 0 ? null : rank + 1, points:row.points ?? null,
-      ...draftPassage(row), reason: row.reason, nextStep: row.nextStep, recommendation:ratingDecision(row) };
+      ...draftPassage(row), reason: row.reason, nextStep: row.nextStep, recommendation:ratingDecision(row),
+      ...(row.componentScope ? {componentScope:row.componentScope} : {}) };
   });
   const claims = reading.facts.map(note => {
     let evidence = null;
@@ -65,6 +64,7 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
       evidence = { name: input.source.name, paragraph: note.evidence.paragraph, ...anchored };
     }
     return { ...draftPassage(note), kind: note.kind, reason: note.reason, evidence,
+      ...(note.componentScope ? {componentScope:note.componentScope} : {}),
       ...(note.game ? {game:note.game} : {}),
       proposal: note.proposal ?? null, sourceMatch: note.sourceMatch ?? null,
       speaker: note.speaker ?? null, independentClaim: note.independentClaim === true };
@@ -74,6 +74,7 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
     incomplete, sourceName: input.source?.name ?? null, claims };
   const findings = reading.findings.filter(note => note.kind === "editorial").map(note => ({
     ...draftPassage(note), reason: note.reason, nextStep: note.revision ?? null,
+    ...(note.componentScope ? {componentScope:note.componentScope} : {}),
     ...(note.category ? {category:note.category} : {}),
   }));
   const structure = reading.structure ? { reason: reading.structure.reason,
@@ -84,5 +85,6 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   if (reading.inputHash !== inputHash) throw new Error("This reading belongs to a different draft, assignment or source.");
   return { ...meta, draftId: input.draftId, inputHash, draftHash, genre: reading.genre,
     paragraphCount: reading.paragraphCount, profile, factCheck, findings, structure,
+    ...(input.coverage ? {coverage:input.coverage} : {}),
     editing:{version:"1.0", mean:reading.average ?? null, suggestions:reading.plan ?? []} };
 }
