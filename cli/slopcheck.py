@@ -320,6 +320,84 @@ def rating_points(rating, points):
     return None
 
 
+# Match explicit requests to add a factual cause to English prose. Merely joining
+# two paragraphs, or asking a reporter to investigate a possibility, is a different edit.
+CAUSE_VERBS = r"(?:caused|causes|prompted|triggered|forced|necessitated|required|led to|resulted in)"
+LINK_EDIT = re.compile(r"\b(?:link|connect|tie)\s+(.+?)\s+(?:(?:directly|explicitly)\s+)?(?:to|with)\s+(.+)", re.I)
+ASSERT_CAUSE_EDIT = re.compile(
+    r"\b(?:state|say|write|explain|show|add|clarify|spell out|make clear)\s+"
+    r"(?:that|how|why)\s+(.+?)\s+" + CAUSE_VERBS + r"\s+(.+)", re.I)
+NAME_CAUSE_EDIT = re.compile(r"\b(?:identify|describe|name|present)\s+(.+?)\s+as the (?:cause of|reason for)\s+(.+)", re.I)
+EVIDENCE_CONDITION = re.compile(
+    r"\bif (?:so|it did|they did)\b|\b(?:if|when|once|after|unless|provided)\b[^,;.!?]*\b"
+    r"(?:confirm\w*|verif\w*|establish\w*|support\w*|document\w*|"
+    r"show(?:s|n)?|attribute\w*|warrant\w*|says?|on the record)\b", re.I)
+UNCERTAIN_CAUSE = re.compile(
+    r"\?|\b(?:if|whether|could|might|may|possibly|perhaps|not|never|no|unconfirmed|unclear|"
+    r"disput\w*|doubt\w*|den(?:y|ies|ied)|speculat\w*|question\w*)\b", re.I)
+
+
+def proposed_cause(sentence):
+    """Return the directive and its two events only when the edit explicitly links them as cause and effect."""
+    if sentence.endswith("?") or EVIDENCE_CONDITION.search(sentence):
+        return None
+    link = LINK_EDIT.search(sentence)
+    if link:
+        cause, effect = link.groups()
+        marker = re.match(r"(?:the )?(?:need for|necessity of|reason for)\s+", effect, re.I)
+        purpose = re.search(r"\s+to (?:create|establish|show|make|draw)\s+(?:a |the |their )?"
+                            r"(?:causal|cause-and-effect)\s+(?:link|connection|relationship)\b", effect, re.I)
+        if not (marker or purpose):
+            return None
+        cause = re.sub(r"^(?:the )?(?:observation|description) of\s+", "", cause, flags=re.I)
+        effect = effect[marker.end() if marker else 0:purpose.start() if purpose else None]
+        # The stated purpose of the edit is not part of the underlying event.
+        effect = re.split(r"\s+to (?:create|improve|establish)\s+", effect, flags=re.I)[0]
+        directive = link
+    else:
+        directive = ASSERT_CAUSE_EDIT.search(sentence) or NAME_CAUSE_EDIT.search(sentence)
+        if not directive:
+            return None
+        cause, effect = directive.groups()
+        if re.search(r"\b(?:could|might|may|would|not|never)\b", cause, re.I):
+            return None
+        passive = re.search(r"\s+(?:was|were|is|are)$", cause, re.I)
+        if passive and effect.lower().startswith("by "):
+            cause, effect = effect[3:], cause[:passive.start()]
+    prefix = sentence[:directive.start()].strip()
+    if prefix and not prefix.endswith((",", ":")):
+        return None
+    return prefix, cause.rstrip(".;! "), effect.rstrip(".;! ")
+
+
+def draft_states_cause(cause, effect, paragraphs):
+    """Accept an explicit affirmative attribution for this same pair in either grammatical order."""
+    def noun_phrase(text):
+        return r"(?:the |an? )?" + re.escape(re.sub(r"^(?:the|a|an)\s+", "", text, flags=re.I))
+
+    left, right = noun_phrase(cause), noun_phrase(effect)
+    relation = re.compile(r"\b(?:" + left + r"\s+(?:had )?" + CAUSE_VERBS + r"\s+" + right +
+                          r"|" + right + r"\s+(?:was|were|is|are)\s+(?:caused by|prompted by|triggered by|"
+                          r"due to|the result of)\s+" + left + r")\b", re.I)
+    return any(relation.search(sentence) and not UNCERTAIN_CAUSE.search(sentence)
+               for paragraph in paragraphs for sentence in re.split(r"(?<=[.!?;])\s+", paragraph))
+
+
+def ground_causal_edits(advice, paragraphs):
+    sentences = re.split(r"(?<=[.!?;])\s+", advice)
+    for index, sentence in enumerate(sentences):
+        proposal = proposed_cause(sentence)
+        if not proposal:
+            continue
+        prefix, cause, effect = proposal
+        if draft_states_cause(cause, effect, paragraphs):
+            continue
+        question = (f"What reporting connects {cause} to {effect}? Ask a firsthand source or check a record "
+                    "that explains the cause. Until then, report the two events separately.")
+        sentences[index] = (prefix + " check the reporting first. " if prefix else "") + question
+    return " ".join(sentences)
+
+
 # The same explicit English publication claims open a question in the browser reviewer.
 PRIORITY_CUE = re.compile(
     r"\b(?:the\s+first\s+(?:published|public|independent|known|news)\s+(?:account|report|coverage)\s+(?:of|on|about)\b"
@@ -383,6 +461,7 @@ def quality_report(raw, paragraphs):
     passages = []
     overview = []
     scored = {}
+    genre = single_line(reply, "genre").casefold()
     for axis_id, (label, _) in AXES.items():
         row = rows[axis_id]
         rating = rating_names.get(single_line(row, "rating").casefold())
@@ -393,6 +472,12 @@ def quality_report(raw, paragraphs):
         decision = single_line(row, "decision").capitalize()
         if not reason or not action or decision not in ("Keep", "Revise", "Check"):
             raise ValueError(f"The {label} reading is missing a reason or editorial decision.")
+        alternative = single_line(row, "alternative")
+        if genre != "fiction or satire":
+            grounded = ground_causal_edits(action, paragraphs)
+            if grounded != action:
+                decision, action = "Check", grounded
+            alternative = ground_causal_edits(alternative, paragraphs)
         points = rating_points(rating, row.get("points"))
         if points is None:
             heading = rating
@@ -406,7 +491,6 @@ def quality_report(raw, paragraphs):
             passages.append(f"**{decision}.** {reason}")
         else:
             passages.extend([reason, "", f"**{decision}.** {action}"])
-        alternative = single_line(row, "alternative")
         if alternative:
             passages.extend(["", f"**Depending on the assignment.** {alternative}"])
 
@@ -437,7 +521,7 @@ def quality_report(raw, paragraphs):
                 incomplete = True
                 continue
             checked.append({"paragraph":fact["paragraph"], "quote":quote, "check":single_line(fact, "check")})
-    checked = publication_checks(paragraphs, rows, single_line(reply, "genre").casefold(), checked)
+    checked = publication_checks(paragraphs, rows, genre, checked)
     for fact in checked:
         lines.extend(["", f"Paragraph {fact['paragraph']}", quoted_passage(fact["quote"]), "", fact["check"]])
     if not checked and not incomplete:

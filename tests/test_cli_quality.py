@@ -77,6 +77,82 @@ class QualityReview(unittest.TestCase):
         self.assertIn("attribution", requests[0]["messages"][0]["content"].lower())
         self.assertIn("whether the reporting establishes a cause", requests[0]["messages"][0]["content"])
 
+    def test_reporter_checks_a_new_cause_before_editing_the_observed_passage(self):
+        action = ("Connect the observation of the loose board to the necessity of the Tuesday closure "
+                  "to create a causal link.")
+        reference = "The loose board caused the Tuesday closure"
+        for followup in (
+            "The bridge will close on Tuesday.",
+            "The inspector saw the loose board, but a gas leak caused the Tuesday closure.",
+            f"The inspector disputed the claim that {reference.lower()}.",
+            f"Did {reference.lower().replace('caused', 'cause')}?",
+        ):
+            with self.subTest(followup=followup):
+                payload = reading()
+                row = payload["profile"][0]
+                row.update(quote="lifted a loose board", rating="Developing", points=52,
+                           decision="Revise", nextStep=action)
+                draft = "A carpenter lifted a loose board with two fingers.\n\n" + followup
+                status, report, err, _ = self.submit(payload, draft=draft)
+                self.assertEqual(status, 0, err)
+                passage = report.partition("### Engagement")[2].partition("## Claims to check")[0]
+                self.assertIn("> lifted a loose board", passage)
+                self.assertIn("**Check.** What reporting connects the loose board to the Tuesday closure?", passage)
+                self.assertNotIn(action, passage)
+                self.assertIn("Story quality · 76/100", report)
+                self.assertIn("Lowest score · Engagement (52/100)", report)
+
+    def test_causal_assignment_option_keeps_the_other_option_and_the_main_edit(self):
+        payload = reading()
+        row = payload["profile"][0]
+        main = "For a service brief, lead with the reopening time."
+        option = "For a feature, state that a parts shortage caused the delay."
+        other = "For a notice on the door, keep the two-sentence schedule."
+        row.update(decision="Revise", nextStep=main, alternative=option + " " + other)
+        status, report, err, _ = self.submit(payload)
+        self.assertEqual(status, 0, err)
+        self.assertIn("**Revise.** " + main, report)
+        self.assertNotIn(option, report)
+        self.assertIn("For a feature,", report)
+        self.assertIn("What reporting connects a parts shortage to the delay?", report)
+        self.assertIn(other, report)
+
+    def test_attribution_requests_distinguish_a_proposed_reason_from_a_reported_one(self):
+        action = "Identify a parts shortage as the cause of the delay."
+        for extra, expected in [
+            ("", "**Check.** What reporting connects a parts shortage to the delay?"),
+            ("The maintenance log says the delay was due to a parts shortage.", "**Revise.** " + action),
+        ]:
+            with self.subTest(extra=extra):
+                payload = reading()
+                payload["profile"][0].update(decision="Revise", nextStep=action)
+                status, report, err, _ = self.submit(payload, draft=DRAFT + " " + extra)
+                self.assertEqual(status, 0, err)
+                self.assertIn(expected, report)
+
+    def test_reporting_questions_documented_causes_and_narrative_edits_stay_as_written(self):
+        link = "Connect the loose board to the necessity of the Tuesday closure."
+        for action, extra, genre in (
+            ("Ask the engineer whether the loose board prompted the Tuesday closure.", "", "Report"),
+            ("If the closure notice confirms it, state that the loose board caused the Tuesday closure.", "", "Report"),
+            ("Explain how the loose board caused the Tuesday closure only if the inspector confirms it.", "", "Report"),
+            ("Ask the engineer whether the board prompted the closure. If so, explain how the loose board caused the closure.", "", "Report"),
+            ("Explain how a parts shortage might have caused the delay, and label that as a possibility.", "", "Report"),
+            ("Do not state that the loose board caused the Tuesday closure.", "", "Report"),
+            ("Connect the observation to the next paragraph with a shorter transition.", "", "Report"),
+            ("Attribute the closure announcement to the engineer who signed it.", "", "Report"),
+            (link, "The engineer said the loose board caused the Tuesday closure.", "Report"),
+            (link, "The Tuesday closure was prompted by the loose board, according to the engineer.", "Report"),
+            (link, "", "Fiction or satire"),
+        ):
+            with self.subTest(action=action, extra=extra, genre=genre):
+                payload = reading()
+                payload["genre"] = genre
+                payload["profile"][0].update(decision="Revise", nextStep=action)
+                status, report, err, _ = self.submit(payload, draft=DRAFT + " " + extra)
+                self.assertEqual(status, 0, err)
+                self.assertIn("**Revise.** " + action, report)
+
     def test_a_keep_decision_without_an_extra_edit_preserves_the_passage_and_its_reason(self):
         payload=reading()
         payload["profile"][-1]["nextStep"]="None."
