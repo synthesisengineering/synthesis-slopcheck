@@ -1,4 +1,4 @@
-import { readArticle } from "./article-review.mjs";
+import { readArticle, articleSize } from "./article-review.mjs";
 import { showArticle } from "./article-view.mjs";
 import { setupArticleIntake, isArticleLink } from "./draft-intake.mjs";
 import { installPageCapture } from "./page-capture.mjs";
@@ -194,6 +194,7 @@ function init() {
     el.content.value = input.draft;
     el.content.dispatchEvent(new Event("input",{bubbles:true}));
     if (input.excerpt) articleIntake.markSelection();
+    if (input.coverage) articleIntake.showCoverage(input.coverage);
     $("article-genre").value = input.genre || "Auto";
     $("source-name").value = input.source?.name || "";
     $("source-text").value = input.source?.text || "";
@@ -576,9 +577,10 @@ async function runAnalysis(kind, prior = null) {
 
   const audience = $("reader-assignment").value;
   const assignment = kind === "writing" && audience.trim() ? audience : "";
-  const inputLength = draft.length + sourceText.length + (sourceText ? sourceName.length : 0) + assignment.length;
+  const coverage = kind === "writing" ? articleIntake.coverage : undefined;
+  const inputLength = articleSize({draft, source:sourceText ? {text:sourceText,name:sourceName} : null, assignment, coverage});
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
-    const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, audience note and source. Try a shorter source or use a provider key under Review options for a longer draft. If you submit an excerpt, the ratings apply only to that text.";
+    const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, imported page material, audience note and source. Try a shorter source or use a provider key under Review options for a longer draft. If you submit an excerpt, the ratings apply only to that text.";
     setStatus(notice, true);
     el.content.focus();
     return;
@@ -599,6 +601,7 @@ async function runAnalysis(kind, prior = null) {
       setStatus("Reading your draft…");
       const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
       if (articleIntake.isExcerpt) input.excerpt = true;
+      if (coverage) input.coverage = coverage;
       if (assignment) input.assignment = assignment;
       let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
       const review = await readArticle(input, async request => {
@@ -655,7 +658,8 @@ async function runAnalysis(kind, prior = null) {
         prior.reviewer.provider === reviewer.provider && prior.reviewer.model === reviewer.model &&
         JSON.stringify(prior.reviewer.settings ?? {}) === JSON.stringify(reviewer.settings ?? {}) &&
         prior.input.genre === input.genre && prior.input.assignment === input.assignment &&
-        prior.input.excerpt === input.excerpt && JSON.stringify(prior.input.source) === JSON.stringify(input.source);
+        prior.input.excerpt === input.excerpt && JSON.stringify(prior.input.source) === JSON.stringify(input.source) &&
+        JSON.stringify(prior.input.coverage) === JSON.stringify(input.coverage);
       showArticle(el.result,review,el.content,(decision)=>{
         updateDraftCount();
         if (decision?.restored) {

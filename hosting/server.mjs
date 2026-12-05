@@ -13,7 +13,7 @@ const assets = new Set(["index.html","estimate.html","involvement.mjs","involvem
   "writer-review.mjs","writer-view.mjs","game-listings.mjs","providers.js","model-api.mjs","passes.js","orchestrator.js","LICENSE",
   "review-contract.mjs","compare.html","compare.mjs","compare.css","comparison-core.mjs","compare-transfer.mjs",
   "evaluation/library-pair.mjs","evaluation/recorded-pair.mjs","evaluation/recordings/library-before.json",
-  "evaluation/recordings/library-after.json","developers.html","draft-intake.mjs","page-capture.mjs"]);
+  "evaluation/recordings/library-after.json","developers.html","draft-intake.mjs","page-capture.mjs","article-coverage.mjs","material-view.mjs"]);
 const headersFile = await readFile(new URL("../_headers",import.meta.url),"utf8");
 const headers = Object.fromEntries(headersFile.split("\n").filter(line=>line.startsWith("  ")).map(line=>{
   const at=line.indexOf(":"); return [line.slice(0,at).trim().toLowerCase(),line.slice(at+1).trim()];

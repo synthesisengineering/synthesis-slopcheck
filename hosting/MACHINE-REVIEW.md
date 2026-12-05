@@ -4,6 +4,8 @@ An installing organization can use one reviewer for its editor, a publishing sys
 
 Send the complete draft for a whole-article review. For a passage taken from a larger piece, set the optional boolean `excerpt` to `true`. The reviewer will assess the submitted passage without assuming what the rest of the article says. The same field is available through the MCP tool and batch input.
 
+If the article importer returns `coverage`, pass that object alongside the draft. It records the page’s identifiable components, their nearby words, and the captions, labels or rows available to the reviewer. The result carries that list and attaches `componentScope` to a finding that relies on a component. Supply any independent results sheet or transcript under `source`. The importer reads a single page. Playback, voting and linked tools require inspection on the publisher’s site.
+
 ## Start a private service
 
 Use Node 22.13 or newer, or the supplied container. In a source checkout, run `npm ci --prefix hosting` and `npm ci --prefix article-input` from the repository root. A build from the supplied Dockerfile includes both dependency sets. Enable machine access by setting `SLOPCHECK_API_TOKEN` to a randomly generated secret of at least 32 characters. Inject this secret into the server and authorized applications using your secret manager. Keep it distinct from the model provider’s key. A private cloud deployment still needs the [authenticated ingress and provider configuration](README.md#private-organization-site). Protect the browser endpoint at ingress too.

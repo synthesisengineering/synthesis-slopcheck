@@ -1,3 +1,6 @@
+import {checkedCoverage} from "./article-coverage.mjs";
+import {materialPanel} from "./material-view.mjs";
+
 export function isArticleLink(value) {
   return /^https?:\/\/[^\s]+$/i.test(value.trim());
 }
@@ -8,7 +11,23 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
   const site = document.getElementById("import-site");
   const guidance = document.getElementById("import-guidance");
   const confirm = document.getElementById("import-complete");
-  let current = null, excerpt = false;
+  const material = document.getElementById("import-material");
+  const sourceText = document.getElementById("source-text");
+  const sourceName = document.getElementById("source-name");
+  let current = null, excerpt = false, coverage;
+  function renderMaterial() {
+    material.replaceChildren();
+    if (!coverage) return;
+    const name = sourceText.value.trim() ? sourceName.value.trim() : "";
+    material.append(materialPanel(coverage,draft.value,name));
+  }
+  function showCoverage(value) {
+    coverage = checkedCoverage(value);
+    renderMaterial();
+  }
+  sourceName.addEventListener("input",renderMaterial);
+  sourceText.addEventListener("input",renderMaterial);
+  draft.addEventListener("change",renderMaterial);
   let replacingAll = false;
   const refresh = () => {
     const linked = isArticleLink(draft.value);
@@ -24,6 +43,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
     current = null;
     if (replacingAll || !draft.value.trim() || isArticleLink(draft.value)) {
       excerpt = false;
+      showCoverage(undefined);
       preview.hidden = true;
     }
     replacingAll = false;
@@ -68,6 +88,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
       site.textContent = result.site || captured.hostname;
       site.parentElement.hidden = false;
       guidance.textContent = result.warning || "Check the opening and ending below. You can edit the text before review.";
+      showCoverage(result.coverage);
       excerpt = Boolean(result.warning);
       confirm.hidden = !excerpt;
       preview.hidden = false;
@@ -85,5 +106,5 @@ export function setupArticleIntake({draft,submit,status,fetchPreview}) {
     }
     return true;
   }
-  return {handleLink, markSelection, get isExcerpt() { return excerpt; }};
+  return {handleLink, markSelection, showCoverage, get coverage() { return coverage; }, get isExcerpt() { return excerpt; }};
 }
