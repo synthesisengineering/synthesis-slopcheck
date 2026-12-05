@@ -40,7 +40,7 @@ async function exercise(t, options = {}) {
         return route.fulfill({json:{text,reviewer,...(options.off ? {} : {saveReceipt:"signed-test-receipt"})}});
       }
       return route.fulfill({json:{installation:options.off ? "public" : "self-hosted",
-        provider:"Test reader",maxCharacters:48000,siteKey:null,...(options.off ? {} : {history:{enabled:true,retentionDays:14}})}});
+        provider:"Test reader",maxCharacters:48000,siteKey:null,...(options.off ? {} : {history:{enabled:true,retentionDays:14,allowFullSource:options.full===true}})}});
     }
     if (path.startsWith("api/saved-reviews")) {
       const tail = path.slice("api/saved-reviews".length);
@@ -105,6 +105,7 @@ test("a writer saves one reviewed revision, shares one rated passage, then revok
   assert.equal(mutations[0].body.receipt,"signed-test-receipt");
   assert.equal(mutations[0].body.text,text);
   assert.deepEqual(mutations[0].body.story,{url:sourceLink});
+  assert.deepEqual(mutations[0].body.sourceRetention,{mode:"none"});
   const editor = page.getByRole("region",{name:"Saved findings"});
   await editor.getByRole("link",{name:/Clarity/}).waitFor();
   const decisions = page.getByRole("region",{name:"Editing and reporting decisions"});
@@ -141,6 +142,35 @@ test("a writer saves one reviewed revision, shares one rated passage, then revok
   assert.equal(mutations.at(-1).method,"DELETE");
   assert.equal(mutations.at(-1).tail,"/"+revision);
   assert.equal(posts.length,1);
+});
+
+test("a writer chooses exactly which cited excerpts to keep and full source retention starts off", async t => {
+  const {page,mutations} = await exercise(t,{full:true});
+  await readLibrary(page);
+  await page.getByRole("button",{name:"Save a private review"}).click();
+  const field = page.getByRole("group",{name:"Reporting to save"});
+  const none = field.getByRole("radio",{name:"Save no reporting attachment"});
+  const complete = field.getByRole("radio",{name:"Save the full reporting attachment"});
+  assert.equal(await none.isChecked(),true);
+  assert.equal(await complete.isChecked(),false);
+  await field.getByRole("radio",{name:"Choose quoted excerpts"}).check();
+  const passage = "Money for a second staff member on those six evenings is approved.";
+  const checkbox = field.getByRole("checkbox",{name:new RegExp(passage)});
+  await checkbox.check();
+  assert.match(await field.getByRole("status").innerText(),/1 excerpt/);
+  await page.getByLabel("Newsroom story link").fill(sourceLink);
+  await page.getByRole("button",{name:"Save this reviewed revision"}).click();
+  await page.getByRole("link",{name:"Open saved review"}).waitFor();
+  assert.deepEqual(mutations[0].body.sourceRetention,{mode:"excerpts",excerpts:[{paragraph:2,quote:passage}]});
+});
+
+test("a host can exclude full attachments while showing what a saved reading may still say", async t => {
+  const {page} = await exercise(t);
+  await readLibrary(page);
+  await page.getByRole("button",{name:"Save a private review"}).click();
+  const field = page.getByRole("group",{name:"Reporting to save"});
+  assert.equal(await field.getByRole("radio",{name:"Save the full reporting attachment"}).count(),0);
+  assert.match(await field.innerText(),/draft and editorial notes may repeat/i);
 });
 
 test("the public editor has no private save path and sends no history traffic", async t => {

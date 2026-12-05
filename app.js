@@ -650,7 +650,7 @@ async function runAnalysis(kind, prior = null) {
         const answer = await response.json();
         reviewer = answer.reviewer || null;
         if (config.installation === "self-hosted" && config.history?.enabled === true && typeof answer.saveReceipt === "string") {
-          privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, retentionDays:config.history.retentionDays};
+          privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
         }
         return answer.text;
       });
@@ -700,7 +700,7 @@ async function runAnalysis(kind, prior = null) {
         try {
           const {offerPrivateSave} = await import("./saved-reviews.mjs");
           if (activeRun !== run) return;
-          offerPrivateSave($("private-review"), privateCopy);
+          offerPrivateSave($("private-review"), {...privateCopy, facts:review.facts});
         } catch {
           if (activeRun !== run) return;
           $("private-review").hidden = false;

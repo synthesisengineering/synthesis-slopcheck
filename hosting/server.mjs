@@ -119,7 +119,7 @@ const server=createServer(async (req,res)=>{
       response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout,
         installation:"self-hosted",allowance:await admissions.allowance(),
         ...(feedbackUrl ? {feedbackUrl} : {}),
-        ...(history ? {history:{enabled:true,retentionDays:historyConfig.retentionDays}} : {})});
+        ...(history ? {history:{enabled:true,retentionDays:historyConfig.retentionDays,allowFullSource:historyConfig.allowFullSource}} : {})});
     }
     else if (path === "/api/review" && req.method === "POST") {
       const controller = new AbortController();

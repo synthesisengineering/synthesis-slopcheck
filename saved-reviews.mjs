@@ -84,6 +84,65 @@ function cmsReference() {
   return story;
 }
 
+function reportingChoice(form, copy) {
+  if (!copy.input.source) return () => ({mode:"none"});
+  const choices = element("fieldset");
+  choices.className = "saved-reporting";
+  choices.append(element("legend", "Reporting to save"),
+    element("p", "Your draft and editorial notes may repeat details from the reporting. These choices control the attachment and its quoted excerpts."));
+  const excerpts = element("div");
+  const notice = status();
+  const entries = [];
+  const modeFields = new Map();
+  function option(type, labelText, parent) {
+    const control = element("input");
+    control.type = type;
+    const label = element("label");
+    label.append(control, document.createTextNode(labelText));
+    parent.append(label);
+    return control;
+  }
+  function addMode(id, name) {
+    const radio = option("radio", name, choices);
+    radio.name = "reporting-storage";
+    radio.value = id;
+    modeFields.set(id, radio);
+  }
+  addMode("none", "Save no reporting attachment");
+  modeFields.get("none").checked = true;
+  const seen = new Set();
+  for (const {evidence} of copy.facts) {
+    if (!evidence?.quote) continue;
+    const key = JSON.stringify([evidence.paragraph, evidence.quote]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const box = option("checkbox", "Paragraph " + evidence.paragraph + " · “" + evidence.quote + "”", excerpts);
+    entries.push({box, passage:{paragraph:evidence.paragraph,quote:evidence.quote}});
+  }
+  if (entries.length) {
+    addMode("excerpts", "Choose quoted excerpts");
+    choices.append(excerpts);
+  }
+  if (copy.settings.allowFullSource === true) addMode("full", "Save the full reporting attachment");
+  choices.append(notice);
+  form.append(choices);
+  function selection() {
+    if (modeFields.get("full")?.checked) return {mode:"full"};
+    if (modeFields.get("excerpts")?.checked) return {mode:"excerpts",excerpts:entries.filter(entry=>entry.box.checked).map(entry=>entry.passage)};
+    return {mode:"none"};
+  }
+  function update() {
+    const choice = selection();
+    excerpts.hidden = choice.mode !== "excerpts";
+    notice.textContent = choice.mode === "full" ? "The entire reporting attachment will be saved." :
+      choice.mode === "excerpts" ? choice.excerpts.length + (choice.excerpts.length === 1 ? " excerpt selected." : " excerpts selected.") :
+      "No attachment or source quotations will be saved with the fact check.";
+  }
+  choices.addEventListener("change", update);
+  update();
+  return selection;
+}
+
 export function offerPrivateSave(container, copy) {
   if (!document.querySelector('link[data-saved-review-style]')) {
     const style = element("link");
@@ -100,8 +159,8 @@ export function offerPrivateSave(container, copy) {
     const notice = status();
     const story = cmsReference();
     const address = element("input");
-    form.append(element("p", "Save the article, its source and this reading for " + copy.retentionDays
-      + (copy.retentionDays === 1 ? " day. " : " days. ") + "Only you can open it unless you share a finding."));
+    form.append(element("p", "Save your article and this reading for " + copy.settings.retentionDays
+      + (copy.settings.retentionDays === 1 ? " day. " : " days. ") + "Only you can open the saved review. You can share an individual finding."));
     if (story) {
       form.append(element("p", "Your newsroom supplied the story link. This installation will check that the reviewed text matches that revision."));
     } else {
@@ -112,6 +171,7 @@ export function offerPrivateSave(container, copy) {
       form.append(labeled("Newsroom story link", address),
         element("p", "Use the address for this revision in your publishing system. The installation checks that it matches the reviewed article."));
     }
+    const sourceChoice = reportingChoice(form, copy);
     const save = button("Save this reviewed revision", "submit");
     const cancel = button("Cancel");
     cancel.addEventListener("click", () => { offerPrivateSave(container, copy); container.querySelector("button").focus(); });
@@ -119,11 +179,17 @@ export function offerPrivateSave(container, copy) {
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (save.disabled) return;
+      const sourceRetention = sourceChoice();
+      if (sourceRetention.mode === "excerpts" && !sourceRetention.excerpts.length) {
+        notice.textContent = "Choose a source excerpt to save or select ‘Save no reporting attachment’.";
+        form.querySelector('input[type="checkbox"]')?.focus();
+        return;
+      }
       save.disabled = true;
       notice.textContent = "Saving the reviewed revision…";
       try {
         const record = await request("", "POST", {receipt:copy.receipt, input:copy.input, text:copy.text,
-          story:story || {url:address.value.trim()}});
+          story:story || {url:address.value.trim()}, sourceRetention});
         const saved = link("Open saved review", findingUrl(record.id));
         container.replaceChildren(element("p", "Private review saved."), saved);
         saved.focus();
@@ -173,8 +239,10 @@ function savedDecisions(review) {
     element("p", keep.reason || keep.direction));
   const facts = review.factCheck;
   section.append(element("h2","Fact check"));
-  if (facts.sourceName) section.append(element("p", "Reporting record: " + facts.sourceName));
-  else section.append(element("p", "This reading had no separate reporting record."));
+  if (facts.status === "no-source") section.append(element("p", "This reading had no separate reporting record."));
+  else if (facts.sourceRetention === "none") section.append(element("p", "You checked this draft against a reporting record. You saved the editorial findings without the attachment or its cited passages."));
+  else if (facts.sourceRetention === "excerpts") section.append(element("p", "You saved selected quotations from " + facts.sourceName + ". To check the rest, reopen your original reporting record."));
+  else if (facts.sourceName) section.append(element("p", "Reporting record: " + facts.sourceName));
   if (facts.incomplete) section.append(element("p", "The fact check stopped early. Other claims in this revision may still need reporting."));
   if (!facts.claims.length) section.append(element("p", "This reading recorded no passage-level fact checks."));
   const claims = [...facts.claims].sort((a,b) => reportingPriority(a) - reportingPriority(b));
@@ -186,6 +254,7 @@ function savedDecisions(review) {
       element("blockquote",claim.quote), element("p",claim.reason));
     if (claim.evidence) note.append(element("p", "From " + claim.evidence.name + ", paragraph " + claim.evidence.paragraph),
       element("blockquote", claim.evidence.quote));
+    else if (claim.sourceQuoteOmitted) note.append(element("p", "The supporting quotation was left out of this saved copy."));
     section.append(note);
   }
   return section;

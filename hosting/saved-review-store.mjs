@@ -43,7 +43,8 @@ export function openSavedReviewStore({database,scope,retentionDays}) {
           record={...write.rows[0],created:true};
         } else {
           const existing=await db.query(`SELECT id,saved_at AS "savedAt",expires_at AS "expiresAt" FROM saved_reviews
-            WHERE ${ownerOnly} AND story=$4::jsonb AND draft_hash=$5`, [scope,id,subject,story,draftHash]);
+            WHERE ${ownerOnly} AND story=$4::jsonb AND draft_hash=$5 AND input=$6::jsonb AND review=$7::jsonb`,
+            [scope,id,subject,story,draftHash,input,review]);
           if (existing.rowCount) record={...existing.rows[0],created:false};
         }
         await db.query("COMMIT");

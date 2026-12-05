@@ -4,7 +4,9 @@ A signed-in reporter can keep the review of a particular story, return to a pass
 
 ## What the writer saves
 
-An ordinary sponsored review returns its reading to the writer’s tab. On a configured private installation, the response also contains a receipt valid for 30 minutes. The editor keeps the receipt in memory. The history database receives the draft, reporting record and reading only when the writer chooses to save. A save or a later visit makes no model call.
+An ordinary sponsored review returns its reading to the writer’s tab. On a configured private installation, the response also contains a receipt valid for 30 minutes. The editor keeps the receipt in memory. When the writer chooses **Save a private review**, the form shows how long this installation keeps a copy and what it will save. The server validates the article, original reporting and model response in memory. It stores the article and editorial notes. The default excludes the reporting attachment and the quotations cited from it. Saving or reopening a reading makes no additional model call.
+
+A reporter who wants to keep evidence beside a finding can choose **Choose quoted excerpts** and select the exact quotations on screen. Choosing one passage leaves the rest of the attachment out of the saved copy and its JSON export. A separate installation setting can make **Save the full reporting attachment** available. The reporter must select it for each save. Their own draft and the editorial notes can still repeat or describe what a source said. A colleague receives only the finding the reporter shares.
 
 On save, the writer supplies a link to the story in the publication’s editing system. A publishing system can instead supply its source, parent, story and revision identifiers. The private permission service checks that the account can attach this reading to that exact revision. SlopCheck checks the draft, assignment, reporting record, original model response and reviewer settings against the signed receipt. It reopens the original reading against the submitted text and verifies the passage offsets before storing a copy. A changed draft or reporting record needs its own review. The saved copy is immutable. The writer can delete it.
 
@@ -24,6 +26,7 @@ The owner can return to all five ratings and the fact check. To share one dimens
 | `SLOPCHECK_HISTORY_SCOPE` | Unique, stable identifier for this installation’s records and receipts. Set a different scope for audiences whose histories must stay separate. |
 | `SLOPCHECK_HISTORY_DATABASE_URL` | PostgreSQL connection string for this installation’s history database. |
 | `SLOPCHECK_HISTORY_RETENTION_DAYS` | Whole days until the saved content and its grants expire, from 1 to 36,500. Choose the period under the publication’s retention policy. |
+| `SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE` | Defaults to `false`. Set to `true` only if a reporter may choose to retain the entire reporting attachment. The selection initially excludes the attachment on every save. |
 | `SLOPCHECK_HISTORY_RECEIPT_SECRET` | An independent 32-byte cryptographically random secret, encoded as base64url without padding. All replicas use the same secret. Rotating it invalidates unsubmitted receipts and pagination cursors. |
 | `SLOPCHECK_HISTORY_POLICY_URL` | Fixed HTTPS endpoint for current story permissions. SlopCheck sends the writer’s CMS link to this adapter only. The editor server never fetches that link. |
 | `SLOPCHECK_HISTORY_POLICY_TOKEN` | Dedicated high-entropy service credential accepted by that endpoint, at least 32 characters. The browser never receives it. |
@@ -84,15 +87,15 @@ Paths below are relative to the installation’s editor. The server accepts same
 
 | Request | Result |
 | --- | --- |
-| `GET api/review` | A configured private host advertises `history: {enabled:true,retentionDays:N}`. |
+| `GET api/review` | A configured private host advertises `history: {enabled:true,retentionDays:N,allowFullSource:false}`. |
 | `POST api/review` | A completed sponsored reading returns its original `text`, `reviewer` and short-lived `saveReceipt`. Use the request and response already in the tab. |
-| `POST api/saved-reviews` | Send `{receipt,input,text,story}`. First save returns 201 and `{id,savedAt,expiresAt}`. Retrying the same receipt and story returns 200 with the same ID. |
+| `POST api/saved-reviews` | Send `{receipt,input,text,story,sourceRetention}`. Use `{"mode":"none"}` (the default), `{"mode":"excerpts","excerpts":[{"paragraph":2,"quote":"…"}]}`, or `{"mode":"full"}` when the host permits it. Choose quotations anchored to the original reading. A first save returns 201 and `{id,savedAt,expiresAt}`. An identical retry returns 200 and the same ID. Reusing a receipt with a different storage choice returns 409. |
 | `GET api/saved-reviews?cursor=…` | The owner’s current page of `items`, each with its ID, dates, canonical story reference and a short preview, plus an opaque `nextCursor` or null. Omit the cursor for the first page. |
-| `GET api/saved-reviews/:id` | Owner’s original input, validated [review result](schema/review-result.json), story, grants and dates. |
+| `GET api/saved-reviews/:id` | Owner’s saved article, validated reading with retained citations, story, grants and dates. The result records the chosen retention mode under `review.factCheck.sourceRetention`. Omitted citations carry `sourceQuoteOmitted:true`. |
 | `GET api/saved-reviews/:id?axis=clarity` | The owner or named recipient gets one dimension’s exact finding and its dates. The private editor link is `saved-view.html?review=:id&axis=clarity`. |
 | `POST api/saved-reviews/:id/grants` | Send `{email,axis}` to grant a named account one dimension. Success returns `{id,email,axis}`. Repeating the grant returns its existing ID. |
 | `DELETE api/saved-reviews/:id/grants/:grantId` | The owner revokes the grant. Success returns 204. |
-| `GET api/saved-reviews/:id/export` | Owner’s permission-checked JSON export, including the article, independent reporting and reading. Treat the downloaded copy as private. |
+| `GET api/saved-reviews/:id/export` | Owner’s permission-checked JSON export, including the article, editorial notes and reporting the writer selected. Treat the downloaded copy as private. |
 | `DELETE api/saved-reviews/:id` | Erases the saved review and all its grants. Success returns 204. An old receipt cannot recreate it. |
 
 The five axis identifiers are `reader-value`, `contribution`, `specificity`, `clarity` and `engagement`. Offsets in a saved finding use the same UTF-16 indexing as the draft in the browser. A stable link alone cannot admit another reader.

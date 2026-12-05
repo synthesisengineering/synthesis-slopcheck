@@ -9,7 +9,7 @@
 .saved-findings li, .saved-list li { margin: .5rem 0; }
 .saved-page .saved-access { border-top: 1px solid var(--border); padding-top: .5rem; }
 .saved-page .saved-access label, #private-review label { display: block; margin: .55rem 0; }
-.saved-page .saved-access input, .saved-page .saved-access select, #private-review input {
+.saved-page .saved-access input, .saved-page .saved-access select, #private-review input[type="url"] {
   display: block; width: 100%; max-width: 31rem; padding: .55rem; margin: .25rem 0 .55rem;
   font: 1rem/1.4 var(--font-sans); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .25rem;
 }
@@ -24,3 +24,7 @@
 #private-review { margin-block: .7rem; }
 #private-review form { max-width: 36rem; }
 #private-review p { margin: .55rem 0; }
+
+#private-review .saved-reporting { margin: 1rem 0; padding: .6rem 1rem; border: 1px solid var(--border); }
+#private-review .saved-reporting input { margin-inline: 0 .55rem; vertical-align: middle; accent-color: var(--accent); }
+#private-review .saved-reporting label { cursor: pointer; }

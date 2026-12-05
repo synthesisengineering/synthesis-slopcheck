@@ -68,7 +68,9 @@ export function historySettings(env) {
   const database=env.SLOPCHECK_HISTORY_DATABASE_URL;
   const db=databaseIdentity(database);
   if (env.SLOPCHECK_USAGE_DATABASE_URL && db===databaseIdentity(env.SLOPCHECK_USAGE_DATABASE_URL)) throw new Error("Keep editorial history in a separate database from metering and machine receipts.");
-  return {origin:origin.origin,policy:policy.href,token,key,scope,authority,database,retentionDays,
+  const full=env.SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE ?? "false";
+  if (!["true","false"].includes(full)) throw new Error("Set SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE to true or false.");
+  return {origin:origin.origin,policy:policy.href,token,key,scope,authority,database,retentionDays,allowFullSource:full==="true",
     cursorKey:createHmac("sha256",key).update("saved-review-list-cursor-v1").digest()};
 }
 

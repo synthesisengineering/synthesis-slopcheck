@@ -58,6 +58,9 @@ test("private history is off by default and requires independent storage, verifi
   assert.equal(historySettings({SLOPCHECK_HISTORY_ENABLED:"false"}),null);
   const env=privateEnv();
   assert.equal(historySettings(env).retentionDays,2);
+  assert.equal(historySettings(env).allowFullSource,false);
+  assert.equal(historySettings({...env,SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE:"true"}).allowFullSource,true);
+  assert.throws(()=>historySettings({...env,SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE:"yes"}));
   for (const fields of [
     {SLOPCHECK_HISTORY_ENABLED:"false"}, {SLOPCHECK_AUTH_MODE:"off"}, {SLOPCHECK_HOST_ACCESS:"public"},
     {SLOPCHECK_HISTORY_DATABASE_URL:"sqlite:x"}, {SLOPCHECK_HISTORY_POLICY_URL:"http://desk.example"},
@@ -218,7 +221,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
         ...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})});
     }
     assert.equal((await request("/api/review",{cookie:null})).status,401);
-    assert.deepEqual((await(await request("/api/review")).json()).history,{enabled:true,retentionDays:2});
+    assert.deepEqual((await(await request("/api/review")).json()).history,{enabled:true,retentionDays:2,allowFullSource:false});
     const reviewed=await request("/api/review",{method:"POST",body:libraryTrial.input});
     assert.equal(reviewed.status,200);
     const {text,saveReceipt}=await reviewed.json();
@@ -238,7 +241,16 @@ test("authenticated saved reviews survive restart, enforce live story and findin
     assert.equal(first.id,second.id);assert.equal(await recordCount(),1);
     const saved=home+"/"+first.id,link=saved+"?axis=clarity";
     const page=await(await request(saved)).json();
-    assert.equal(page.role,"owner");assert.deepEqual(page.story,story);assert.equal(page.input.source.text,input.source.text);
+    assert.equal(page.role,"owner");assert.deepEqual(page.story,story);assert.equal(page.input.source,null);
+    assert.equal(page.review.factCheck.sourceRetention,"none");
+    assert.equal(page.review.factCheck.sourceName,null);
+    assert.ok(page.review.factCheck.claims.every(claim=>claim.evidence===null));
+    const selected={paragraph:2,quote:"Money for a second staff member on those six evenings is approved."};
+    assert.equal((await save({sourceRetention:{mode:"excerpts",excerpts:[selected]}})).status,409);
+    assert.equal((await save({sourceRetention:{mode:"full"}})).status,403);
+    const stored=(await db.query("SELECT input,review FROM saved_reviews WHERE scope=$1 AND id=$2",[scope,first.id])).rows[0];
+    assert.equal(stored.input.source,null);
+    assert.ok(stored.review.factCheck.claims.every(claim=>claim.evidence===null));
     assert.equal(page.review.profile.length,5);assert.deepEqual(page.grants,[]);
     for(const finding of page.review.profile) assert.equal(input.draft.slice(finding.start,finding.end),finding.quote);
     const listing=await(await request(home)).json();
@@ -287,17 +299,36 @@ test("authenticated saved reviews survive restart, enforce live story and findin
     // A second review of different reporting is a separate, immutable result.
     const later={...input,source:{...input.source,text:input.source.text+"\n\nA later desk note was attached."}};
     const rawLater=await(await request("/api/review",{method:"POST",body:later})).json();
-    const added=await save({input:later,receipt:rawLater.saveReceipt,text:rawLater.text,story});
+    const added=await save({input:later,receipt:rawLater.saveReceipt,text:rawLater.text,story,sourceRetention:{mode:"excerpts",excerpts:[selected]}});
     assert.equal(added.status,201);
     const next=await added.json();
     assert.notEqual(next.id,first.id);
     const laterRead=await(await request(home+"/"+next.id)).json();
     assert.notEqual(page.review.inputHash,laterRead.review.inputHash);
+    const selectedQuotes=record=>record.review.factCheck.claims.filter(c=>c.evidence).map(c=>c.evidence.quote);
+    assert.deepEqual(selectedQuotes(laterRead),[selected.quote]);
+    assert.equal(laterRead.review.factCheck.sourceRetention,"excerpts");
+    const exported=await(await request(home+"/"+next.id+"/export")).json();
+    assert.deepEqual(selectedQuotes(exported),[selected.quote]);
+    const savedRow=(await db.query("SELECT input,review FROM saved_reviews WHERE scope=$1 AND id=$2",[scope,next.id])).rows[0];
+    for (const item of [savedRow,laterRead,exported]) {
+      assert.equal(item.input.source,null);
+      assert.ok(!JSON.stringify(item).includes("A later desk note was attached."));
+    }
+    await server.stop(); env.SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE="true"; server=await startEditor(env,t);
+    const rawFull=await(await request("/api/review",{method:"POST",body:later})).json();
+    const full=await save({input:later,receipt:rawFull.saveReceipt,text:rawFull.text,story,sourceRetention:{mode:"full"}});
+    assert.equal(full.status,201);
+    const fullPath=home+"/"+(await full.json()).id;
+    const complete=await(await request(fullPath+"/export")).json();
+    assert.equal(complete.input.source.text,later.source.text);
+    assert.equal(complete.review.factCheck.sourceRetention,"full");
+    assert.equal((await request(fullPath+"/export",{cookie:colleague})).status,404);
     await db.query("UPDATE saved_reviews SET expires_at=CURRENT_TIMESTAMP-interval '1 second' WHERE scope=$1",[scope]);
     assert.equal((await request(home+"/"+next.id)).status,404);
     await server.stop();server=await startEditor(env,t);
     assert.equal(await recordCount(),0);
-    assert.equal(calls,2);
+    assert.equal(calls,3);
     assert.equal(decisions.some(c=>c.action==="export"),true);
     for(const call of decisions) {
       assert.equal(Object.hasOwn(call,"input"),false);

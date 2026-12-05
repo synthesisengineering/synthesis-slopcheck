@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { EncryptJWT, SignJWT, jwtDecrypt, jwtVerify } from "jose";
 import { axes, readArticle } from "../article-review.mjs";
 import { reviewInput, inputDigest, reviewMetadata, serializeReview, sha256 } from "../review-contract.mjs";
+import { retainReporting } from "./source-retention.mjs";
 import { json, readReviewJson } from "./sponsored-review.mjs";
 import { HistoryError, invalid, missing, storyPolicy, storyReference } from "./history-access.mjs";
 
@@ -14,11 +15,11 @@ const opaqueSubject=(config,subject)=>config.authority+":"+subject;
 function publicMeta(row) {
   return {id:row.id,savedAt:row.savedAt,expiresAt:row.expiresAt};
 }
-async function payload(request,keys,limit) {
+async function payload(request,keys,limit,optional=[]) {
   try {
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase()!=="application/json") throw invalid();
     const data=await readReviewJson(request,limit);
-    if (!data || typeof data!=="object" || Array.isArray(data) || Object.keys(data).length!==keys.length ||
+    if (!data || typeof data!=="object" || Array.isArray(data) || Object.keys(data).some(key=>!keys.includes(key) && !optional.includes(key)) ||
         !keys.every(key=>Object.hasOwn(data,key))) throw invalid();
     return data;
   } catch(error) {
@@ -43,7 +44,7 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
       .setJti(randomUUID()).setIssuedAt().setExpirationTime("30m").sign(config.key);
   }
   async function save(request,identity) {
-    const data=await payload(request,["receipt","input","text","story"],1024*1024);
+    const data=await payload(request,["receipt","input","text","story"],1024*1024,["sourceRetention"]);
     const story=storyReference(data.story);
     const subject=opaqueSubject(config,identity.subject);
     if (typeof data.receipt!=="string" || data.receipt.length>8192 || typeof data.text!=="string" || !data.text.length ||
@@ -69,7 +70,8 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
       review=await serializeReview(input,reading,claims.reviewer);
     } catch {throw new HistoryError(422,"The original reading could not be anchored to the submitted revision.");}
     const {draftId,...article}=input;
-    const row=await store.save({id:draftId,receiptExpiry:claims.exp,subject,story:access.story,draftHash,input:article,review});
+    const retained=retainReporting(article,review,data.sourceRetention,config.allowFullSource);
+    const row=await store.save({id:draftId,receiptExpiry:claims.exp,subject,story:access.story,draftHash,...retained});
     if (!row) throw new HistoryError(409,"This receipt was already used for a different or deleted save.");
     return json(publicMeta(row),row.created?201:200);
   }
