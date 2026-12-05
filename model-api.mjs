@@ -21,6 +21,13 @@ export const modelCatalog = {
   ]),
 };
 
+// OpenAI distinguishes these funding denials by error.code. Its error.type can
+// say insufficient_quota for different causes. Keep account details upstream.
+const openaiFundingCodes = new Set([
+  "api_key_spend_limit_exceeded", "project_spend_limit_exceeded", "organization_spend_limit_exceeded",
+  "organization_usage_limit_exceeded", "credit_balance_exhausted",
+]);
+
 export async function callModel({provider, model, apiKey, systemPrompt, userPrompt, maxTokens = 8192,
                                 signal, browser = false, fetcher = fetch}) {
   if (!Object.hasOwn(modelCatalog, provider) || !modelCatalog[provider].models.some(m => m.id === model)) {
@@ -52,6 +59,10 @@ export async function callModel({provider, model, apiKey, systemPrompt, userProm
   if (!response.ok) {
     const error = new Error(modelCatalog[provider].name + " could not complete the request (HTTP " + response.status + ").");
     error.status = response.status;
+    if (provider === "openai" && response.status === 429) {
+      const data = await response.json().catch(() => null);
+      if (openaiFundingCodes.has(data?.error?.code)) error.fundingDenied = true;
+    }
     throw error;
   }
   const data = await response.json();

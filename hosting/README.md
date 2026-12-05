@@ -82,7 +82,17 @@ The Pages Function at `/api/review` takes one full article review per admitted r
 
 `GET /api/review` exposes the provider’s display name, browser-challenge site key, input limit and this installation’s current allowance. Reading it consumes no review. For a capped installation the response includes, for example, `"allowance":{"limit":100,"remaining":7,"resetsAt":"2027-01-02T00:00:00.000Z"}`. A zero balance means all attempts for the UTC day have been used. If the count cannot be read, `remaining` is null. An uncapped self-hosted installation returns `"allowance":{"limit":null}`. Each browser sees a shared balance. The server reserves the next available slot when it accepts a submission.
 
-`POST /api/review` returns the completed reading. An exhausted daily allowance returns HTTP 429 with the code `daily_allowance_exhausted`. A provider’s rate limit returns HTTP 429 with `reviewer_busy`. An unclassified 429 can also come from the installation’s gateway. Only an explicit exhaustion result tells a writer to wait for the UTC reset. The public browser endpoint does not save the draft or response. The public counter stores the scope, UTC day and number of attempts. The separate integrations proxy uses its own keys and allowances.
+`POST /api/review` returns the completed reading. If it returns HTTP 429, the response tells the editor what the writer can do next.
+
+| Response code | What the writer sees |
+| --- | --- |
+| `daily_allowance_exhausted` | All sponsored attempts for this UTC day are used. The editor shows when the allowance resets. |
+| `sponsor_funding_paused` | OpenAI has reported a spending limit or exhausted credits. Daily slots may still be available. The writer can keep the draft in the tab, try the saved example, use their own key or run the open-source editor. |
+| `reviewer_busy` | The provider is temporarily at capacity. The writer can retry. A gateway can also return an unclassified 429. |
+
+After an explicit funding refusal, the public site can remember the pause in its existing `SLOPCHECK_KV` binding for five minutes. A visitor who arrives while the pause is visible sees it beside the daily counter. Checking availability makes no model request. After the pause expires, the next writer who submits a draft tries the provider again. An operator managing a monthly budget should also check which spending controls their provider account supports. Some limits can take time to take effect. [OpenAI project settings](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform) · [OpenAI spending-limit errors](https://help.openai.com/en/articles/6614457-troubleshooting-api-usage-and-spend-limits).
+
+The public browser endpoint does not save the draft or response. The public counter stores the scope, UTC day and number of attempts. The separate integrations proxy uses its own keys and allowances.
 
 ## Try the whole site locally
 

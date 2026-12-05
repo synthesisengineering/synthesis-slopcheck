@@ -33,6 +33,7 @@ let sponsor = null;
 let sponsorRead = null;
 let refreshTimer;
 let availabilityRead = false;
+let fundingPausedUntil = 0;
 let articleIntake;
 let comparisonDraftId;
 const reviewUrl = new URL("api/review", import.meta.url);
@@ -44,6 +45,9 @@ async function refreshSponsor() {
       if (!response.ok) throw new Error("Hosted review is unavailable.");
       const config = await response.json();
       if (typeof config.provider !== "string" || !Number.isSafeInteger(config.maxCharacters)) throw new Error("Invalid review configuration.");
+      if (sponsor && sponsor.provider !== config.provider) fundingPausedUntil = 0;
+      const pause = Date.parse(config.fundingPausedUntil);
+      if (pause > Date.now()) fundingPausedUntil = Math.max(fundingPausedUntil,pause);
       sponsor = config;
       const savedNav = $("saved-reviews-nav");
       savedNav.hidden = config.installation !== "self-hosted" || config.history?.enabled !== true;
@@ -75,14 +79,14 @@ async function refreshSponsor() {
 
 function scheduleAllowanceRead() {
   clearTimeout(refreshTimer);
-  if (document.hidden || currentTier !== "hosted" || sponsor?.allowance?.limit === null) return;
+  if (document.hidden || currentTier !== "hosted" || (sponsor?.allowance?.limit === null && fundingPausedUntil <= Date.now())) return;
   const untilReset = Date.parse(sponsor?.allowance?.resetsAt) - Date.now();
   const delay = untilReset >= 0 ? Math.min(60000, untilReset + 100) : 60000;
   refreshTimer = setTimeout(() => refreshSponsor().catch(() => {}), delay);
 }
 
 function updateReviewButton() {
-  const exhausted = currentTier === "hosted" && sponsor?.allowance?.remaining === 0;
+  const exhausted = currentTier === "hosted" && (sponsor?.allowance?.remaining === 0 || fundingPausedUntil > Date.now());
   el.analyzeButton.setAttribute("aria-disabled", String(exhausted && !isArticleLink(el.content.value)));
 }
 
@@ -96,8 +100,13 @@ function renderAllowance() {
   const limited = Number.isSafeInteger(quota?.limit) && quota.limit > 0;
   const known = limited && Number.isSafeInteger(quota.remaining) && quota.remaining >= 0 && quota.remaining <= quota.limit;
   const low = known && quota.remaining <= Math.ceil(quota.limit / 10);
+  const fundingPaused = fundingPausedUntil > Date.now();
   let summary, detail = "";
-  if (known) {
+  if (fundingPaused) {
+    summary = "Sponsored reviews are paused.";
+    detail = "This site’s provider has reported a spending limit or exhausted credits. You can try the saved example or use another review option below.";
+    if (known) detail += " " + quota.remaining + " of " + quota.limit + " daily slots remain.";
+  } else if (known) {
     const reviews = isPublic ? "free reviews" : "hosted reviews";
     summary = quota.remaining === 0
       ? "All " + quota.limit + " " + reviews + " for today have been used."
@@ -118,11 +127,11 @@ function renderAllowance() {
   } else {
     summary = "Checking today’s review availability…";
   }
-  panel.classList.toggle("low-allowance", low);
+  panel.classList.toggle("low-allowance", low || fundingPaused);
   if ($("allowance-summary").textContent !== summary) $("allowance-summary").textContent = summary;
   $("allowance-options").hidden = !detail;
   $("allowance-detail").textContent = detail;
-  $("check-allowance").hidden = known && quota.remaining > 0;
+  $("check-allowance").hidden = !fundingPaused && known && quota.remaining > 0;
 }
 
 function setupAllowance() {
@@ -551,7 +560,19 @@ function focusArticleReview() {
   desk.scrollIntoView({block:"start"});
 }
 
+function showFundingPause() {
+  renderAllowance();
+  scheduleAllowanceRead();
+  setStatus("Sponsored reviews are paused. Your draft and any attached reporting are still in this tab.");
+  $("allowance-summary").focus();
+}
+
 async function runAnalysis(kind, prior = null) {
+  if (kind === "writing" && currentTier === "hosted" &&
+      fundingPausedUntil > Date.now() && !isArticleLink(el.content.value)) {
+    showFundingPause();
+    return;
+  }
   abandonReview();
   if (await articleIntake.handleLink()) return;
   const draft = el.content.value;
@@ -623,6 +644,12 @@ async function runAnalysis(kind, prior = null) {
         if (tier === "byok") return analyze(request);
         const config = await refreshSponsor();
         run.signal.throwIfAborted();
+        if (fundingPausedUntil > Date.now()) {
+          const error = new Error("Sponsored reviews are paused.");
+          error.code = "sponsor_funding_paused";
+          error.fundingPausedUntil = new Date(fundingPausedUntil).toISOString();
+          throw error;
+        }
         if (config.allowance?.remaining === 0) {
           const error = new Error("Daily allowance used.");
           error.code = "daily_allowance_exhausted";
@@ -647,7 +674,11 @@ async function runAnalysis(kind, prior = null) {
         if (!response.ok) {
           const failure = new Error("The sponsored review could not finish.");
           failure.status = response.status;
-          if (response.status === 429) failure.code = (await response.json().catch(() => null))?.code;
+          if (response.status === 429) {
+            const details = await response.json().catch(() => null);
+            failure.code = details?.code;
+            failure.fundingPausedUntil = details?.fundingPausedUntil;
+          }
           throw failure;
         }
         const answer = await response.json();
@@ -747,6 +778,12 @@ async function runAnalysis(kind, prior = null) {
     if (activeRun !== run) return;
     if (kind === "writing") {
       let notice = "The service couldn’t complete the reading. Try again in a moment.";
+      if (tier === "hosted" && error.code === "sponsor_funding_paused") {
+        const reported = Date.parse(error.fundingPausedUntil);
+        fundingPausedUntil = reported > Date.now() ? reported : Date.now() + 300000;
+        showFundingPause();
+        return;
+      }
       if (tier === "hosted" && error.code === "daily_allowance_exhausted") {
         if (sponsor?.allowance?.limit > 0) sponsor.allowance.remaining = 0;
         renderAllowance();
