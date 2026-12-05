@@ -16,8 +16,6 @@ Operators can read daily totals with `SELECT scope, day, used FROM review_quota 
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
-For a reporter who needs to reopen a particular draft or show a colleague one rating and its passage, the self-hosted editor offers [private saved reviews](SAVED-REVIEWS.md). The publication supplies sign-in, current story permissions, a separate database and its own retention period. A reporter chooses when to save a review.
-
 ## Give your installation a name and logo
 
 A reporter can recognize the site their publication operates from any page. The header shows the installation name, its operator and a credit linking to Synthesis SlopCheck and the MIT license. The original name appears if you omit these settings.
@@ -61,6 +59,10 @@ To use an existing access list, configure `SLOPCHECK_AUTH_POLICY_URL` with the H
 
 An operator can use a policy on its own or require both the policy and a local allowlist match. Changes to a policy take effect on the next request. The application protects the editor, page assets, link import and sponsored article reviews. The readiness endpoint `/healthz` makes no provider call. The separately enabled machine API requires its own operator-issued bearer token.
 
+## Private saved reviews
+
+For a reporter who needs to reopen a particular draft or show a colleague one rating and its passage, the self-hosted editor offers [private saved reviews](SAVED-REVIEWS.md). The publication supplies sign-in, current story permissions, a separate database and its own retention period. A reporter chooses when to save a review.
+
 ## Self-hosted review API and agent tools
 
 A publishing system can submit its original article text and reporting directly to this installation. A model-evaluation team can submit anonymous draft IDs under the same assignment and reviewer configuration. The [API reference and operator guide](MACHINE-REVIEW.md) covers credentials, validated responses, persistent retries and the MCP tools. The [OpenAPI definition](schema/openapi.json) and [result schema](schema/review-result.json) are included with the source.
@@ -94,3 +96,7 @@ Start Ollama and use `ollama list` to find an installed model name. Set `SLOPCHE
 ### Optional drafting estimate
 
 The writing editor works independently of the drafting estimate. A self-hoster can enable that separate, browser-local check with `SLOPCHECK_INVOLVEMENT_PROFILE` after evaluating a reference on the kinds of writing the installation serves. The [operator guide](../evaluation/drafting-estimate.md) explains the population, test data, versioned result and unavailable cases.
+
+## Voluntary editorial feedback
+
+A writer can compose a short note after reviewing an article and copy it to a desk editor. The form begins empty and makes no request when the writer types or copies. On a self-hosted installation, the default is private handoff. Set `SLOPCHECK_FEEDBACK_URL` to an HTTPS page you operate if you want to show a feedback link. The editor opens the configured address without appending the note. The writer decides what to paste and submit.

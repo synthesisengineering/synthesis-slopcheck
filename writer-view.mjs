@@ -21,7 +21,7 @@ export function findingNote(item, describe) {
   panel.append(element("summary", "Copy finding"));
   panel.addEventListener("toggle", () => {
     if (!panel.open) return;
-    const original = describe().filter(Boolean).join("\n\n");
+    const original = [...describe(),item.componentScope].filter(Boolean).join("\n\n");
     let draft = noteDrafts.get(item);
     if (draft?.original !== original) {
       draft = {original, text:original, comment:""};
@@ -80,6 +80,79 @@ export function findingNote(item, describe) {
     panel.replaceChildren(panel.firstElementChild, ...fields, commentLabel, copy, status, manual);
     changed();
   });
+  if (item.componentScope) {
+    const group = document.createDocumentFragment();
+    group.append(element("p",item.componentScope,"component-scope"),panel);
+    return group;
+  }
+  return panel;
+}
+
+// A new reading starts with an empty form. Draft and provider data never enter it.
+export function reporterFeedback(rubric, installation) {
+  const panel = element("details", "", "review-options");
+  panel.id = "editor-feedback";
+  panel.append(element("summary", "Give feedback on this reading"),
+    element("p", "Did a suggestion help you make an edit, or did you have good reason to keep the original? Describe one decision. Your note stays in this tab until you copy it."));
+  const typeLabel = element("label","How did the advice work?");
+  const type = element("select");
+  const placeholder=element("option","Choose one");
+  placeholder.value="";
+  type.append(placeholder);
+  const outcomes = {helped:"An edit helped",miss:"The reviewer missed something",disagree:"I disagreed with a suggestion",unclear:"The advice was unclear"};
+  for (const [value,name] of Object.entries(outcomes)) {
+    const option = element("option",name);
+    option.value = value;
+    type.append(option);
+  }
+  typeLabel.append(type);
+  function field(name,rows) {
+    const label=element("label",name);
+    const input=element("textarea");
+    input.rows=rows;
+    label.append(input);
+    panel.append(label);
+    return input;
+  }
+  panel.append(typeLabel);
+  const judgment=field("What should the reviewer do here?",2);
+  const example=field("Example you can share (optional)",2);
+  panel.append(element("p","A published sentence or an invented example can show the editor’s choice. Leave out any names, notes or unpublished copy you want to keep private."));
+  const preview=field("Feedback to copy",3);
+  preview.readOnly=true;
+  const copy=button("Copy feedback");
+  const status=element("p","","copy-status");
+  status.setAttribute("role","status");
+  function update() {
+    const decision=judgment.value.trim();
+    const sample=example.value.trim();
+    preview.value=decision && type.value ? [outcomes[type.value],decision,sample && "Example: "+sample,
+      "Editor rubric: "+rubric].filter(Boolean).join("\n\n") : "";
+    copy.disabled=!preview.value;
+    status.textContent="";
+  }
+  for (const control of [type,judgment,example]) control.addEventListener("input",update);
+  copy.addEventListener("click",async()=>{
+    try {
+      await navigator.clipboard.writeText(preview.value);
+      status.textContent="Feedback copied.";
+    } catch {
+      preview.focus(); preview.select();
+      status.textContent="Your feedback is selected. Use your device’s Copy command.";
+    }
+  });
+  const publicSite=installation?.installation==="public";
+  const destination=publicSite ? "https://github.com/synthesisengineering/synthesis-slopcheck/issues/new?template=editorial-feedback.md" : installation?.feedbackUrl;
+  const where=element("p","You can send your copied note privately to your editor.");
+  if (destination) {
+    const link=element("a",publicSite ? "open a public issue on GitHub" : "open this installation’s feedback page");
+    link.href=destination;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    where.append(document.createTextNode(" To suggest a change, "),link,document.createTextNode(" and paste the words you choose."));
+  }
+  panel.append(copy,status,where);
+  update();
   return panel;
 }
 

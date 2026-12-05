@@ -600,6 +600,7 @@ export function editorialRecord(reading) {
       : "Compared only with the named reporting record. The editor decides whether it applies.",
     factCheckIncomplete: reading.factCheckIncomplete,
     sourceName: reading.sourceName, takeaway: reading.takeaway, omitted: reading.omitted,
+    ...(reading.coverage ? {coverage:reading.coverage} : {}),
     unmatchedEvidence: reading.unmatchedEvidence, reportedMiss: reading.reportedMiss || "",
     keptWording: reading.profile?.filter(row => row.kept).map(row => ({
       dimension:row.label, paragraph:row.paragraph, reviewedQuote:row.quote,
@@ -609,6 +610,7 @@ export function editorialRecord(reading) {
       const edited = note.decision === "edited";
       return {
         original: note.original, current: note.quote, kind: current.kind, speaker: note.speaker, reason: current.reason,
+        ...(note.componentScope ? {componentScope:note.componentScope} : {}),
         ...(note.game ? {game:note.game} : {}),
         previousFinding: edited ? { kind: note.kind, reason: note.reason } : undefined,
         evidence: note.evidence, proposal: note.proposal, sourceMatch: note.sourceMatch, independentClaim: note.independentClaim,

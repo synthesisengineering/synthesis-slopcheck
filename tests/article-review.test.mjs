@@ -189,7 +189,6 @@ test("authorship labels in the assignment cannot change the judge's input or rem
   assert.ok(request("Explain how AI-written notices affect readers.").userPrompt.includes("AI-written notices"));
 });
 
-
 test("a reader-context finding and source evidence can address the same words independently", async () => {
   const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url), "utf8"));
   const {input} = cases.find(item => item.id === "forwarded-email");
@@ -215,7 +214,6 @@ test("a reader-context finding and source evidence can address the same words in
   assert.equal(exported.findings[0].reason, reason);
   assert.equal(exported.factCheck.claims[0].quote, quote);
 });
-
 
 test("a labeled single FAQ retains its question and local evidence, while a feature keeps its reading order", () => {
   const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url)));
@@ -629,7 +627,6 @@ test("the Google Docs sidebar offers only the same models and defaults as the we
   }
 });
 
-
 test("a private cap requires persistent accounting and an explicit scope; uncapped accounting is available", () => {
   assert.equal(privateUsagePolicy({}),null);
   for (const env of [{SLOPCHECK_DAILY_LIMIT:"2"}, {SLOPCHECK_USAGE_SCOPE:"staff"},
@@ -667,4 +664,13 @@ test("a weakly sourced lead still reaches the first edit when the model only pra
   assert.match(reading.plan[0].quote,/twice as many people/);
   assert.equal(reading.plan[1].kind,"keep");
   assert.equal(reading.average,null);
+});
+
+test("a scope follows an interactive reference without attaching to an unrelated claim or an ordinary event", async () => {
+  const {passageScope} = await import("../article-coverage.mjs");
+  const words = "The poll below shows support for evening buses. The hearing starts at noon.";
+  assert.match(passageScope(words,undefined,"evening buses"),/Poll/);
+  assert.equal(passageScope(words,undefined,"at noon"),undefined);
+  assert.equal(passageScope("The game shows why the two teams draw a crowd."),undefined);
+  assert.equal(passageScope("The survey shows a rise in average rents."),undefined);
 });

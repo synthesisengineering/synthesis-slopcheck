@@ -2,7 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { privateAdmissions } from "./private-usage.mjs";
-import { readInstallation, renderInstallation } from "./installation.mjs";
+import { readInstallation, renderInstallation, operatorFeedbackUrl } from "./installation.mjs";
 import { sponsoredReview, providerSettings, maxCharacters, json, generateReading, reviewerIdentity } from "./sponsored-review.mjs";
 import { publicReference } from "../involvement.mjs";
 import { dailyLimit } from "./usage.mjs";
@@ -13,11 +13,12 @@ const assets = new Set(["index.html","estimate.html","involvement.mjs","involvem
   "writer-review.mjs","writer-view.mjs","game-listings.mjs","providers.js","model-api.mjs","passes.js","orchestrator.js","LICENSE",
   "review-contract.mjs","compare.html","compare.mjs","compare.css","comparison-core.mjs","compare-transfer.mjs",
   "evaluation/library-pair.mjs","evaluation/recorded-pair.mjs","evaluation/recordings/library-before.json",
-  "evaluation/recordings/library-after.json","developers.html","draft-intake.mjs","page-capture.mjs"]);
+  "evaluation/recordings/library-after.json","developers.html","draft-intake.mjs","page-capture.mjs","article-coverage.mjs","material-view.mjs"]);
 const headersFile = await readFile(new URL("../_headers",import.meta.url),"utf8");
 const headers = Object.fromEntries(headersFile.split("\n").filter(line=>line.startsWith("  ")).map(line=>{
   const at=line.indexOf(":"); return [line.slice(0,at).trim().toLowerCase(),line.slice(at+1).trim()];
 }));
+const feedbackUrl = operatorFeedbackUrl(process.env.SLOPCHECK_FEEDBACK_URL);
 const localModel = process.env.SLOPCHECK_LOCAL_MODEL;
 const settings = localModel ? {label:"the local model", provider:"ollama", model:localModel, revision:process.env.SLOPCHECK_REVIEW_REVISION, generate:async(job, signal)=>{
   const endpoint = new URL("/api/chat", process.env.SLOPCHECK_OLLAMA_URL || "http://127.0.0.1:11434");
@@ -117,6 +118,7 @@ const server=createServer(async (req,res)=>{
     else if (path === "/api/review" && req.method === "GET") {
       response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout,
         installation:"self-hosted",allowance:await admissions.allowance(),
+        ...(feedbackUrl ? {feedbackUrl} : {}),
         ...(history ? {history:{enabled:true,retentionDays:historyConfig.retentionDays}} : {})});
     }
     else if (path === "/api/review" && req.method === "POST") {

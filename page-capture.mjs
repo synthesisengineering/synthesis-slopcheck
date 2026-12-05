@@ -1,6 +1,5 @@
 // This function also runs as a saved bookmark on a publisher's page; keep it self-contained.
-export function captureFromPublisher() {
-  const target = "https://tools.synthesiswriting.org/slopcheck/";
+function captureFromPublisher(target) {
   const origin = new URL(target).origin;
   const selection = String(window.getSelection() || "");
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
@@ -17,9 +16,19 @@ export function captureFromPublisher() {
   window.addEventListener("message",receive);
 }
 
+export function editorBookmark(editorAddress) {
+  const target = new URL(editorAddress);
+  target.search = "";
+  target.hash = "";
+  target.username = "";
+  target.password = "";
+  const call = "(" + captureFromPublisher.toString() + ")(" + JSON.stringify(target.href) + ")";
+  return "javascript:" + encodeURIComponent(call);
+}
+
 export function installPageCapture(draft,status) {
   const bookmark = document.querySelector(".bookmarklet");
-  if (bookmark) bookmark.href = "javascript:"+encodeURIComponent("("+captureFromPublisher.toString()+")()");
+  if (bookmark) bookmark.href = editorBookmark(location.href);
   if (location.hash.startsWith("#url=")) {
     const value = new URLSearchParams(location.hash.slice(1)).get("url");
     history.replaceState(null,"",location.pathname+location.search);

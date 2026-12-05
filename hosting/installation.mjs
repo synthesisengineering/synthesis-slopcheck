@@ -56,3 +56,12 @@ export function renderInstallation(html, installation) {
   if (!html.includes(brandMarker) || !html.includes(creditMarker)) throw new Error("This page needs an installation name and operator credit.");
   return html.replace(brandMarker, () => title).replace(creditMarker, () => credit);
 }
+
+export function operatorFeedbackUrl(value) {
+  if (!value) return null;
+  const url = new URL(value);
+  if (url.protocol !== "https:" || url.username || url.password) {
+    throw new TypeError("Set SLOPCHECK_FEEDBACK_URL to an HTTPS feedback page without credentials.");
+  }
+  return url.href;
+}
