@@ -45,6 +45,8 @@ If you plan to share a project with colleagues, check the sharing options for yo
 
 ## Check the reading
 
+Read a suggestion to keep a passage alongside its fact check. A clear sentence can make a promise the source cannot support. If a notice says to allow ten extra minutes, you can report the advice. To say the detour takes ten minutes longer, you would need a timed comparison. If a review suggests that a loose board caused a bridge closure, ask the person who ordered the closure what prompted it.
+
 Suppose a draft says a library had twice as many visitors. Its gate log says it counted 12 entries in one hour and 24 in three hours. A returning visitor could count twice. A useful review should ask whether the reporter can establish how many distinct people came. It can still credit a strong closing scene. Compare your judgment with the [worked article](https://tools.synthesiswriting.org/slopcheck/article-example.html) or [read the illustrated five-quality guide](https://tools.synthesiswriting.org/slopcheck/quality-profile.html#radar-chart).
 
 The web app's [reviewer instructions](../article-review.mjs) and [editorial test cases](../tests/editorial-acceptance.md) are open to inspection. A chat gives its own reading and may choose different passages from the website.

@@ -6,7 +6,7 @@ You can use SlopCheck’s editorial questions in an ordinary ChatGPT conversatio
 
 1. Start a new chat and paste the [five-dimension review instructions](claude-project.md#instructions-to-copy). The same plain-text instructions work in either chat service.
 2. Add your article under **Draft**. State who will read it. If you want claims checked against a notice, interview or other record, paste the relevant words under **Source**, with a name for the record. Use material you can share under your ChatGPT account’s data settings.
-3. Read the passage behind the lowest rating. Decide whether the suggested edit would help your reader. Each of the five qualities gets a word and points out of 100 when the text supports a judgment. The story average gives all five equal weight and appears only when all five have points. Read the separate fact check for a claim you need to verify before filing.
+3. Read the passage behind the lowest rating. Decide whether the suggested edit would help your reader. Each of the five qualities gets a word and points out of 100 when the text supports a judgment. The story average gives all five equal weight and appears only when all five have points. Even a sentence the reviewer praises can contain a claim that needs reporting. Compare its wording with the source before filing. [See how to check a suggestion against a notice](claude-project.md#check-the-reading).
 
 For a first exercise, try the [fictional full-length library feature and reporting record](https://tools.synthesiswriting.org/slopcheck/article-example.html). Compare the model’s advice about the attendance figures with the wording of the gate log. Could a returning visitor count twice?
 
