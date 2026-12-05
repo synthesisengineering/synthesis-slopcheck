@@ -200,7 +200,9 @@ function init() {
   setupCharCount();
   articleIntake = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,fetchPreview:async (url,signal) => {
     const config = sponsor || await refreshSponsor().catch(() => null);
-    const token = await getTurnstileToken(signal, config?.siteKey || "");
+    const token = await getTurnstileToken(signal, config?.siteKey || "").catch(cause => {
+      throw new Error("The browser check stopped before SlopCheck requested the article. Choose Preview article to try again, or replace the link with the article text.", {cause});
+    });
     const response = await fetch(new URL("api/import",import.meta.url),{
       method:"POST",headers:{"Content-Type":"application/json","X-Turnstile-Token":token},
       body:JSON.stringify({url}),signal
