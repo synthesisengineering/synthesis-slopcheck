@@ -226,6 +226,57 @@ test("public visitors see a shared balance before typing and can keep the articl
   assert.equal(await page.locator("#analyze-button").isEnabled(),true);
 });
 
+test("a known sponsor funding pause appears on arrival, keeps the article, and offers the saved example", async t => {
+  const {browser,url}=await openSite(t);
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  const until=new Date(Date.now()+290000).toISOString();
+  let attempts=0;
+  await page.route("**/api/review", route=>{
+    if (route.request().method()==="POST") attempts++;
+    return route.fulfill({json:{installation:"public",provider:"OpenAI",siteKey:null,maxCharacters:48000,
+      fundingPausedUntil:until,allowance:{limit:100,remaining:47,resetsAt:new Date(Date.now()+400000).toISOString()}}});
+  });
+  await page.goto(url);
+  const panel=page.locator("#review-availability");
+  await panel.getByText("Sponsored reviews are paused.",{exact:true}).waitFor({timeout:4000});
+  assert.match(await panel.innerText(),/47 of 100 daily slots/);
+  assert.ok(await panel.getByRole("link",{name:"Try a saved review"}).isVisible());
+  assert.ok(await panel.getByRole("link",{name:"run the open-source editor yourself"}).isVisible());
+  await page.locator("#content").fill(guide.input.draft);
+  await page.locator("#analyze-button").evaluate(b=>b.click());
+  await page.waitForFunction(()=>document.activeElement?.id==="allowance-summary");
+  assert.equal(attempts,0);
+  await panel.getByRole("button",{name:"use your own provider key"}).click();
+  assert.equal(await page.locator("#content").inputValue(),guide.input.draft);
+  assert.equal(await panel.isVisible(),false);
+});
+
+test("when funding stops during a review, the tab holds the draft and waits for the writer to resume",async t=>{
+  const {browser,url}=await openSite(t);const page=await browser.newPage();
+  const start=Date.parse("2027-02-04T10:00:00Z");await page.clock.install({time:new Date(start)});
+  const until=new Date(start+300000).toISOString();let attempts=0;
+  await page.route("**/api/review",route=>{
+    if (route.request().method()==="POST") {
+      attempts++;
+      return attempts===1?route.fulfill({status:429,json:{code:"sponsor_funding_paused",fundingPausedUntil:until}}):route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+    }
+    return route.fulfill({json:{installation:"public",provider:"OpenAI",siteKey:null,maxCharacters:48000,
+      allowance:{limit:100,remaining:76,resetsAt:new Date(start+3600000).toISOString()}}});
+  });
+  await page.goto(url);await page.getByText("76 of 100 free reviews left today.").waitFor();
+  await page.locator("#content").fill(guide.input.draft);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  const panel=page.locator("#review-availability");await panel.getByText("Sponsored reviews are paused.",{exact:true}).waitFor({timeout:4000});
+  assert.equal(await page.locator("#retry-review").isVisible(),false);
+  await page.locator("#analyze-button").evaluate(b=>b.click());
+  assert.equal(attempts,1);
+  await page.clock.fastForward(301000);await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await panel.getByText("76 of 100 free reviews left today.",{exact:true}).waitFor();
+  assert.equal(attempts,1);assert.equal(await page.locator("#content").inputValue(),guide.input.draft);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByRole("heading",{name:"Your article review"}).waitFor();assert.equal(attempts,2);
+});
+
 test("temporary capacity on an uncapped host keeps the draft and offers a retry", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage();
