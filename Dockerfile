@@ -9,6 +9,7 @@ COPY estimate.html involvement.mjs involvement-view.mjs about.html tutorial.html
 COPY article-review.mjs article-edits.mjs article-view.mjs writer-review.mjs writer-view.mjs game-listings.mjs model-api.mjs article-coverage.mjs material-view.mjs ./
 COPY developers.html compare.html compare.css compare.mjs comparison-core.mjs compare-transfer.mjs review-contract.mjs draft-intake.mjs page-capture.mjs ./
 COPY evaluation/ ./evaluation/
+COPY saved-view.html saved-reviews.mjs saved-review.css ./
 COPY article-input/*.mjs ./article-input/
 COPY hosting/*.mjs hosting/quota.sql ./hosting/
 COPY hosting/schema/ ./hosting/schema/

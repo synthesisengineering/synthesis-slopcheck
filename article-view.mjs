@@ -207,7 +207,7 @@ function quality(reading, textarea, openPassage, onSelect) {
   return box;
 }
 
-const factLabels={"fact-to-check":"Needs checking","source-match":"Check source match",supported:"Supported",
+export const factLabels={"fact-to-check":"Needs checking","source-match":"Check source match",supported:"Supported",
   contradicted:"Contradicted",unconfirmed:"Insufficient evidence",viewpoint:"Attributed view",advice:"Compare advice","needs-recheck":"Edited · check again"};
 
 function manualReview(textarea, recordText) {
@@ -258,7 +258,7 @@ function ratingNote(row) {
     row.quote, row.reason, row.nextStep]);
 }
 
-function reportingPriority(note) {
+export function reportingPriority(note) {
   const {kind} = currentFinding(note);
   if (kind === "contradicted") return 0;
   if (kind === "source-match" && note.proposal?.kind === "contradicted") return 1;
@@ -271,6 +271,17 @@ function decisionSection(label, type) {
   section.setAttribute("aria-label", label);
   section.append(el("h4", label));
   return section;
+}
+
+export function passageToKeep(profile, plan, facts, changes) {
+  const overlaps = (a,b) => a.start < b.end && b.start < a.end;
+  const grounded = row => row.quote && !changes.some(edit => overlaps(row,edit)) &&
+    !facts.some(note => overlaps(row,note) && Number.isFinite(reportingPriority(note)));
+  const suggested = plan.find(edit => edit.kind === "keep" && grounded(edit));
+  if (suggested) return suggested;
+  const strengths = profile.filter(row => ["Strong","Standout"].includes(row.rating) && row.reason && grounded(row));
+  strengths.sort((a,b) => ratings.indexOf(b.rating) - ratings.indexOf(a.rating) || (b.points ?? 0) - (a.points ?? 0));
+  return strengths[0];
 }
 
 function openingPassages(reading, changes) {
@@ -287,16 +298,10 @@ function openingPassages(reading, changes) {
       el("small", "Paragraph " + weaker.paragraph), ratingNote(weaker));
     else change.append(el("p", "This reading suggests no wording change."));
   }
-  const overlaps = (a,b) => a.start < b.end && b.start < a.end;
-  const grounded = row => row.quote && !changes.some(edit => overlaps(row,edit)) &&
-    !reading.facts.some(note => overlaps(row,note) && Number.isFinite(reportingPriority(note)));
-  const suggested = reading.plan.find(edit => edit.kind === "keep" && grounded(edit));
-  const strengths = reading.profile.filter(row => ["Strong","Standout"].includes(row.rating) && row.reason && grounded(row));
-  strengths.sort((a,b) => ratings.indexOf(b.rating) - ratings.indexOf(a.rating) || (b.points ?? 0) - (a.points ?? 0));
-  const choice = suggested || strengths[0];
+  const choice = passageToKeep(reading.profile, reading.plan, reading.facts, changes);
   if (choice) {
     keep.append(el("blockquote", choice.quote), el("p", choice.reason || choice.direction),
-      el("small", "Paragraph " + choice.paragraph), suggested ? editNote(suggested) : ratingNote(choice));
+      el("small", "Paragraph " + choice.paragraph), choice.kind === "keep" ? editNote(choice) : ratingNote(choice));
   } else keep.append(el("p", "This reading did not single out a passage to keep."));
   return [change,keep];
 }

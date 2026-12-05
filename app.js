@@ -45,6 +45,15 @@ async function refreshSponsor() {
       const config = await response.json();
       if (typeof config.provider !== "string" || !Number.isSafeInteger(config.maxCharacters)) throw new Error("Invalid review configuration.");
       sponsor = config;
+      const savedNav = $("saved-reviews-nav");
+      savedNav.hidden = config.installation !== "self-hosted" || config.history?.enabled !== true;
+      if (savedNav.hidden) savedNav.replaceChildren();
+      else if (!savedNav.firstChild) {
+        const saved = document.createElement("a");
+        saved.href = new URL("saved-view.html", import.meta.url);
+        saved.textContent = "Saved reviews";
+        savedNav.append(saved);
+      }
       updateReviewRoute();
       return config;
     } catch (error) {
@@ -495,6 +504,8 @@ function setupAnalyze() {
 
 function abandonReview() {
   sourcedReading = null;
+  $("private-review").replaceChildren();
+  $("private-review").hidden = true;
   $("compare-reviewed").hidden = true;
   $("compare-reviewed").onclick = null;
   $("reading-record").hidden = true;
@@ -604,6 +615,7 @@ async function runAnalysis(kind, prior = null) {
       if (coverage) input.coverage = coverage;
       if (assignment) input.assignment = assignment;
       let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
+      let privateCopy = null;
       const review = await readArticle(input, async request => {
         if (tier === "byok") return analyze(request);
         const config = await refreshSponsor();
@@ -637,6 +649,9 @@ async function runAnalysis(kind, prior = null) {
         }
         const answer = await response.json();
         reviewer = answer.reviewer || null;
+        if (config.installation === "self-hosted" && config.history?.enabled === true && typeof answer.saveReceipt === "string") {
+          privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
+        }
         return answer.text;
       });
       if (activeRun !== run) return;
@@ -680,6 +695,18 @@ async function runAnalysis(kind, prior = null) {
       }, {previous:sameReviewer ? prior.reading : null, reviewAgain:reading => runAnalysis("writing",{reading, reviewer, input})});
       el.result.append(reporterFeedback(rubricVersion,sponsor));
       const compare = $("compare-reviewed");
+      if (privateCopy) {
+        // The history module is served only by an authenticated installation with storage enabled.
+        try {
+          const {offerPrivateSave} = await import("./saved-reviews.mjs");
+          if (activeRun !== run) return;
+          offerPrivateSave($("private-review"), {...privateCopy, facts:review.facts});
+        } catch {
+          if (activeRun !== run) return;
+          $("private-review").hidden = false;
+          $("private-review").textContent = "Saving is unavailable. You can still use this review.";
+        }
+      }
       compare.textContent = "Compare a revision";
       compare.hidden = false;
       compare.onclick = () => sendToComparison({...input,draftId:comparisonDraftId},review,reviewer)

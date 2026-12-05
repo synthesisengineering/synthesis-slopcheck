@@ -59,6 +59,10 @@ To use an existing access list, configure `SLOPCHECK_AUTH_POLICY_URL` with the H
 
 An operator can use a policy on its own or require both the policy and a local allowlist match. Changes to a policy take effect on the next request. The application protects the editor, page assets, link import and sponsored article reviews. The readiness endpoint `/healthz` makes no provider call. The separately enabled machine API requires its own operator-issued bearer token.
 
+## Private saved reviews
+
+For a reporter who needs to reopen a particular draft or show a colleague one rating and its passage, the self-hosted editor offers [private saved reviews](SAVED-REVIEWS.md). The publication supplies sign-in, current story permissions, a separate database and its own retention period. A reporter chooses when to save a review.
+
 ## Self-hosted review API and agent tools
 
 A publishing system can submit its original article text and reporting directly to this installation. A model-evaluation team can submit anonymous draft IDs under the same assignment and reviewer configuration. The [API reference and operator guide](MACHINE-REVIEW.md) covers credentials, validated responses, persistent retries and the MCP tools. The [OpenAPI definition](schema/openapi.json) and [result schema](schema/review-result.json) are included with the source.

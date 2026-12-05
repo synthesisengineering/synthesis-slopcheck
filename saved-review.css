@@ -1,0 +1,30 @@
+.saved-page { padding-block: 2rem 4rem; overflow-wrap: anywhere; }
+.saved-page h1 { margin: 0; font: 650 clamp(2rem, 5vw, 3rem)/1.15 var(--font-serif); }
+.saved-page h2 { margin-block: 1.75rem .45rem; }
+.saved-page h3 { margin: .45rem 0; }
+.saved-page #saved-status:empty { display: none; }
+.saved-page blockquote { margin: .7rem 0; padding: .55rem 1rem; border-inline-start: 3px solid var(--accent); }
+.saved-page .saved-date, .saved-page .saved-score { color: var(--text-muted); font: .88rem/1.5 var(--font-sans); }
+.saved-page .saved-findings { padding-left: 1.4rem; }
+.saved-findings li, .saved-list li { margin: .5rem 0; }
+.saved-page .saved-access { border-top: 1px solid var(--border); padding-top: .5rem; }
+.saved-page .saved-access label, #private-review label { display: block; margin: .55rem 0; }
+.saved-page .saved-access input, .saved-page .saved-access select, #private-review input[type="url"] {
+  display: block; width: 100%; max-width: 31rem; padding: .55rem; margin: .25rem 0 .55rem;
+  font: 1rem/1.4 var(--font-sans); color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .25rem;
+}
+.saved-access .note-button, .saved-list .note-button { margin: .25rem .5rem .25rem 0; }
+.saved-page .saved-passage { margin: 1rem 0; padding: 1rem 1.1rem; border: 1px solid var(--border); background: var(--surface); }
+.saved-page .saved-passage p { margin: .5rem 0; }
+.saved-page .saved-access form { max-width: 35rem; }
+.saved-page .saved-list { padding-left: 1.4rem; }
+.saved-page .saved-list small { display: block; }
+.saved-page details { margin-block: 1.1rem; }
+.saved-page .saved-draft { white-space: pre-wrap; }
+#private-review { margin-block: .7rem; }
+#private-review form { max-width: 36rem; }
+#private-review p { margin: .55rem 0; }
+
+#private-review .saved-reporting { margin: 1rem 0; padding: .6rem 1rem; border: 1px solid var(--border); }
+#private-review .saved-reporting input { margin-inline: 0 .55rem; vertical-align: middle; accent-color: var(--accent); }
+#private-review .saved-reporting label { cursor: pointer; }
