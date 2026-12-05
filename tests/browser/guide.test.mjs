@@ -1051,6 +1051,34 @@ test("an imported excerpt keeps its scope and a replacement draft gets a fresh s
   assert.deepEqual(scopes,[true,false]);
 });
 
+test("a stopped link preview keeps the address and offers the next editorial step", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const submissions = [];
+  page.on("request", request => {
+    if (request.method() === "POST") submissions.push(new URL(request.url()).pathname);
+  });
+  await page.route("**/api/review", route => route.fulfill({json:{
+    provider:"Example reviewer", siteKey:"test-site", maxCharacters:48000
+  }}));
+  await page.route("https://challenges.cloudflare.com/**", route => route.abort("failed"));
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  const address = "https://news.example.org/evening-library";
+  await draft.fill(address);
+  const preview = page.getByRole("button",{name:"Preview article",exact:true});
+  await preview.click();
+  const notice = page.locator("#status.error");
+  await notice.waitFor();
+  assert.match(await notice.innerText(), /browser check.*before SlopCheck requested the article/i);
+  assert.match(await notice.innerText(), /Preview article.*again.*replace the link with the article text/i);
+  assert.equal(await draft.inputValue(), address);
+  assert.equal(await preview.isEnabled(), true);
+  await draft.fill(guide.input.draft);
+  assert.ok(await page.getByRole("button",{name:"Review my draft",exact:true}).isEnabled());
+  assert.deepEqual(submissions, []);
+});
+
 test("an unavailable browser check explains that the article was never sent", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage();
