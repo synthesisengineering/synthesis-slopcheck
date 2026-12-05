@@ -27,7 +27,7 @@ export async function reserveDailyReview(database, day, limit, scope = "public")
   return !!row;
 }
 
-export async function readReviewJson(request) {
+export async function readReviewJson(request,byteLimit=maximumBytes) {
   if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json")) throw new Error("Use JSON.");
   const stream = request.body?.getReader();
   if (!stream) throw new Error("Paste a draft.");
@@ -37,7 +37,7 @@ export async function readReviewJson(request) {
     const {done, value} = await stream.read();
     if (done) break;
     bytes += value.byteLength;
-    if (bytes > maximumBytes) { await stream.cancel(); throw new RangeError(); }
+    if (bytes > byteLimit) { await stream.cancel(); throw new RangeError(); }
     text += decoder.decode(value, {stream:true});
   }
   return JSON.parse(text + decoder.decode());
@@ -77,7 +77,13 @@ export async function sponsoredReview(request, settings) {
     const job = articleRequest(input);
     const signal = AbortSignal.any([request.signal, deadline]);
     const text = await generateReading(settings,job,signal);
-    return json({text, reviewer:reviewerIdentity(settings)});
+    const reviewer = reviewerIdentity(settings);
+    const result = {text, reviewer};
+    if (settings.issueSaveReceipt) {
+      // Optional private storage can be unavailable while the editorial reading succeeds.
+      try { result.saveReceipt = await settings.issueSaveReceipt(input, text, reviewer); } catch { /* No receipt grants a save. */ }
+    }
+    return json(result);
   } catch (error) {
     if (deadline.aborted) return json({error:"The provider ran out of time. Your draft is still in this tab."},504);
     if (error?.status === 429) return json({code:"reviewer_busy",error:"The provider cannot accept this review right now."},429);

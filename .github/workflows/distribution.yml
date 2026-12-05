@@ -92,8 +92,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci --prefix hosting --ignore-scripts --no-audit --no-fund
+      - name: Install the browser for the private saved-review journey
+        working-directory: tests/browser
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright-core install --with-deps --only-shell chromium
       - run: node --test hosting/tests/*.test.mjs
         env:
+          SLOPCHECK_TEST_HISTORY_BROWSER: '1'
           SLOPCHECK_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/slopcheck_test
 
   ci:

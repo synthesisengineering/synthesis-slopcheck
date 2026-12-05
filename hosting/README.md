@@ -16,6 +16,8 @@ Operators can read daily totals with `SELECT scope, day, used FROM review_quota 
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
+For a reporter who needs to reopen a particular draft or show a colleague one rating and its passage, the self-hosted editor offers [private saved reviews](SAVED-REVIEWS.md). The publication supplies sign-in, current story permissions, a separate database and its own retention period. A reporter chooses when to save a review.
+
 ## Give your installation a name and logo
 
 A reporter can recognize the site their publication operates from any page. The header shows the installation name, its operator and a credit linking to Synthesis SlopCheck and the MIT license. The original name appears if you omit these settings.

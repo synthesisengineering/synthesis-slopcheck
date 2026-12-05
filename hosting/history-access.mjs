@@ -1,0 +1,98 @@
+import { createHmac } from "node:crypto";
+import { readReviewJson } from "./sponsored-review.mjs";
+
+export class HistoryError extends Error {
+  constructor(status,message) { super(message); this.status=status; }
+}
+export const missing = () => new HistoryError(404,"This saved review or finding is unavailable to this account.");
+export const invalid = () => new HistoryError(400,"Check the saved-review request and try again.");
+
+function validId(value) {
+  return typeof value==="string" && value.length>0 && value.length<=256
+    && value.trim()===value && !/[\u0000-\u001f\u007f]/u.test(value);
+}
+export function canonicalStory(value) {
+  const keys=["source","parent","id","version"];
+  if (!value || typeof value!=="object" || Array.isArray(value) || Object.keys(value).length!==keys.length ||
+      !keys.every(k=>Object.hasOwn(value,k) && validId(value[k]))) return null;
+  return Object.fromEntries(keys.map(k=>[k,value[k]]));
+}
+function https(value) {
+  if (typeof value!=="string" || value.length>2048) return null;
+  try {
+    const url=new URL(value);
+    return url.protocol==="https:" && !url.username && !url.password && !url.hash ? url : null;
+  } catch { return null; }
+}
+export function storyReference(value) {
+  const tuple=canonicalStory(value);
+  if (tuple) return tuple;
+  const url=value && Object.keys(value).length===1 && https(value.url);
+  if (url) return {url:url.href};
+  throw new HistoryError(400,"Supply the newsroom story’s HTTPS link or its source, parent, story and version identifiers.");
+}
+
+function databaseIdentity(value) {
+  let url;
+  try { url=new URL(value); } catch { throw new Error("Supply a dedicated PostgreSQL history database."); }
+  if (!["postgres:","postgresql:"].includes(url.protocol) || !url.pathname.slice(1)) throw new Error("Supply a dedicated PostgreSQL history database.");
+  return [url.searchParams.get("host")||url.hostname,url.searchParams.get("port")||url.port||"5432",decodeURIComponent(url.pathname)].join("|");
+}
+export function historySettings(env) {
+  const enabled=env.SLOPCHECK_HISTORY_ENABLED??"false";
+  if (!["true","false"].includes(enabled)) throw new Error("Set SLOPCHECK_HISTORY_ENABLED to true or false.");
+  if (enabled==="false") {
+    if (Object.keys(env).some(key=>key.startsWith("SLOPCHECK_HISTORY_") && key!=="SLOPCHECK_HISTORY_ENABLED")) {
+      throw new Error("Enable private saved reviews explicitly before configuring history.");
+    }
+    return null;
+  }
+  const authority=env.SLOPCHECK_AUTH_MODE;
+  if (env.SLOPCHECK_HOST_ACCESS!=="private" || !["iap","google"].includes(authority)) throw new Error("Private saved reviews require authenticated private hosting.");
+  const origin=https(env.SLOPCHECK_HISTORY_ORIGIN ?? env.SLOPCHECK_AUTH_ORIGIN);
+  if (!origin || origin.pathname!=="/" || origin.search || (authority==="google" && origin.origin!==env.SLOPCHECK_AUTH_ORIGIN)) {
+    throw new Error("Supply the installation’s HTTPS origin for private saves.");
+  }
+  const policy=https(env.SLOPCHECK_HISTORY_POLICY_URL);
+  if (!policy) throw new Error("Configure an HTTPS story permission adapter for private saved reviews.");
+  const token=env.SLOPCHECK_HISTORY_POLICY_TOKEN;
+  if (typeof token!=="string" || token.length<32 || token.length>4096 || /\s/u.test(token)) throw new Error("Supply the adapter’s service credential.");
+  const scope=env.SLOPCHECK_HISTORY_SCOPE;
+  if (!validId(scope)) throw new Error("Supply a distinct history scope for this installation.");
+  const secret=env.SLOPCHECK_HISTORY_RECEIPT_SECRET??"";
+  const key=Buffer.from(secret,"base64url");
+  if (key.length!==32 || key.toString("base64url")!==secret || secret===token || secret===env.SLOPCHECK_AUTH_SESSION_SECRET ||
+      token===env.SLOPCHECK_API_TOKEN || token===env.SLOPCHECK_REVIEW_KEY) throw new Error("Supply independent service and 32-byte base64url receipt secrets.");
+  const retentionDays=Number(env.SLOPCHECK_HISTORY_RETENTION_DAYS);
+  if (!Number.isSafeInteger(retentionDays) || retentionDays<1 || retentionDays>36500) throw new Error("Choose a private history retention period of 1 to 36,500 days.");
+  const database=env.SLOPCHECK_HISTORY_DATABASE_URL;
+  const db=databaseIdentity(database);
+  if (env.SLOPCHECK_USAGE_DATABASE_URL && db===databaseIdentity(env.SLOPCHECK_USAGE_DATABASE_URL)) throw new Error("Keep editorial history in a separate database from metering and machine receipts.");
+  return {origin:origin.origin,policy:policy.href,token,key,scope,authority,database,retentionDays,
+    cursorKey:createHmac("sha256",key).update("saved-review-list-cursor-v1").digest()};
+}
+
+// The operator's adapter authenticates this installation and resolves the reporter's CMS
+// reference. Published links, provider names and client-supplied emails do not identify a reader.
+export function storyPolicy(config,fetcher=fetch) {
+  return async (identity,action,story,draftHash,extra={}) => {
+    let response,decision;
+    try {
+      response=await fetcher(config.policy,{method:"POST",cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000),
+        headers:{Authorization:"Bearer "+config.token,Accept:"application/json","Content-Type":"application/json","Cache-Control":"no-store"},
+        body:JSON.stringify({version:1,installation:config.scope,authority:config.authority,subject:identity.subject,
+          action,story,draftHash,...extra})});
+      if (response.status===403 || response.status===404) return null;
+      if (response.status!==200) throw new Error();
+      decision=await readReviewJson(response,16384);
+    } catch { throw new HistoryError(503,"The current story permission could not be checked. Try again later."); }
+    if (decision?.allowed===false) return null;
+    const canonical=canonicalStory(decision?.story);
+    if (decision?.allowed!==true || !canonical || decision.draftHash!==draftHash ||
+        (!story.url && Object.keys(canonical).some(k=>canonical[k]!==story[k])) ||
+        (action==="share_finding" && !validId(decision.recipientSubject))) {
+      throw new HistoryError(503,"The story permission service did not confirm this revision.");
+    }
+    return {story:canonical,recipientSubject:decision.recipientSubject};
+  };
+}

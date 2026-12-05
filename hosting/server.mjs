@@ -58,6 +58,17 @@ if (token !== undefined) {
 const authConfigured=Object.keys(process.env).some(key=>key==="SLOPCHECK_IAP_AUDIENCE" || (key.startsWith("SLOPCHECK_AUTH_") && key!=="SLOPCHECK_AUTH_MODE"));
 const auth=authConfigured || (process.env.SLOPCHECK_AUTH_MODE ?? "off")!=="off"
   ? (await import("./google-access.mjs")).googleAccess(process.env, {installation}) : null;
+let history, historyStore, historyConfig;
+if (Object.keys(process.env).some(key=>key.startsWith("SLOPCHECK_HISTORY_"))) {
+  historyConfig=(await import("./history-access.mjs")).historySettings(process.env);
+  if (historyConfig) {
+    historyStore=(await import("./saved-review-store.mjs")).openSavedReviewStore(historyConfig);
+    try { await historyStore.ready(); await historyStore.prune(); }
+    catch { throw new Error("Private history could not open its database. Check the connection, role and saved-review schema."); }
+    history=(await import("./saved-reviews.mjs")).savedReviewService(historyConfig,historyStore);
+    for (const file of ["saved-view.html","saved-reviews.mjs","saved-review.css"]) assets.add(file);
+  }
+}
 
 async function send(res,response) {
   const outgoing={...headers,...Object.fromEntries(response.headers)};
@@ -69,7 +80,8 @@ async function send(res,response) {
 
 const server=createServer(async (req,res)=>{
   try {
-    const path = new URL(req.url, "http://localhost").pathname;
+    const url = new URL(req.url, "http://localhost");
+    const path = url.pathname;
     let response;
     if (auth && path!=="/healthz" && !(machine && path.startsWith("/v1/"))) {
       const isPage=path==="/" || (path.endsWith(".html") && assets.has(path.slice(1)));
@@ -83,8 +95,14 @@ const server=createServer(async (req,res)=>{
       return;
     }
     if (path === "/healthz") {
-      const ready = await admissions.ready().catch(() => false) && (!receipts || await receipts.ready().catch(() => false));
+      const ready = await admissions.ready().catch(() => false) && (!receipts || await receipts.ready().catch(() => false))
+        && (!historyStore || await historyStore.ready().catch(() => false));
       response = json({ready}, ready ? 200 : 503);
+    }
+    else if (history && (path==="/api/saved-reviews" || path.startsWith("/api/saved-reviews/"))) {
+      const body=["GET","HEAD"].includes(req.method)?{}:{body:Readable.toWeb(req),duplex:"half"};
+      const request=new Request(url,{method:req.method,headers:req.headers,...body});
+      response=await history.handle(request,auth.identity(req));
     }
     else if (path.startsWith("/v1/") && machine) {
       const controller = new AbortController();
@@ -98,14 +116,16 @@ const server=createServer(async (req,res)=>{
     }
     else if (path === "/api/review" && req.method === "GET") {
       response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout,
-        installation:"self-hosted",allowance:await admissions.allowance()});
+        installation:"self-hosted",allowance:await admissions.allowance(),
+        ...(history ? {history:{enabled:true,retentionDays:historyConfig.retentionDays}} : {})});
     }
     else if (path === "/api/review" && req.method === "POST") {
       const controller = new AbortController();
       res.once("close",()=>{ if (!res.writableEnded) controller.abort(); });
       const request = new Request("http://localhost/api/review",{method:"POST",headers:req.headers,
         body:Readable.toWeb(req),duplex:"half",signal:controller.signal});
-      response=await sponsoredReview(request,{...settings,reserve:admissions.reserve,timeoutMs:articleTimeout});
+      response=await sponsoredReview(request,{...settings,reserve:admissions.reserve,timeoutMs:articleTimeout,
+        ...(history ? {issueSaveReceipt:(input,text,reviewer)=>history.receipt(auth.identity(req),input,text,reviewer)} : {})});
     } else {
       const file = path === "/" ? "index.html" : path.slice(1);
       const logo = installation?.logo;

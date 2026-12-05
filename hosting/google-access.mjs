@@ -141,7 +141,7 @@ async function finishSignIn(config,request,keys) {
   return new Response(null,{status:303,headers});
 }
 
-async function iapAccess(config,req,keys,fetchPolicy) {
+async function iapAccess(config,req,keys,fetchPolicy,admit) {
   const assertion=req.headers["x-goog-iap-jwt-assertion"];
   if (typeof assertion!=="string" || !assertion) return response(401,"Sign in through this installation’s Google gateway.");
   let claims;
@@ -150,14 +150,14 @@ async function iapAccess(config,req,keys,fetchPolicy) {
       requiredClaims:["exp","iat","sub","email"],clockTolerance:30,maxTokenAge:"10m"}));
   } catch {return response(401,"The Google gateway identity could not be verified.");}
   if (claims.aud!==config.audience || claims.exp<=claims.iat || claims.exp-claims.iat>660 || !allowed(config,claims)) return response(403,"This account does not have access to this SlopCheck installation.");
-  if (!config.policy) return null;
+  if (!config.policy) return admit(req,claims);
   try {
     const result=await fetchPolicy(config.policy,{method:"GET",headers:{Authorization:`Bearer ${assertion}`,Accept:"application/json"},
       redirect:"error",signal:AbortSignal.timeout(policyTimeout)});
-    if (result.status===204) return null;
+    if (result.status===204) return admit(req,claims);
     if (result.status===200 && result.headers.get("content-type")?.includes("application/json")) {
       const decision=(await result.json())?.allowed;
-      if (decision===true) return null;
+      if (decision===true) return admit(req,claims);
       if (decision===false) return response(403,"This account does not have access to this SlopCheck installation.");
     }
     if (result.status===401 || result.status===403) return response(403,"This account does not have access to this SlopCheck installation.");
@@ -168,18 +168,29 @@ async function iapAccess(config,req,keys,fetchPolicy) {
 export function googleAccess(env, {google=googleKeys,iap=iapKeys,fetchPolicy=fetch,installation=null}={}) {
   const config=accessSettings(env);
   config.installation=installation;
+  const admitted = new WeakMap();
+  function admit(req,claims) {
+    admitted.set(req,{subject:claims.sub, email:claims.email.toLowerCase()});
+    return null;
+  }
   async function check(req,path,isPage) {
+    admitted.delete(req);
     if (config.mode==="off") return null;
-    if (config.mode==="iap") return iapAccess(config,req,iap,fetchPolicy);
+    if (config.mode==="iap") return iapAccess(config,req,iap,fetchPolicy,admit);
     if (path===callbackPath) return req.method==="POST" ? finishSignIn(config,req,google) : response(405,"Use the Google sign-in form.");
     if (path==="/auth/logout") {
       if (req.method!=="POST" || req.headers.origin!==config.origin) return response(403,"Use Sign out in the editor.");
       return new Response(null,{status:303,headers:{Location:"/","Cache-Control":"no-store","Set-Cookie":setCookie(sessionCookie,"",0)}});
     }
     const identity=await unseal(config,"session",cookie(req,sessionCookie));
-    if (identity && allowed(config,identity)) return null;
-    if (isPage && req.method==="GET") return showSignIn(config,path);
+    if (identity && allowed(config,identity)) return admit(req,identity);
+    if (isPage && req.method==="GET") {
+      // The server supplies the local allowlisted pathname. Keep the query of a private finding
+      // link through sign-in without putting a client-supplied return address in Location.
+      const search = path==="/saved-view.html" ? new URL(req.url || path,"http://localhost").search : "";
+      return showSignIn(config,path+search);
+    }
     return response(401,"Open the SlopCheck editor and sign in with Google.");
   }
-  return {mode:config.mode, check};
+  return {mode:config.mode, check, identity:req=>admitted.get(req)};
 }
