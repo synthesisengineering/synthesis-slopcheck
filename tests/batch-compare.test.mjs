@@ -20,6 +20,9 @@ import {renderReport} from "../evaluation/report.mjs";
 
 const config = await reviewMetadata(workedReviewer);
 const local = {mode:"worked", config};
+function embeddedStudy(html) {
+  return JSON.parse(html.match(/<script type="application\/json" id="study-data">(.+?)<\/script>/s)[1]);
+}
 function hundredPairs() {
   const desks=["North reading room","West market","South garden","East gallery","Hill museum","Elm workshop","Brook pavilion","Lake kiosk","Park archive","Maple hall"];
   const rows=[];
@@ -102,6 +105,20 @@ test("an interrupted hundred-pair run resumes with 200 accounted originals and z
   t.diagnostic("100 distinct assignments, 200 distinct drafts; stopped after "+partial.complete+", resumed to "+final.complete+", repeated submissions 0.");
   await writeRunFiles(run);
   assert.equal((await readFile(join(dir,"reviews.jsonl"),"utf8")).trim().split("\n").length,200);
+  const ballot=embeddedStudy(await readFile(join(dir,"editor-ballot.html"),"utf8"));
+  const key=JSON.parse(await readFile(join(dir,"comparison-key.json"),"utf8"));
+  assert.equal(new Set(ballot.cases.map(c=>c.id)).size,100);
+  const byId=new Map(input.map(row=>[row.draftId,row]));
+  const byCase=new Map(ballot.cases.map(c=>[c.id,c]));
+  for(const entry of key.cases){
+    const c=byCase.get(entry.id);
+    assert.deepEqual(c.drafts.map(d=>d.label),["A","B"]);
+    for(const privateDraft of entry.drafts){
+      const row=byId.get(privateDraft.draftId);
+      assert.equal(row.caseId,entry.caseId);
+      assert.deepEqual(c.drafts.find(d=>d.label===privateDraft.label),{label:privateDraft.label,draft:row.draft});
+    }
+  }
 });
 test("indeterminate provider outcomes require explicit reconciliation with the same idempotency key",async t=>{
   const {run}=await inRun(t);
@@ -181,6 +198,42 @@ test("the blind editor handout excludes writer identities and compares separate 
   const both=summarizeStudy(study,key,[ballot,next]);
   assert.equal(both.editorAgreement[0].axes.clarity.compared,2);
   assert.equal(both.editorAgreement[0].axes.clarity.disagree,1);
+});
+
+test("the independent ballot contains the anonymous inputs and stays byte-identical when machine answers arrive",async t=>{
+  const rows=demoCases().map((row,i)=>({...row,caseId:"private-assignment-tag",draftId:"private-input-"+i,
+    variant:"private-track-"+i,writer:{provider:"private-studio",model:"private-generator-"+i},
+    assignment:row.assignment+"\nAuthorship: AI-written",source:{name:"private-filename-with-identity",text:row.source.text}}));
+  const {run,dir}=await inRun(t,rows);
+  const file=join(dir,"editor-ballot.html");
+  await writeRunFiles(run);
+  const before=await readFile(file,"utf8");
+  await runBatch(run,{limit:2,review:async row=>{
+    const r=await workedJudge(row,{pointScores:true});
+    r.profile[0].reason="Machine-only assessment 6a4d.";
+    r.factCheck.claims[0].reason="Machine-only source finding 1a6d.";
+    return r;
+  }});
+  await writeRunFiles(run);
+  const html=await readFile(file,"utf8");
+  assert.equal(html,before);
+  const report=await readFile(join(dir,"blind-report.html"),"utf8");
+  assert.match(report,/Machine-only assessment 6a4d/);
+  assert.match(report,/Machine-only source finding 1a6d/);
+  for(const hidden of ["private-assignment-tag","private-input-","private-track-","private-studio","private-generator-",
+    "private-filename-with-identity","Authorship: AI-written","Machine-only","Worked library reading","78.8","85.6","Reviewer’s reading"])
+    assert.ok(!html.includes(hidden),hidden);
+  const data=embeddedStudy(html);
+  const key=JSON.parse(await readFile(join(dir,"comparison-key.json"),"utf8"));
+  assert.equal(data.format,"slopcheck-editor-ballot/1");
+  assert.equal(data.runId,run.id);
+  const [c]=data.cases;
+  assert.equal(c.id,key.cases[0].id);
+  assert.equal(c.assignment,rows[0].assignment.split("\n")[0]);
+  assert.deepEqual(c.source,{text:rows[0].source.text});
+  assert.deepEqual(c.drafts.map(d=>d.label),["A","B"]);
+  for(const {label,draftId} of key.cases[0].drafts)
+    assert.deepEqual(c.drafts.find(d=>d.label===label),{label,draft:rows.find(row=>row.draftId===draftId).draft});
 });
 test("a hard process exit preserves a claimed draft and reconciliation reuses its original key",async t=>{
   const {dir,run}=await inRun(t);

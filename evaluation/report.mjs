@@ -1,15 +1,34 @@
 import {readFile} from "node:fs/promises";
+import {ratingScale} from "../article-review.mjs";
+import {editorBallot} from "./study.mjs";
 
 export async function loadReportAssets() {
-  const [script,css]=await Promise.all([readFile(new URL("./report-client.js",import.meta.url),"utf8"),
-    readFile(new URL("../compare.css",import.meta.url),"utf8")]);
-  return {script,css};
+  const [script,findings,css]=await Promise.all([readFile(new URL("./report-client.js",import.meta.url),"utf8"),
+    readFile(new URL("./review-findings.js",import.meta.url),"utf8"),readFile(new URL("../compare.css",import.meta.url),"utf8")]);
+  return {script,findings,css};
 }
 export async function renderReport(study) { return composeReport(study,await loadReportAssets()); }
-export function composeReport(study,{script,css}) {
+export function composeReport(study,assets) {
+  return composePage(study,assets,{
+    title:"Blinded article comparison",editorLabel:"Editor name or initials",
+    intro:"Read the assignment and reporting, then mark the anonymous drafts. Open the reviewer’s findings after recording your own. This file works offline.",
+    finish:"Reveal reviews for this assignment",hint:"Opening the reviews locks your independent marks. Empty ratings stay unassessed.",
+    notice:"Your independent marks are locked for this assignment. Reviewer findings are now visible."
+  },assets.findings);
+}
+export function composeBallot(study,assets) {
+  return composePage(editorBallot(study),assets,{
+    title:"Independent editor ballot",editorLabel:"Your editor label",
+    intro:"Read the assignment and its reporting record, then judge each draft on its own words. You can leave any dimension unassessed. Download your judgments and return the file to the study coordinator. This ballot works offline.",
+    finish:"Finish this assignment",hint:"Finish the assignment to lock the marks you entered. Empty ratings stay unassessed.",
+    notice:"Your marks are locked for this assignment. You can download them or move to another assignment."
+  },"");
+}
+function composePage(study,{script,css},ui,findings) {
   const json=JSON.stringify(study).replaceAll("<","\\u003c").replaceAll("\u2028","\\u2028").replaceAll("\u2029","\\u2029");
+  const setup="const ballotUI="+JSON.stringify({...ui,scale:ratingScale})+";\n"+findings+"\n";
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">' +
-    '<title>Blinded article comparison | SlopCheck</title><style>'+css+'</style><body class="offline-comparison"><main id="workspace"></main>' +
-    '<script type="application/json" id="study-data">'+json+'</script><script>'+script+'</script></body></html>';
+    '<title>'+ui.title+' | SlopCheck</title><style>'+css+'</style><body class="offline-comparison"><main id="workspace"></main>' +
+    '<script type="application/json" id="study-data">'+json+'</script><script>'+setup+script+'</script></body></html>';
 }

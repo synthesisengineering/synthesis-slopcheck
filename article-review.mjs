@@ -144,7 +144,7 @@ function articleForReader(draft, assignment) {
 // An audience note sometimes includes a separate authorship label. Leave
 // provenance out of the judge's input while preserving the article verbatim
 // and keeping any substantive audience or reporting instructions.
-function reviewerAssignment(brief) {
+export function reviewerAssignment(brief) {
   if (!brief) return undefined;
   const label = /^\s*(?:authorship\s*:\s*)?(?:(?:human|staff)[- ]written|ai[- ](?:written|assisted|generated))\s*[.!]?\s*$/iu;
   return brief.split(/\r?\n/u).filter(line => !label.test(line)).join("\n").trim() || undefined;
