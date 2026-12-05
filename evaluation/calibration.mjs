@@ -1,6 +1,7 @@
 import {createHmac} from "node:crypto";
 import {axes} from "../article-review.mjs";
 import {inputDigest} from "../review-contract.mjs";
+import {pointCounts,pointScorecard,recordPointPair} from "./point-scores.mjs";
 
 function reviewerLabel(spec) {
   const {config}=spec;
@@ -8,10 +9,11 @@ function reviewerLabel(spec) {
     rubricVersion:config.rubricVersion,rubricHash:config.rubricHash,engineVersion:config.engineVersion};
 }
 function axisCounts() {
-  return {compared:0,same:0,higherInLeft:0,higherInRight:0,unrated:0,missing:0,samePassage:0,differentPassage:0};
+  return {compared:0,same:0,higherInLeft:0,higherInRight:0,unrated:0,missing:0,samePassage:0,differentPassage:0,
+    points:pointCounts()};
 }
 function measured(row) {
-  return {word:row.rating,position:row.position,paragraph:row.paragraph,quote:row.quote,reason:row.reason,
+  return {word:row.rating,position:row.position,points:row.points??null,paragraph:row.paragraph,quote:row.quote,reason:row.reason,
     advice:row.recommendation?.text??row.nextStep};
 }
 function claimTypes(claims) {
@@ -65,10 +67,11 @@ export async function calibrateRuns(left,right) {
     else if(!l.review || !r.review || l.status!=="complete" || r.status!=="complete")article.state="missingReview";
     report.coverage.planned++;report.coverage[article.state]++;
     if(article.state!=="pairedReviews"){
-      for(const axis of axes)report.axes[axis.id].missing++;
+      for(const axis of axes){report.axes[axis.id].missing++;report.axes[axis.id].points.missing++;}
       report.articles.push(article);continue;
     }
     article.axes={};
+    article.scorecards={left:pointScorecard(l.review.profile),right:pointScorecard(r.review.profile)};
     for(const axis of axes) {
       const x=l.review.profile.find(row=>row.id===axis.id),y=r.review.profile.find(row=>row.id===axis.id);
       const counts=report.axes[axis.id];
@@ -79,7 +82,8 @@ export async function calibrateRuns(left,right) {
         counts.compared++;outcome=x.position===y.position?"same":x.position>y.position?"higherInLeft":"higherInRight";
       }
       counts[outcome]++;
-      article.axes[axis.id]={left:measured(x),right:measured(y),outcome,samePassage};
+      const pointDifference=recordPointPair(counts.points,x,y);
+      article.axes[axis.id]={left:measured(x),right:measured(y),pointDifference,outcome,samePassage};
     }
     const f=l.review.factCheck,g=r.review.factCheck;
     const claims=claimPairs(f.claims,g.claims);

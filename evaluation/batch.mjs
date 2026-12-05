@@ -267,8 +267,8 @@ export async function main(argv) {
   }
   let rows,spec,review,limit;
   if(command==="demo"){
-    rows=demoCases();spec={mode:"worked",config:await reviewMetadata(workedReviewer)};
-    review=workedJudge;limit=rows.length;
+    rows=demoCases();spec={mode:"worked",exampleRevision:"point-scored-library",config:await reviewMetadata(workedReviewer)};
+    review=row=>workedJudge(row,{pointScores:true});limit=rows.length;
   }else if(command==="run"){
     if(!o.input) throw new Error("Supply --input with the JSONL manifest.");
     limit=attemptLimit(o["max-attempts"],o["budget-usd"],o["max-review-usd"]);
