@@ -75,6 +75,7 @@ class QualityReview(unittest.TestCase):
         self.assertIn(choice, first_rating)
         self.assertEqual(report.count(choice), 1)
         self.assertIn("attribution", requests[0]["messages"][0]["content"].lower())
+        self.assertIn("whether the reporting establishes a cause", requests[0]["messages"][0]["content"])
 
     def test_a_keep_decision_without_an_extra_edit_preserves_the_passage_and_its_reason(self):
         payload=reading()

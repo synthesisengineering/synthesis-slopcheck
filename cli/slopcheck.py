@@ -264,7 +264,9 @@ EDITORIAL_RUBRIC = "\n".join([
     "Distinguish what the reader gains from what the writer contributed. Credit a useful observation, a distinctive voice "
     "or an economical service instruction. Preserve worthwhile wording and qualifications. Shortness alone is no fault.",
     "Explain what works or gets in the reader's way and make a specific keep, revise or reporting decision. "
-    "If an inference goes beyond what was observed, identify the missing link. For a comparison, identify the baseline, "
+    "Before suggesting a link between two events, ask whether the reporting establishes a cause. If it does not, "
+    "suggest a specific reporting question or keep the events separate. Sequence alone cannot support a causal transition. "
+    "For a comparison, identify the baseline, "
     "units and period. For information people will act on, consider audience, order, date and applicability. "
     "When the same opening could serve two reader needs, give the writer the choice. For a reported scene with "
     "time-sensitive public guidance, tell them what to lead with in a service alert and what to preserve in a feature. "
