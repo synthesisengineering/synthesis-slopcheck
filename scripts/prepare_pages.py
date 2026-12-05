@@ -57,7 +57,7 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
     # The machine API, provider credentials and bulk runner belong to the installing organization.
     reader = out / "article-input"
     reader.mkdir()
-    for name in ("package.json", "package-lock.json", "extract.mjs", "components.mjs", "errors.mjs", "import.mjs"):
+    for name in ("package.json", "package-lock.json", "extract.mjs", "components.mjs", "promotions.mjs", "errors.mjs", "import.mjs"):
         shutil.copyfile(ROOT / "article-input" / name, reader / name)
     (out / "hosting").mkdir()
     for name in ("sponsored-review.mjs", "usage.mjs"):

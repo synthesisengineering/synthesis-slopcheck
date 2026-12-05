@@ -1,6 +1,7 @@
 """Check the informational site's links against what both installations ship."""
 import shlex
 import json
+import re
 import tempfile
 import unittest
 from fnmatch import fnmatchcase
@@ -32,6 +33,21 @@ class PageLinks(HTMLParser):
 
 
 class LearningSiteTest(unittest.TestCase):
+    def test_pages_packages_the_article_reader_and_its_relative_imports(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp).resolve()
+            prepare(out, "00000000-0000-0000-0000-000000000000", "2", "test")
+            pending = [out / "functions/api/import.js"]
+            checked = set()
+            while pending:
+                module = pending.pop().resolve()
+                if module in checked:
+                    continue
+                checked.add(module)
+                self.assertTrue(module.is_file(), str(module.relative_to(out)) + " is missing from Pages")
+                for name in re.findall(r"""\bfrom\s+["'](\.{1,2}/[^"']+)["']""", module.read_text()):
+                    pending.append(module.parent / name)
+
     def test_operator_identity_is_visible_on_every_packaged_page(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

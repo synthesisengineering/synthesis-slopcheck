@@ -121,10 +121,6 @@ export function pageComponents(root) {
   function walk(el,depth) {
     if (depth > 220 || el.matches(excluded)) return;
     if (el.tagName === "IMG" && !el.getAttribute("alt")?.trim() && !el.closest("figure") && el.closest("a")) return;
-    if (["SECTION","DIV","UL","OL"].includes(el.tagName)) {
-      const heading = el.firstElementChild;
-      if (heading && /^H[1-6]$/.test(heading.tagName) && /^(?:editor[’']?s picks|related (?:stories|articles)|recommended (?:stories|reading))$/i.test(compact(heading.textContent))) return;
-    }
     const kind = kindOf(el);
     if (kind) {
       if (items.length < limits.items) items.push(descriptor(el,kind,near));

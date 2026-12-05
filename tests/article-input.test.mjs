@@ -28,6 +28,53 @@ test("preview retains the real story, introduction, section break, quoted attrib
   assert.doesNotMatch(preview.text,/Section directory|Weather and advertising/);
 });
 
+test("URL preview removes stand-alone publisher invitations and labeled story links at their boundaries", async () => {
+  const signup = '<p><strong><em>Every wharf. Every tide.</em></strong> <a href="/bulletins/signup">Sign up for the Harbor Bell newsletter</a></p>';
+  const otherStories = ["The bell at Larch Pier", "How a marker buoy gets its number", "The ferry captain’s afternoon shift", "Paint for the winter fleet"];
+  const links = otherStories.map((title,i)=>`<p><a href="/stories/${i}"><em>${title}</em></a></p>`).join("");
+  const afterLinks = "A volunteer marked the last ferry on the chart before going home.";
+  const disclosure = "The desk used the public tide register to check the times.";
+  const html = content.replace("<blockquote>", `<div><h2>Editors’ picks</h2><ol>
+    <li><a href="/news/cabin"><img src="/cabin-small" alt="Cabin thumbnail"><span>Inside the pilot’s cabin</span></a></li>
+    <li><a href="/news/paint">Painting the buoys</a></li></ol>
+    <p>${afterLinks}</p><iframe title="The tide register" src="https://www.youtube.com/embed/register"></iframe></div><blockquote>`)
+    .replace("</article>", `${signup}<h3>Read more</h3>${links}<p><em>${disclosure}</em></p>
+      <figure><img src="/chart" alt="The tide chart"><figcaption>The last sailing is circled in pencil.</figcaption></figure></article>`);
+  const preview = await previewArticle(address, async()=>response(html));
+  const lines = preview.text.split("\n\n");
+  assert.deepEqual(lines, ["A six-week trial gives readers two more hours.", start, afterLinks, quote,
+    "The closing shift", end, disclosure, "Photo caption: The last sailing is circled in pencil."]);
+  assert.deepEqual(preview.coverage.components.map(part=>[part.kind,part.label]),[["video","The tide register"], ["image","The tide chart"]]);
+  assert.equal(preview.coverage.components[0].near,afterLinks);
+  const prompt = articleRequest({draft:preview.text,genre:"Report",coverage:preview.coverage}).userPrompt;
+  for (const title of ["Harbor Bell newsletter","Inside the pilot’s cabin","Painting the buoys",...otherStories]) {
+    assert.ok(!prompt.includes(title));
+  }
+});
+
+test("URL preview preserves reported newsletter mentions, quoted invitations, story headings and source links", () => {
+  const passage = "The clerk showed me the newsletter enrollment form, which still listed last winter’s hours.";
+  const quoted = "“Sign up for our newsletter,” the clerk read aloud.";
+  const items = [
+    `<p>The clerk showed me <a href="/newsletter">the newsletter enrollment form</a>, which still listed last winter’s hours.</p>`,
+    '<blockquote><p>“<a href="/newsletter">Sign up for our newsletter</a>,” the clerk read aloud.</p></blockquote>',
+    '<p><em>The notice says</em> <a href="/newsletter">Sign up for our newsletter</a> <em>on its first line.</em></p>',
+    '<p><strong>The only button on the form said</strong> <a href="/newsletter">Sign up for our newsletter</a></p>',
+    '<h2><a href="/bell">Who rings the bell?</a></h2>',
+    '<h3>Read more</h3><p>During the pilot, readers could sign up in person or by mail.</p>',
+    '<h3>Read more</h3><ul><li><a href="https://records.example.org/notice">The signed notice</a></li><li><a href="/evidence/ledger.pdf">The scanned ledger</a></li></ul>',
+    '<h3>Sources</h3><p><a href="/records/count">The clerk’s count</a></p><p><a href="/records/shift">The duty roster</a></p>',
+    '<p><a href="/notices/register">Sign up for a public hearing</a></p>'
+  ];
+  const lines = extractArticle(content.replace("<blockquote>",items.join("")+"<blockquote>"),address).text.split("\n\n");
+  for (const line of [passage,quoted,"The notice says Sign up for our newsletter on its first line.","Who rings the bell?",
+      "The only button on the form said Sign up for our newsletter", "During the pilot, readers could sign up in person or by mail.",
+      "The signed notice", "The scanned ledger", "Sources",
+      "The clerk’s count", "The duty roster", "Sign up for a public hearing",quote,end]) {
+    assert.ok(lines.includes(line),line);
+  }
+});
+
 test("no hidden truncation for a long feature and no import of marked restricted material", () => {
   const extra = Array.from({length:160},(_,i)=>`<p>Paragraph ${i} records another visit to the reading room and the reason for it.</p>`).join("");
   assert.ok(extractArticle(content.replace("<blockquote>",extra+"<blockquote>"),address).text.endsWith(end));
