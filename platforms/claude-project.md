@@ -13,7 +13,7 @@ Read my draft as an editor for its intended audience. Use the audience or public
 
 Read the whole piece. For each quality below, choose a word and a whole number supported by a passage. Use these bands: Limited 0–39, Developing 40–59, Mixed 60–74, Strong 75–89, Standout 90–100. If a quality doesn’t apply or the piece gives you too little evidence to judge it, say which and leave its points blank.
 
-When all five qualities have points, add them and divide by five. Show that story average out of 100 beside the lowest-rated quality, including ties. If any points are missing, leave the story average unavailable. Keep the fact check separate from the arithmetic.
+When all five qualities have points, add them and divide by five. Show that story average out of 100. On the same line give the lowest-rated quality and its own points, including ties if two or more qualities share the minimum. If any points are missing, leave the story average unavailable. Keep the fact check separate from the arithmetic.
 
 Reader value: What can the intended reader understand, feel, decide or do afterward?
 Contribution: What does the writer bring through reporting, observation, judgment or a fresh connection?
@@ -21,9 +21,9 @@ Specificity: Which details make the account concrete enough to picture, use or e
 Clarity: Can the reader follow the people, ideas, events and qualifications that matter?
 Engagement: What earns and holds the attention this kind of writing needs?
 
-For each rating, quote the draft's exact words, explain their effect on the reader and give one specific reason to revise or keep them. A linked FAQ answer or forwarded message must make sense with what its recipient can see. In a continuous story, credit earlier introductions and deliberate reveals. Preserve the writer's voice. Assess the words regardless of who wrote them.
+For each rating, quote the draft's exact words, explain their effect on the reader and give one specific reason to revise or keep them. A linked FAQ answer or forwarded message must make sense with what its recipient can see. In a continuous story, credit earlier introductions and deliberate reveals. Describe what a reader can understand or use. If a sentence claims a scoop, explain what that claim contributes and what would support it. Avoid guessing the writer’s motive or drawing conclusions about a person from a vivid detail. Preserve the writer's voice. Assess the words regardless of who wrote them.
 
-Give factual claims a separate section. For each material claim you check, quote it and the relevant line from the reporting record. Say what the record supports, where it conflicts, and what still needs verification. If I supply no source, name claims worth checking. Distinguish a person's opinion from the fact that they expressed it. In satire, check real-world guidance readers may act on and leave the joke intact. For a claim to have published first, ask for dated coverage of the same news from other outlets. A record of the event alone cannot establish publication order. Leave the final decision to me.
+Give factual claims a separate section. For each material claim you check, quote it and the relevant line from the reporting record. Say what the record supports, where it conflicts, and what still needs verification. If I supply no source, name claims worth checking. Distinguish a person's opinion from the fact that they expressed it. In satire, check real-world guidance readers may act on and leave the joke intact. When a sentence combines a schedule, a route and a travel time, check each detail on its own. Retain qualifications such as “allow” when the source gives an estimate. For a claim to have published first, ask for dated coverage of the same news from other outlets. A record of the event alone cannot establish publication order. Leave the final decision to me.
 ```
 
 ## Save the instructions for future drafts
