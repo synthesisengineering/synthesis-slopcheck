@@ -83,6 +83,70 @@ export function findingNote(item, describe) {
   return panel;
 }
 
+// A new reading starts with an empty form. Draft and provider data never enter it.
+export function reporterFeedback(rubric) {
+  const panel = element("details", "", "review-options");
+  panel.id = "editor-feedback";
+  panel.append(element("summary", "Give feedback on this reading"),
+    element("p", "Did a suggestion help you make an edit, or did you have good reason to keep the original? Describe one decision. Your note stays in this tab until you copy it."));
+  const typeLabel = element("label","How did the advice work?");
+  const type = element("select");
+  const placeholder=element("option","Choose one");
+  placeholder.value="";
+  type.append(placeholder);
+  const outcomes = {helped:"An edit helped",miss:"The reviewer missed something",disagree:"I disagreed with a suggestion",unclear:"The advice was unclear"};
+  for (const [value,name] of Object.entries(outcomes)) {
+    const option = element("option",name);
+    option.value = value;
+    type.append(option);
+  }
+  typeLabel.append(type);
+  function field(name,rows) {
+    const label=element("label",name);
+    const input=element("textarea");
+    input.rows=rows;
+    label.append(input);
+    panel.append(label);
+    return input;
+  }
+  panel.append(typeLabel);
+  const judgment=field("What should the reviewer do here?",2);
+  const example=field("Example you can share (optional)",2);
+  panel.append(element("p","A published sentence or an invented example can show the editor’s choice. Leave out any names, notes or unpublished copy you want to keep private."));
+  const preview=field("Feedback to copy",3);
+  preview.readOnly=true;
+  const copy=button("Copy feedback");
+  const status=element("p","","copy-status");
+  status.setAttribute("role","status");
+  function update() {
+    const decision=judgment.value.trim();
+    const sample=example.value.trim();
+    preview.value=decision && type.value ? [outcomes[type.value],decision,sample && "Example: "+sample,
+      "Editor rubric: "+rubric].filter(Boolean).join("\n\n") : "";
+    copy.disabled=!preview.value;
+    status.textContent="";
+  }
+  for (const control of [type,judgment,example]) control.addEventListener("input",update);
+  copy.addEventListener("click",async()=>{
+    try {
+      await navigator.clipboard.writeText(preview.value);
+      status.textContent="Feedback copied.";
+    } catch {
+      preview.focus(); preview.select();
+      status.textContent="Your feedback is selected. Use your device’s Copy command.";
+    }
+  });
+  const issue=element("a","open a public issue on GitHub");
+  issue.href="https://github.com/synthesisengineering/synthesis-slopcheck/issues/new?template=editorial-feedback.md";
+  issue.target="_blank";
+  issue.rel="noopener noreferrer";
+  const where=element("p","You can send the note to your editor privately. To suggest a change to SlopCheck, ");
+  where.append(issue,document.createTextNode(" and paste the words you choose. Maintainers check the example against a second passage before changing a rule."));
+  panel.append(copy,status,where);
+  update();
+  return panel;
+}
+
 export function sourceReason(item) {
   const current = currentFinding(item);
   if (current.kind !== "source-match") return current.reason;

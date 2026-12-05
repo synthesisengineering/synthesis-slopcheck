@@ -1112,3 +1112,35 @@ test("the optional drafting check runs inside its own page and leaves the writin
   await page.getByText(/This installation has no validated reference set/).waitFor();
   assert.equal(await page.locator("#origin-form").isVisible(),false);
 });
+test("a reporter can volunteer an editorial correction without including private reporting or contacting a service", async t => {
+  const {browser,url}=await openSite(t);
+  const context=await browser.newContext({permissions:["clipboard-read","clipboard-write"]});
+  const page=await context.newPage();
+  await page.route("**/api/review",r=>r.request().method()==="POST" ?
+    r.fulfill({json:{text:JSON.stringify(libraryTrial.reply)}}) : r.continue());
+  await page.goto(url);
+  await page.getByRole("textbox",{name:"Your draft",exact:true}).fill(libraryTrial.input.draft);
+  await page.getByLabel("Name of the record").fill("Private desk notebook");
+  await page.getByLabel("Passage from the record").fill(libraryTrial.input.source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  const panel=page.locator("#editor-feedback");
+  await panel.locator("summary").click({timeout:2500});
+  const requests=[];page.on("request",r=>requests.push(r.url()));
+  const preview=panel.getByLabel("Feedback to copy");
+  assert.equal(await preview.inputValue(),"");
+  assert.equal(await panel.getByRole("button",{name:"Copy feedback",exact:true}).isEnabled(),false);
+  await panel.getByLabel("How did the advice work?").selectOption("miss");
+  await panel.getByLabel("What should the reviewer do here?").fill("Ask what the gate counted before calling the entries people.");
+  await panel.getByLabel("Example you can share (optional)").fill("A gate counted a returning visitor twice.");
+  const report=await preview.inputValue();
+  assert.match(report,/missed/i);assert.match(report,/returning visitor twice/);
+  assert.doesNotMatch(report,/Private desk notebook|brass key|The extra.*hours/i);
+  assert.ok(!report.includes(libraryTrial.input.source.text));
+  const link=await panel.getByRole("link",{name:/public issue/}).getAttribute("href");
+  assert.ok(link.endsWith("?template=editorial-feedback.md"));
+  await panel.getByRole("button",{name:"Copy feedback",exact:true}).click();
+  assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),report);
+  assert.deepEqual(requests,[]);
+  await page.reload();
+  assert.equal(await page.locator("#editor-feedback").count(),0);
+});

@@ -58,3 +58,16 @@ A source may establish an underlying fact while the writer still needs to introd
 Start at the regular website entry with only the link. For each result, locate the exact words, read the reason and evidence, and record what the writer would change, correct or keep. Check that a serious factual conflict stays visible even when the review praises the writing. Read the same results on a phone and with a screen reader. Any chart must have equivalent labeled values, reasons and an explicit way to show an inapplicable dimension.
 
 In a newsroom pilot, editors can also use approved staff originals and assisted versions held by their newsroom. Record a real accepted change, a sensible override and a missed issue. Tally false alarms and misses. Compare time spent on similar pieces with and without the tool, including time spent checking its advice. Keep the pieces and private style guides with their owners. The editor decides whether to publish.
+
+## From a reporter’s note to a regression test
+
+A reporter can choose **Give feedback on this reading** below the result, write down one editorial choice and copy the note. The reporter can keep it private, give it to a desk editor, or share a public example through the issue tracker. The editor starts this note with empty text fields. It never attaches the draft, the reporting record, the reviewer’s response or the writer’s identity.
+
+When a maintainer receives a volunteered example:
+
+1. Establish the intended reader, the passage in dispute, what SlopCheck did and what an editor would reasonably do. A preference for another wording can be a valid decision to keep the original. Ask before using private material; write a fictional example when permission is missing.
+2. Pair the example with one that should get a different result. For instance, a photo caption saying passengers *routinely* do something calls for evidence of a pattern. A caption describing one observed passenger can stand on that observation. The two existing caption tests in [the article suite](article-review.test.mjs) exercise that distinction.
+3. Replay the old and proposed criteria with the same inputs and reviewer. Record the criteria version, reviewer and source, what changed and what the comparison case kept. Confirm the reporter can find the passage in the ordinary editor. A saved example tests repeatability; independent readers can still disagree about the edit.
+4. Record the disposition in the issue. If it led to a change, link the test, revision and released behavior. If the evidence supports more than one reading, explain where an editor’s judgment enters.
+
+A submitted example enters human review. Changing an editorial rule requires a reviewed source change. Operators decide how to receive and retain private feedback on their own installation.
