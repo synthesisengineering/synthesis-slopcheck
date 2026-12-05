@@ -20,7 +20,7 @@ For a newsroom or another organization, build the supplied container or run the 
 
 The Python CLI in this checkout reads your article with five editorial questions. Each word rating appears beside the exact passage, the reason for the judgment and a decision you can make. A final section lists claims that need reporting. This format starts in CLI 0.4.0. Version 0.3.0 gives the earlier detailed analysis. Use the editor or self-hosted API to compare a claim with an independent source.
 
-The unreleased CLI in this checkout adds the editor’s 0–100 scale. Its opening summary shows the five scores, their equal average when all five are available, and the lowest-rated dimensions. The published 0.4.0 CLI shows each word rating and its position on the five-level scale. [Read a scorecard example](cli/README.md).
+The published 0.4.0 CLI shows each word rating and its position on the five-level scale. The 0.5.0 release candidate in this checkout adds the editor’s 0–100 scale. Its opening summary shows the five scores, their equal average when all five are available, and the lowest-rated dimensions. [Read a scorecard example](cli/README.md).
 
 Choose one installation method. The CLI needs Python 3.9 or newer. The npm and Bun wrappers also need Node.js 18 or newer.
 

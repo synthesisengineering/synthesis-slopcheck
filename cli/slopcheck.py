@@ -757,7 +757,7 @@ class ArticleRedirect(urllib.request.HTTPRedirectHandler):
 
 def fetch_article(url: str) -> str:
     validate_article_url(url)
-    request = urllib.request.Request(url, headers={"User-Agent": "slopcheck-cli/0.4.0", "Accept": "text/html, text/plain, text/markdown, application/xhtml+xml"})
+    request = urllib.request.Request(url, headers={"User-Agent": "slopcheck-cli/0.5.0", "Accept": "text/html, text/plain, text/markdown, application/xhtml+xml"})
     try:
         with urllib.request.build_opener(ArticleRedirect()).open(request, timeout=30) as response:
             if response.status != 200 or response.headers.get("Content-Range"):
