@@ -164,6 +164,60 @@ class QualityReview(unittest.TestCase):
         self.assertNotIn("None.",first)
         self.assertEqual(first.count("how loose the plank was"),1)
 
+    def test_keep_shows_which_words_still_need_reporting(self):
+        draft = DRAFT + " The Dock Street route is step-free and adds ten minutes on foot. The gate closes at six."
+        payload = reading()
+        quality_quote = "The Dock Street route is step-free and adds ten minutes on foot."
+        specificity = next(row for row in payload["profile"] if row["id"] == "specificity")
+        specificity.update(paragraph=2, quote=quality_quote, rating="Standout", points=94,
+                           reason="A walking time helps a commuter plan.", nextStep="Keep the ten-minute estimate.")
+        claims = [
+            ("The gate closes at six.", "Check the gate schedule."),
+            ("adds ten minutes on foot", "Time the detour on foot."),
+            ("The Dock Street route is step-free", "Walk the route to check accessibility."),
+        ]
+        payload["facts"] = [dict(paragraph=2, quote=quote, check=step) for quote, step in claims]
+        status, report, err, _ = self.submit(payload, draft=draft)
+        self.assertEqual(status, 0, err)
+        section = report.partition("### Specificity")[2].partition("### Clarity")[0]
+        self.assertIn("Standout (94/100)", section)
+        self.assertIn("> " + quality_quote, section)
+        self.assertIn(specificity["reason"], section)
+        self.assertIn("**Keep.** Keep the ten-minute estimate.", section)
+        evidence = section.partition("**Still to verify**")[2]
+        self.assertTrue(evidence)
+        self.assertNotIn("Claim 1", evidence)
+        self.assertNotIn("gate closes", evidence)
+        for number, (quote, step) in enumerate(claims, 1):
+            if number > 1:
+                self.assertIn(f"[Claim {number}](#claim-{number})", evidence)
+                self.assertIn(quote, evidence)
+            detail = report.partition(f"### Claim {number}\n")[2].partition("\n### ")[0]
+            self.assertIn("> " + quote, detail)
+            self.assertIn(step, detail)
+        self.assertIn("Story quality · 84.4/100", report)
+        self.assertIn("No independent reporting record was checked", report)
+
+    def test_fact_link_requires_an_overlapping_word_at_an_identifiable_location(self):
+        draft = DRAFT + " The bus adds ten minutes. The ferry adds ten minutes after six and the gate shuts at dark."
+        for quote, claim, linked in (
+            ("The ferry adds ten minutes", "ten minutes after six", True),
+            ("The bus adds ten minutes.", "ten minutes after six", False),
+            ("ten minutes", "The ferry adds ten minutes", False),
+            ("The ferry adds ten minutes", "ten minutes", False),
+            ("The bus adds ten minutes.", ". The ferry adds ten minutes", False),
+            ("ten minutes after six and", "and the gate shuts at dark", False),
+        ):
+            with self.subTest(quote=quote, claim=claim):
+                payload = reading()
+                payload["profile"][0].update(paragraph=2, quote=quote)
+                payload["facts"] = [dict(paragraph=2, quote=claim, check="Consult the timetable.")]
+                status, report, err, _ = self.submit(payload, draft=draft)
+                self.assertEqual(status, 0, err)
+                passage, _, facts = report.partition("### Engagement")[2].partition("## Claims to check")
+                self.assertEqual("[Claim 1](#claim-1)" in passage, linked)
+                self.assertIn(claim, facts)
+
     def test_a_scoop_needs_its_own_fact_check_even_when_the_quality_review_already_discussed_it(self):
         priority="Ours is the first published account of the loose board."
         for genre in [None, "Report"]:
@@ -212,7 +266,7 @@ class QualityReview(unittest.TestCase):
         result["profile"][1]["decision"] = "Check"
         status, report, diagnostics, _ = self.submit(result)
         self.assertEqual(status, 0, diagnostics)
-        self.assertEqual(report.count("### "), 5)
+        self.assertEqual(report.partition("## Claims to check")[0].count("### "), 5)
         self.assertIn("Insufficient evidence", report)
         self.assertNotIn("Insufficient evidence (", report)
         self.assertNotIn("Bad evidence.", report)

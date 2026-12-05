@@ -440,6 +440,31 @@ def publication_checks(paragraphs, rows, genre, facts):
     return facts
 
 
+def passage_claim_links(paragraph, number, quote, claims):
+    """Attach a fact only to an identifiable span of the original paragraph."""
+    start = paragraph.find(quote)
+    if start < 0 or start != paragraph.rfind(quote):
+        return []
+    # A shared conjunction or punctuation at the seam between claims is not evidence.
+    connectors = {"a", "an", "the", "and", "or", "but", "so", "to", "of", "in", "on", "at", "by", "for", "with"}
+    end = start + len(quote)
+    words = [word.span() for word in re.finditer(r"[^\W_]+", paragraph)
+             if start <= word.start() and word.end() <= end and word.group().casefold() not in connectors]
+    links = []
+    for index, claim in enumerate(claims, 1):
+        if claim["paragraph"] != number:
+            continue
+        wording = claim["quote"]
+        position = paragraph.find(wording)
+        if position < 0 or position != paragraph.rfind(wording):
+            continue
+        if not any(position <= left and right <= position + len(wording) for left, right in words):
+            continue
+        displayed = wording.replace("\n", "\n  ")
+        links.append(f"- “{displayed}” · [Claim {index}](#claim-{index})")
+    return links
+
+
 def quality_report(raw, paragraphs):
     if not isinstance(raw, str) or not raw.strip():
         raise ValueError("The reviewer returned an empty quality profile.")
@@ -486,13 +511,14 @@ def quality_report(raw, paragraphs):
             scored[label] = points
             heading = f"{rating} ({points}/100)"
             overview.append(f"{label} {points}/100")
-        passages.extend(["", f"### {label} · {heading}", "", f"Paragraph {row['paragraph']}", quoted_passage(quote), ""])
+        section = ["", f"### {label} · {heading}", "", f"Paragraph {row['paragraph']}", quoted_passage(quote), ""]
         if action.casefold().strip(" .") in ("none", "n/a", "no change", "no changes", "no changes needed"):
-            passages.append(f"**{decision}.** {reason}")
+            section.append(f"**{decision}.** {reason}")
         else:
-            passages.extend([reason, "", f"**{decision}.** {action}"])
+            section.extend([reason, "", f"**{decision}.** {action}"])
         if alternative:
-            passages.extend(["", f"**Depending on the assignment.** {alternative}"])
+            section.extend(["", f"**Depending on the assignment.** {alternative}"])
+        passages.append((row["paragraph"], quote, section))
 
     complete = len(scored) == len(AXES)
     lines = ["## Writing quality", ""]
@@ -509,22 +535,27 @@ def quality_report(raw, paragraphs):
         title = "Lowest score" if len(labels) == 1 else "Lowest scores"
         scope = "" if complete else f" · {len(scored)} of {len(AXES)} dimensions scored"
         lines.extend(["", f"**{title} · {names} ({lowest}/100)**{scope}"])
-    lines.extend(passages)
-    lines.extend(["", "## Claims to check", "", "No independent reporting record was checked."])
     facts = reply.get("facts")
     incomplete = not isinstance(facts, list)
-    checked = []
+    claims = []
     if isinstance(facts, list):
         for fact in facts:
             quote = matched_quote(fact, paragraphs)
             if quote is None or not single_line(fact, "check"):
                 incomplete = True
                 continue
-            checked.append({"paragraph":fact["paragraph"], "quote":quote, "check":single_line(fact, "check")})
-    checked = publication_checks(paragraphs, rows, genre, checked)
-    for fact in checked:
-        lines.extend(["", f"Paragraph {fact['paragraph']}", quoted_passage(fact["quote"]), "", fact["check"]])
-    if not checked and not incomplete:
+            claims.append({"paragraph":fact["paragraph"], "quote":quote, "check":single_line(fact, "check")})
+    claims = publication_checks(paragraphs, rows, genre, claims)
+    for number, quote, section in passages:
+        lines.extend(section)
+        links = passage_claim_links(paragraphs[number - 1], number, quote, claims)
+        if links:
+            lines.extend(["", "**Still to verify**", "", *links])
+    lines.extend(["", "## Claims to check", "", "No independent reporting record was checked."])
+    for index, fact in enumerate(claims, 1):
+        lines.extend(["", f"### Claim {index}", "", f"Paragraph {fact['paragraph']}",
+                      quoted_passage(fact["quote"]), "", fact["check"]])
+    if not claims and not incomplete:
         lines.append("The reviewer identified no material factual claims to check.")
     if incomplete:
         lines.extend(["", "The claim list is incomplete. Check the remaining claims against your reporting."])
