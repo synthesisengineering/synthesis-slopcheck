@@ -2,6 +2,8 @@
 
 The SlopCheck CLI reads a file, standard input or a URL and prints a Markdown report. Starting with 0.4.0, it rates reader value, contribution, specificity, clarity and engagement. Each rating has a paragraph number, an exact quotation, a reason and a choice about what to keep, revise or check. The last section identifies claims that need independent reporting. Use the [web editor](https://tools.synthesiswriting.org/slopcheck/) to compare a passage with a separate source, or the [self-hosted API](../hosting/MACHINE-REVIEW.md) for a structured review in another application.
 
+The **unreleased source version** adds a point score alongside each word rating. Five scores of 90, 85, 80, 40 and 90 give a story average of 77/100. The opening summary names the dimension at 40 and lists all five scores. Tied low scores appear together. The CLI computes an equally weighted average when every dimension has a valid score. A word alone, an inapplicable dimension or insufficient evidence cannot supply a missing number. Each passage and editorial decision remains available.
+
 ## Install the released command
 
 Choose one method. The CLI requires Python 3.9 or newer. The npm package and Bun installation also require Node.js 18 or newer.

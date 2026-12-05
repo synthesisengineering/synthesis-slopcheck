@@ -18,7 +18,7 @@ DRAFT = "A carpenter lifted the plank with two fingers.\n\nPassage opens at noon
 def reading():
     return {
         "profile": [
-            {"id": axis, "rating": "Strong", "paragraph": 1, "quote": "with two fingers",
+            {"id": axis, "rating": "Strong", "points": 82, "paragraph": 1, "quote": "with two fingers",
              "reason": "This detail shows how loose the plank was.", "decision": "Keep",
              "nextStep": "Keep the carpenter’s observation."} for axis in reversed(AXES)
         ],
@@ -47,7 +47,7 @@ class QualityReview(unittest.TestCase):
         self.assertEqual(len(requests), 1)
         self.assertTrue(report.startswith("## Writing quality"))
         first = report.split("### Contribution", 1)[0]
-        for value in ("Reader value", "Strong (4/5)", "with two fingers", "how loose the plank was", "Keep the carpenter"):
+        for value in ("Reader value", "Strong (82/100)", "with two fingers", "how loose the plank was", "Keep the carpenter"):
             self.assertIn(value, first)
         self.assertLess(report.index("### Engagement"), report.index("## Claims to check"))
         self.assertIn("Check the opening time with the operator.", report)
@@ -99,10 +99,65 @@ class QualityReview(unittest.TestCase):
         self.assertIn("incomplete", report.lower())
 
     def test_scale_and_questions_match_the_public_editor(self):
-        script = "import {axes,ratingScale} from './article-review.mjs';console.log(JSON.stringify({axes,ratingScale}));"
+        script = ("import {axes,ratingScale} from './article-review.mjs';"
+                  "import {pointRanges} from './article-edits.mjs';console.log(JSON.stringify({axes,ratingScale,pointRanges}));")
         website = json.loads(subprocess.check_output(["node","--input-type=module","-e",script], cwd=ROOT))
         self.assertEqual(slopcheck.AXES, {a["id"]:(a["label"],a["question"]) for a in website["axes"]})
         self.assertEqual(list(slopcheck.RATING_SCALE.items()), [(r["label"],r["meaning"]) for r in website["ratingScale"]])
+        self.assertEqual({k:list(v) for k,v in slopcheck.POINT_RANGES.items()}, website["pointRanges"])
+
+    def test_application_computes_the_equal_mean_and_names_the_lowest_dimension(self):
+        payload = reading()
+        scores = dict(zip(AXES, [("Standout", 90), ("Strong", 85), ("Strong", 80), ("Developing", 40), ("Standout", 90)]))
+        for row in payload["profile"]:
+            row["rating"], row["points"] = scores[row["id"]]
+        payload.update({"overall":99, "authorship":"AI-written"})
+        status, report, err, requests = self.submit(payload)
+        self.assertEqual(status, 0, err)
+        overview = report.partition("### Reader value")[0]
+        self.assertIn("Story quality · 77/100", overview)
+        self.assertIn("Lowest score · Clarity (40/100)", overview)
+        self.assertNotIn("99/100",report)
+        self.assertNotIn("AI-written",report)
+        self.assertIn("No independent reporting record was checked",report)
+        prompt = requests[0]["messages"][0]["content"]
+        self.assertIn("points", prompt)
+        self.assertIn("75–89", prompt)
+        self.assertLess(len(prompt.encode("utf-8")),6000)
+
+    def test_fractional_average_and_tied_low_scores_follow_zero_and_full_scale_endpoints(self):
+        payload = reading()
+        scores = dict(zip(AXES, [("Limited", 0), ("Standout", 100), ("Strong", 80), ("Limited", 0), ("Strong", 81)]))
+        for row in payload["profile"]:
+            row["rating"], row["points"] = scores[row["id"]]
+        status, report, err, _ = self.submit(payload)
+        self.assertEqual(status,0,err)
+        overview = report.partition("### Reader value")[0]
+        self.assertIn("Story quality · 52.2/100", overview)
+        self.assertIn("Lowest scores · Reader value and Clarity (0/100)",overview)
+
+    def test_word_only_and_unassessed_readings_never_gain_exact_points_or_an_average(self):
+        payload = reading()
+        for row in payload["profile"]:
+            del row["points"]
+        status, report, err, _ = self.submit(payload)
+        self.assertEqual(status,0,err)
+        self.assertIn("Story average unavailable", report)
+        self.assertNotIn("/100",report)
+        self.assertNotIn("Lowest",report)
+        self.assertIn("with two fingers",report)
+        for rating, bad in [("Strong",None),("Strong","82"),("Strong",74),("Strong",89.5),
+                            ("Limited",False),("Insufficient evidence",85),("Not applicable",0)]:
+            with self.subTest(rating=rating,points=bad):
+                payload = reading()
+                payload["profile"][-1].update({"rating":rating,"points":bad})
+                status, report, err, _ = self.submit(payload)
+                self.assertEqual(status,0,err)
+                self.assertIn("Story average unavailable",report)
+                first = report.split("### Reader value",1)[1].split("### Contribution",1)[0]
+                self.assertNotIn("/100",first)
+                self.assertIn("with two fingers",first)
+                self.assertIn("4 of 5 dimensions scored",report)
 
     def test_each_axis_and_its_editorial_decision_are_required(self):
         for field, value in [("id", "reader-value"), ("rating", "Excellent"), ("decision", "")]:
