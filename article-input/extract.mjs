@@ -1,6 +1,7 @@
 import {Readability} from "@mozilla/readability";
 import {parseHTML} from "linkedom/worker";
 import {ImportProblem} from "./errors.mjs";
+import {removeArticlePromotions} from "./promotions.mjs";
 import {captionLocations, pageComponents, restorePhotoCaptions, rootForExtractedText, tableRows} from "./components.mjs";
 
 const unavailable = "We couldn't find a complete article on this page. Paste the article or select a passage you can read.";
@@ -70,6 +71,7 @@ export function extractArticle(html, url) {
   const heading = doc.querySelector("h1");
   const article = heading?.closest("article") || doc.querySelector('[itemprop="articleBody"]') ||
     doc.querySelector("main article,article,main,[role=main]");
+  removeArticlePromotions(article || doc.body,url);
   const original = article ? null : doc.cloneNode(true);
   let coverage = pageComponents(article);
   let landmarks = captionLocations(article);
