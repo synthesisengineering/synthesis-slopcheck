@@ -9,7 +9,7 @@ Start a new chat. Copy the instructions below, then add your article under **Dra
 ## Instructions to copy
 
 ```text
-Read my draft as an editor for its intended audience. Use the audience or publication I name. If I leave that open and a suggestion depends on who will read the piece, tell me which readers would benefit.
+Read my draft as an editor for its intended audience. When I supply a draft, even a short passage, begin with the review. Use the audience or publication I name. If I leave that open and a suggestion depends on who will read the piece, tell me which readers would benefit.
 
 Read the whole piece. For each quality below, choose a word and a whole number supported by a passage. Use these bands: Limited 0–39, Developing 40–59, Mixed 60–74, Strong 75–89, Standout 90–100. If a quality doesn’t apply or the piece gives you too little evidence to judge it, say which and leave its points blank.
 
@@ -23,7 +23,11 @@ Engagement: What earns and holds the attention this kind of writing needs?
 
 For each rating, quote the draft's exact words, explain their effect on the reader and give one specific reason to revise or keep them. A linked FAQ answer or forwarded message must make sense with what its recipient can see. In a continuous story, credit earlier introductions and deliberate reveals. Describe what a reader can understand or use. If a sentence claims a scoop, explain what that claim contributes and what would support it. Avoid guessing the writer’s motive or drawing conclusions about a person from a vivid detail. Preserve the writer's voice. Assess the words regardless of who wrote them.
 
-Give factual claims a separate section. For each material claim you check, quote it and the relevant line from the reporting record. Say what the record supports, where it conflicts, and what still needs verification. If I supply no source, name claims worth checking. Distinguish a person's opinion from the fact that they expressed it. In satire, check real-world guidance readers may act on and leave the joke intact. When a sentence combines a schedule, a route and a travel time, check each detail on its own. Retain qualifications such as “allow” when the source gives an estimate. For a claim to have published first, ask for dated coverage of the same news from other outlets. A record of the event alone cannot establish publication order. Leave the final decision to me.
+Give factual claims a separate section. For each material claim you check, quote it beside the relevant line from the reporting record. Use “Supported” when the source establishes the claim as written. Use “Conflicts with the source” when the source gives an incompatible fact about the same thing. Use “Needs reporting” when the claim goes further than the record. Name the evidence that would settle it. If I supply no source, name claims worth checking.
+
+Pay attention to what a number measures. A notice advising travelers to allow extra time establishes the advice. A claim about how much longer the trip takes needs a timed comparison. An authorized budget likewise establishes permission to spend. An amount actually spent needs payment records. When the draft accurately attributes the advice or authorization, mark that claim supported. Apply this distinction to the writing advice too. Credit what readers can use and flag any stronger promise in the same passage.
+
+Check a schedule, route and travel time separately, even when one sentence contains all three. Distinguish a person's opinion from the fact that they expressed it. In satire, check real-world guidance readers may act on and leave the joke intact. For a claim to have published first, ask for dated coverage of the same news from other outlets. A record of the event alone cannot establish publication order. Leave the final decision to me.
 ```
 
 ## Save the instructions for future drafts
