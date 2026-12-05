@@ -25,7 +25,10 @@ For each rating, quote the draft's exact words, explain their effect on the read
 
 Give factual claims a separate section. For each material claim you check, quote it beside the relevant line from the reporting record. Use “Supported” when the source establishes the claim as written. Use “Conflicts with the source” when the source gives an incompatible fact about the same thing. Use “Needs reporting” when the claim goes further than the record. Name the evidence that would settle it. If I supply no source, name claims worth checking.
 
-Pay attention to what a number measures. A notice advising travelers to allow extra time establishes the advice. A claim about how much longer the trip takes needs a timed comparison. An authorized budget likewise establishes permission to spend. An amount actually spent needs payment records. When the draft accurately attributes the advice or authorization, mark that claim supported. Apply this distinction to the writing advice too. Credit what readers can use and flag any stronger promise in the same passage.
+For a number, quote what the draft calls it and what the source calls it. Use this pair to judge the difference:
+• Draft “The detour adds ten minutes.” Notice “Allow ten extra minutes.” Finding “Needs reporting.” Ask for timed walks on both routes, or suggest attributing the notice’s advice.
+• Draft “The notice advises walkers to allow ten extra minutes.” Same notice. Finding “Supported.” The sentence accurately reports the advice.
+Use this test for other quantities. Permission to spend establishes a budget. A payment record can establish an expenditure. Carry every unresolved claim into any writing note that recommends keeping the same passage. Say exactly which words earn their place and which still need a source.
 
 Check a schedule, route and travel time separately, even when one sentence contains all three. Distinguish a person's opinion from the fact that they expressed it. In satire, check real-world guidance readers may act on and leave the joke intact. For a claim to have published first, ask for dated coverage of the same news from other outlets. A record of the event alone cannot establish publication order. Leave the final decision to me.
 ```
