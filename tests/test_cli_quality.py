@@ -27,7 +27,7 @@ def reading():
 
 
 class QualityReview(unittest.TestCase):
-    def submit(self, response, mode="artifact"):
+    def submit(self, response, mode="artifact", draft=DRAFT):
         requests = []
         def send(request, **kwargs):
             self.assertEqual(request.full_url, "https://api.openai.com/v1/chat/completions")
@@ -36,7 +36,7 @@ class QualityReview(unittest.TestCase):
             envelope = {"choices":[{"message":{"content":content}}], "usage":{"prompt_tokens":720, "completion_tokens":411}}
             return io.BytesIO(json.dumps(envelope).encode())
         out, err = io.StringIO(), io.StringIO()
-        with patch("sys.stdin", io.StringIO(DRAFT)), patch("urllib.request.urlopen", side_effect=send), \
+        with patch("sys.stdin", io.StringIO(draft)), patch("urllib.request.urlopen", side_effect=send), \
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             status = slopcheck.main(["--provider","openai","--api-key","test","--mode",mode,"-"])
         return status, out.getvalue(), err.getvalue(), requests
@@ -75,6 +75,50 @@ class QualityReview(unittest.TestCase):
         self.assertIn(choice, first_rating)
         self.assertEqual(report.count(choice), 1)
         self.assertIn("attribution", requests[0]["messages"][0]["content"].lower())
+
+    def test_a_keep_decision_without_an_extra_edit_preserves_the_passage_and_its_reason(self):
+        payload=reading()
+        payload["profile"][-1]["nextStep"]="None."
+        status, report, err, _=self.submit(payload)
+        self.assertEqual(status,0,err)
+        first=report.partition("### Reader value")[2].partition("### Contribution")[0]
+        self.assertIn("with two fingers",first)
+        self.assertIn("**Keep.** This detail shows how loose the plank was.",first)
+        self.assertNotIn("None.",first)
+        self.assertEqual(first.count("how loose the plank was"),1)
+
+    def test_a_scoop_needs_its_own_fact_check_even_when_the_quality_review_already_discussed_it(self):
+        priority="Ours is the first published account of the loose board."
+        for genre in [None, "Report"]:
+            payload=reading()
+            if genre:
+                payload["genre"]=genre
+            payload["profile"][1].update({"quote":priority,"reason":"The writer claims a scoop.","decision":"Check",
+                                          "nextStep":"Check the exclusivity claim."})
+            status, report, err, _=self.submit(payload,draft=DRAFT.replace("\n\n"," "+priority+"\n\n"))
+            self.assertEqual(status,0,err)
+            claims=report.partition("## Claims to check")[2]
+            self.assertIn(priority,claims)
+            self.assertIn("publication dates and times",claims)
+            self.assertIn("Check the opening time",claims)
+            self.assertEqual(claims.count(priority),1)
+        payload=reading()
+        payload["genre"]="Report"
+        payload["facts"].append({"paragraph":1,"quote":"first published account",
+                                 "check":"Compare the dated editions in the local news archive."})
+        status, report, err, _=self.submit(payload,draft=DRAFT.replace("\n\n"," "+priority+"\n\n"))
+        self.assertEqual(status,0,err)
+        claims=report.partition("## Claims to check")[2]
+        self.assertIn("dated editions",claims)
+        self.assertEqual(claims.count("first published account"),1)
+        for sentence, genre in [("The bridge was the first to publish its memoirs.","Fiction or satire"),
+                                ("We hope to be the first to report the finding.","Report"),
+                                ("She first published her poem in May.","Report")]:
+            payload=reading()
+            payload["genre"]=genre
+            status, report, err, _=self.submit(payload,draft=DRAFT.replace("\n\n"," "+sentence+"\n\n"))
+            self.assertEqual(status,0,err)
+            self.assertNotIn(sentence,report.partition("## Claims to check")[2])
 
     def test_a_rating_must_point_to_the_right_paragraph(self):
         result = reading()

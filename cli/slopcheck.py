@@ -278,10 +278,12 @@ EDITORIAL_RUBRIC = "\n".join([
     "Claims of priority or exclusivity require a dated comparison across relevant coverage. "
     "Distinguish a policy preference, a recommendation, an opinion and an obvious joke from a factual assertion. "
     "In satire or fiction check real-world assertions only when they are presented as facts. Never invent a source or date.",
-    'Return only a JSON object with two arrays, "profile" and "facts". In profile give exactly one object for each '
+    'Return a JSON object with genre ("Report", "Fiction or satire", or "Other"), and arrays "profile" and "facts". '
+    'Use Report for factual reporting and service guidance. In profile give exactly one object for each '
     'dimension with keys id, rating, points, paragraph, quote, reason, decision and nextStep. Use the dimension IDs above and '
     'the English word rating. The reason names the effect of these exact words on this reader. Use decision "Keep", '
-    '"Revise" or "Check" and one concrete nextStep. For an unrated dimension explain which evidence would help. '
+    '"Revise" or "Check" and one concrete nextStep. For Keep, name the wording worth keeping. '
+    'For an unrated dimension explain which evidence would help. '
     'On one relevant rating, include an optional "alternative" when the assignment changes the edit. State both choices and when each fits. '
     'In facts give up to six objects with paragraph, quote and check (the next reporting step); an empty array is valid. '
     'Every quotation must be copied verbatim as one short continuous excerpt from the referenced paragraph. '
@@ -314,6 +316,48 @@ def rating_points(rating, points):
     if bounds and type(points) in (int, float) and bounds[0] <= points <= bounds[1] and points == int(points):
         return int(points)
     return None
+
+
+# The same explicit English publication claims open a question in the browser reviewer.
+PRIORITY_CUE = re.compile(
+    r"\b(?:the\s+first\s+(?:published|public|independent|known|news)\s+(?:account|report|coverage)\s+(?:of|on|about)\b"
+    r"|(?:published|filed|broke)\s+the\s+first\s+(?:account|report|story)\b"
+    r"|(?:the\s+)?first\s+(?:(?:newspaper|outlet|newsroom|journalist|reporter|publication|site)\s+)?to\s+(?:report|publish|break|cover|reveal|disclose)\b"
+    r"|(?:we|our\s+(?:paper|newsroom|publication))\s+(?:broke|reported|published)\b[^.!?;]{1,60}\bfirst\b)", re.I)
+PROSPECTIVE_PRIORITY = re.compile(r"\?|\b(?:if|might|could|would|hope[ds]?|aim(?:s|ed)?|try|trying|want(?:s|ed)?)\b[^.!?;]*\bfirst\b", re.I)
+PRIORITY_CHECK = ("Check earlier coverage of the same story by other outlets. Compare their publication dates and times, "
+                  "then narrow the claim to what you can document or leave it out.")
+
+
+def publication_checks(paragraphs, rows, genre, facts):
+    """Keep a reporting first visible in its own section. Fiction can supply an imaginary first."""
+    if genre == "fiction or satire":
+        return facts
+    for number, paragraph in enumerate(paragraphs, 1):
+        for sentence in re.split(r'(?<=[.!?])\s+(?=["“‘(]*[A-Z0-9])', paragraph):
+            sentence = sentence.strip()
+            cue = PRIORITY_CUE.search(sentence)
+            if not cue or PROSPECTIVE_PRIORITY.search(sentence):
+                continue
+            # Earlier readings did not identify a genre. Add a question only if a
+            # grounded quality note itself treated this wording as a reporting claim.
+            if genre != "report" and not any(
+                row["paragraph"] == number and row["quote"] in sentence and
+                re.search(r"\b(?:scoop|exclusiv\w*|publication order|earlier coverage)\b",
+                          single_line(row, "reason") + " " + single_line(row, "nextStep"), re.I)
+                for row in rows.values()
+            ):
+                continue
+            addition = {"paragraph": number, "quote": sentence, "check": PRIORITY_CHECK}
+            for index, fact in enumerate(facts):
+                start = sentence.find(fact["quote"])
+                if fact["paragraph"] == number and 0 <= start < cue.end() and cue.start() < start + len(fact["quote"]):
+                    if not re.search(r"\b(?:earlier|prior|timestamp\w*|dated|dates?|times?)\b", fact["check"], re.I):
+                        facts[index] = addition
+                    break
+            else:
+                facts.append(addition)
+    return facts
 
 
 def quality_report(raw, paragraphs):
@@ -355,8 +399,11 @@ def quality_report(raw, paragraphs):
             scored[label] = points
             heading = f"{rating} ({points}/100)"
             overview.append(f"{label} {points}/100")
-        passages.extend(["", f"### {label} · {heading}", "", f"Paragraph {row['paragraph']}",
-                         quoted_passage(quote), "", reason, "", f"**{decision}.** {action}"])
+        passages.extend(["", f"### {label} · {heading}", "", f"Paragraph {row['paragraph']}", quoted_passage(quote), ""])
+        if action.casefold().strip(" .") in ("none", "n/a", "no change", "no changes", "no changes needed"):
+            passages.append(f"**{decision}.** {reason}")
+        else:
+            passages.extend([reason, "", f"**{decision}.** {action}"])
         alternative = single_line(row, "alternative")
         if alternative:
             passages.extend(["", f"**Depending on the assignment.** {alternative}"])
@@ -380,15 +427,19 @@ def quality_report(raw, paragraphs):
     lines.extend(["", "## Claims to check", "", "No independent reporting record was checked."])
     facts = reply.get("facts")
     incomplete = not isinstance(facts, list)
+    checked = []
     if isinstance(facts, list):
-        if not facts:
-            lines.append("The reviewer identified no material factual claims to check.")
         for fact in facts:
             quote = matched_quote(fact, paragraphs)
             if quote is None or not single_line(fact, "check"):
                 incomplete = True
                 continue
-            lines.extend(["", f"Paragraph {fact['paragraph']}", quoted_passage(quote), "", single_line(fact, "check")])
+            checked.append({"paragraph":fact["paragraph"], "quote":quote, "check":single_line(fact, "check")})
+    checked = publication_checks(paragraphs, rows, single_line(reply, "genre").casefold(), checked)
+    for fact in checked:
+        lines.extend(["", f"Paragraph {fact['paragraph']}", quoted_passage(fact["quote"]), "", fact["check"]])
+    if not checked and not incomplete:
+        lines.append("The reviewer identified no material factual claims to check.")
     if incomplete:
         lines.extend(["", "The claim list is incomplete. Check the remaining claims against your reporting."])
     return "\n".join(lines)
