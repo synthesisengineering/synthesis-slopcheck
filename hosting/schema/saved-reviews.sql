@@ -35,3 +35,27 @@ CREATE TABLE IF NOT EXISTS saved_review_receipts (
   PRIMARY KEY (scope,id)
 );
 CREATE INDEX IF NOT EXISTS saved_review_receipts_expiry ON saved_review_receipts (expires_at);
+
+-- A standalone installation has its own records and spent receipts. A CMS process,
+-- including an earlier version, cannot query them through its ordinary history path.
+CREATE TABLE IF NOT EXISTS standalone_saved_reviews (
+  scope text NOT NULL,
+  id uuid NOT NULL,
+  owner_subject text NOT NULL,
+  story jsonb CHECK (story IS NULL),
+  draft_hash text NOT NULL,
+  input jsonb NOT NULL CHECK (input->'source' IS NULL OR input->'source'='null'::jsonb),
+  review jsonb NOT NULL,
+  saved_at timestamptz(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  expires_at timestamptz NOT NULL,
+  PRIMARY KEY (scope,id)
+);
+CREATE INDEX IF NOT EXISTS standalone_saved_reviews_expiry ON standalone_saved_reviews (expires_at);
+CREATE INDEX IF NOT EXISTS standalone_saved_reviews_owner ON standalone_saved_reviews (scope,owner_subject,saved_at DESC,id DESC);
+CREATE TABLE IF NOT EXISTS standalone_saved_review_receipts (
+  scope text NOT NULL,
+  id uuid NOT NULL,
+  expires_at timestamptz NOT NULL,
+  PRIMARY KEY (scope,id)
+);
+CREATE INDEX IF NOT EXISTS standalone_saved_review_receipts_expiry ON standalone_saved_review_receipts (expires_at);

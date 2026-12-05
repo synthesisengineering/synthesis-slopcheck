@@ -53,6 +53,8 @@ async function request(tail = "", method = "GET", body) {
   if (!response.ok) {
     const error = new Error("Request for a saved review failed.");
     error.status = response.status;
+    const body = await response.json().catch(() => null);
+    error.mode = body?.mode;
     throw error;
   }
   return response.status === 204 ? null : response.json();
@@ -60,6 +62,9 @@ async function request(tail = "", method = "GET", body) {
 
 function errorMessage(error, task) {
   if (error.status === 401) return "Sign in to this installation again to use saved reviews.";
+  if (task === "standalone-save" && [403,409,410,422].includes(error.status)) {
+    return "This reading could not be saved. The receipt covers the original draft and expires 30 minutes after the review.";
+  }
   if (task === "save" && [403,409,410,422].includes(error.status)) {
     return "The installation couldn’t confirm this story and its reviewed revision. Check the newsroom link and review the current draft again.";
   }
@@ -67,6 +72,7 @@ function errorMessage(error, task) {
     return "This colleague could not be given access. Check their work address and their permission to read the original story.";
   }
   if ([403,404,410].includes(error.status)) {
+    if (error.mode === "standalone") return "Only the account that saved a private draft can reopen it. This review may also have expired or been deleted.";
     return "You can’t open this saved review. It may have expired, been removed, or be outside your current story access.";
   }
   return "The installation couldn’t complete that request. Try again when the service is available.";
@@ -151,19 +157,28 @@ export function offerPrivateSave(container, copy) {
     style.dataset.savedReviewStyle = "";
     document.head.append(style);
   }
-  const open = button("Save a private review");
+  const standalone = copy.settings.mode === "standalone";
   container.hidden = false;
+  if (standalone && copy.input.source) {
+    container.replaceChildren(element("p","This reading used a reporting attachment. You can read it here or copy a finding. This installation saves only drafts reviewed without an attachment."));
+    return;
+  }
+  const open = button("Save a private review");
   container.replaceChildren(open);
   open.addEventListener("click", () => {
     const form = element("form");
     const notice = status();
-    const story = cmsReference();
+    const story = standalone ? null : cmsReference();
     const address = element("input");
-    form.append(element("p", "Save your article and this reading for " + copy.settings.retentionDays
-      + (copy.settings.retentionDays === 1 ? " day. " : " days. ") + "Only you can open the saved review. You can share an individual finding."));
-    if (story) {
-      form.append(element("p", "Your newsroom supplied the story link. This installation will check that the reviewed text matches that revision."));
+    const retention = copy.settings.retentionDays + (copy.settings.retentionDays === 1 ? " day" : " days");
+    if (standalone) {
+      form.append(element("p","Save this draft and its editorial reading for " + retention + ". You can save it before it has a newsroom story link. Only your signed-in account can open the review or its findings."));
     } else {
+      form.append(element("p", "Save your article and this reading for " + retention + ". Only you can open the saved review. You can share an individual finding."));
+    }
+    if (!standalone && story) {
+      form.append(element("p", "Your newsroom supplied the story link. This installation will check that the reviewed text matches that revision."));
+    } else if (!standalone) {
       address.type = "url";
       address.required = true;
       address.placeholder = "https://";
@@ -188,16 +203,17 @@ export function offerPrivateSave(container, copy) {
       save.disabled = true;
       notice.textContent = "Saving the reviewed revision…";
       try {
-        const record = await request("", "POST", {receipt:copy.receipt, input:copy.input, text:copy.text,
-          story:story || {url:address.value.trim()}, sourceRetention});
+        const body = {receipt:copy.receipt, input:copy.input, text:copy.text};
+        if (!standalone) Object.assign(body,{story:story || {url:address.value.trim()},sourceRetention});
+        const record = await request("", "POST", body);
         const saved = link("Open saved review", findingUrl(record.id));
         container.replaceChildren(element("p", "Private review saved."), saved);
         saved.focus();
-      } catch (error) { notice.textContent = errorMessage(error, "save"); }
+      } catch (error) { notice.textContent = errorMessage(error, standalone ? "standalone-save" : "save"); }
       finally { save.disabled = false; }
     });
     container.replaceChildren(form);
-    (story ? save : address).focus();
+    (standalone || story ? save : address).focus();
   });
 }
 
@@ -333,8 +349,30 @@ function accessPanel(record) {
   return section;
 }
 
+function exportPrivateDraft(id) {
+  const section = element("div");
+  const download = button("Download review as JSON");
+  const notice = status();
+  download.addEventListener("click", async () => {
+    download.disabled = true;
+    try {
+      const saved = await request("/"+encodeURIComponent(id)+"/export");
+      const file = URL.createObjectURL(new Blob([JSON.stringify(saved,null,2)],{type:"application/json"}));
+      const anchor = link("Download",file);
+      anchor.download = "slopcheck-private-review.json";
+      anchor.click();
+      setTimeout(() => URL.revokeObjectURL(file), 10000);
+      notice.textContent = "The download contains your draft and its review.";
+    } catch (error) { notice.textContent = errorMessage(error,"export"); }
+    finally { download.disabled = false; }
+  });
+  section.append(download,notice);
+  return section;
+}
+
 function ownerView(record) {
   const fragment = document.createDocumentFragment();
+  const standalone = record.mode === "standalone";
   const section = element("section");
   section.setAttribute("aria-label","Saved findings");
   section.append(element("h2","Your five findings"),element("p","Open a rating to read the original passage and the editor’s reasoning."));
@@ -360,7 +398,8 @@ function ownerView(record) {
   deleteButton.addEventListener("click", () => {
     const confirm = button("Permanently delete this review");
     const cancel = button("Keep review");
-    remove.replaceChildren(element("p","Deleting this saved revision also closes every shared finding link for it."),confirm,cancel,deleteNotice);
+    remove.replaceChildren(element("p",standalone ? "This removes the stored draft and its reading from your saved reviews."
+      : "Deleting this saved revision also closes every shared finding link for it."),confirm,cancel,deleteNotice);
     cancel.focus();
     cancel.addEventListener("click", () => { remove.replaceChildren(deleteButton); deleteButton.focus(); });
     confirm.addEventListener("click", async () => {
@@ -372,9 +411,14 @@ function ownerView(record) {
     });
   });
   remove.append(deleteButton);
-  const sharing = accessPanel(record);
-  sharing.id = "share-a-finding";
-  fragment.append(link("Share one finding", "#share-a-finding"), section, savedDecisions(record.review), original, sharing, remove);
+  if (standalone) {
+    fragment.append(element("p","Only your signed-in account can open this saved draft and its findings."),
+      section, savedDecisions(record.review), original, exportPrivateDraft(record.id), remove);
+  } else {
+    const sharing = accessPanel(record);
+    sharing.id = "share-a-finding";
+    fragment.append(link("Share one finding", "#share-a-finding"), section, savedDecisions(record.review), original, sharing, remove);
+  }
   return fragment;
 }
 
@@ -398,6 +442,9 @@ async function listReviews(container, message, active) {
     more.disabled = false;
     message.textContent = list.childElementCount ? "Choose a revision to see its findings." :
       (cursor ? "There are more revisions to check." : "You have no saved reviews available. You can save a revision after reviewing a draft in this installation.");
+    if (data.mode === "standalone") {
+      message.textContent += " This list holds only your drafts reviewed without a reporting attachment.";
+    }
   }
   more.addEventListener("click", () => load().catch(error => { more.disabled = false; notice.textContent = errorMessage(error); }));
   await load();

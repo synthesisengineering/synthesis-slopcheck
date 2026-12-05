@@ -61,7 +61,7 @@ An operator can use a policy on its own or require both the policy and a local a
 
 ## Private saved reviews
 
-For a reporter who needs to reopen a particular draft or show a colleague one rating and its passage, the self-hosted editor offers [private saved reviews](SAVED-REVIEWS.md). The publication supplies sign-in, current story permissions, a separate database and its own retention period. A reporter chooses when to save a review.
+The self-hosted editor offers [private saved reviews](SAVED-REVIEWS.md). A standalone installation lets a writer save a draft before it has a newsroom link. The draft must have been reviewed without an attached source, and only its owner can open it. A publication can instead connect an installation to its publishing system so a reporter can share a finding with a colleague who has current story access. Both use verified sign-in, a separate history database and a retention period the operator sets.
 
 ## Self-hosted review API and agent tools
 

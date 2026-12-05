@@ -47,6 +47,9 @@ async function refreshSponsor() {
       sponsor = config;
       const savedNav = $("saved-reviews-nav");
       savedNav.hidden = config.installation !== "self-hosted" || config.history?.enabled !== true;
+      const eligibility = $("private-draft-eligibility");
+      eligibility.hidden = savedNav.hidden || config.history.mode !== "standalone";
+      eligibility.textContent = eligibility.hidden ? "" : "You can save a private review before you have a newsroom story link. Reviews with a reporting attachment are available to read here, but cannot be saved on this installation.";
       if (savedNav.hidden) savedNav.replaceChildren();
       else if (!savedNav.firstChild) {
         const saved = document.createElement("a");
@@ -649,8 +652,10 @@ async function runAnalysis(kind, prior = null) {
         }
         const answer = await response.json();
         reviewer = answer.reviewer || null;
-        if (config.installation === "self-hosted" && config.history?.enabled === true && typeof answer.saveReceipt === "string") {
-          privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
+        if (config.installation === "self-hosted" && config.history?.enabled === true) {
+          if (typeof answer.saveReceipt === "string" || (config.history.mode === "standalone" && input.source)) {
+            privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
+          }
         }
         return answer.text;
       });
