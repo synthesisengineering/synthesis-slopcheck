@@ -5,7 +5,8 @@ import { installPageCapture } from "./page-capture.mjs";
 import { receiveComparisonDraft, sendToComparison } from "./compare-transfer.mjs";
 import "./providers.js";
 import { editorialRecord, checkWording, paragraphs, UnreadableReview } from "./writer-review.mjs";
-import { showWritingNotes } from "./writer-view.mjs";
+import { reporterFeedback, showWritingNotes } from "./writer-view.mjs";
+import { rubricVersion } from "./review-contract.mjs";
 
 const MANIFEST_URL =
   "https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/tools/slop-detection/manifest.md";
@@ -677,6 +678,7 @@ async function runAnalysis(kind, prior = null) {
         $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
         setStatus("Edit saved to your draft.");
       }, {previous:sameReviewer ? prior.reading : null, reviewAgain:reading => runAnalysis("writing",{reading, reviewer, input})});
+      el.result.append(reporterFeedback(rubricVersion,sponsor));
       const compare = $("compare-reviewed");
       compare.textContent = "Compare a revision";
       compare.hidden = false;
