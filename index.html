@@ -24,7 +24,7 @@
   </header>
 
   <main id="main" class="container editor-main">
-    <p class="editor-deck">Paste your complete article for a second reading. See how it works for your reader and which passages to change or keep.</p>
+    <p class="editor-deck">Get a second editorial read before you file. Paste your article to see which passages to change, what to keep and which claims still need reporting. You decide what goes into the story.</p>
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
@@ -51,15 +51,14 @@
           <option>Essay</option><option>Fiction or satire</option><option>Other</option>
         </select></label>
       </div>
-      <details class="review-options" id="source-options">
-        <summary id="source-summary">Add a source to check facts (optional)</summary>
-        <p class="form-help">Use a document you reported from, such as a public notice or meeting transcript. SlopCheck can compare a claim with the words you paste here.</p>
+      <section class="source-entry" aria-labelledby="source-summary">
+        <h3 id="source-summary">Reporting source (optional)</h3>
+        <label for="source-text">Passage from the record</label>
+        <textarea id="source-text" rows="2" placeholder="Paste an excerpt from a notice, interview or other reporting record."></textarea>
         <label for="source-name">Name of the record</label>
         <input id="source-name" type="text" maxlength="180" placeholder="For example, April 9 library gate log">
-        <label for="source-text">Passage from the record</label>
-        <textarea id="source-text" rows="3"></textarea>
-        <p class="form-help">Include dates, places and qualifications that affect the claim. For a sports schedule, put both teams above each game’s venue, kickoff time and TV network. This excerpt goes to the reviewer with your draft.</p>
-      </details>
+        <p class="form-help">The reviewer receives this excerpt with your draft. Include dates, places and qualifications. For a sports schedule, put both teams above the venue, kickoff time and TV network for each game.</p>
+      </section>
       <p class="form-help" id="provider-disclosure"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s page. You can edit the article before sending it for review.</p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>

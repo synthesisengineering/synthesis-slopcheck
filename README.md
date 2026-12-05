@@ -1,6 +1,6 @@
 # Synthesis SlopCheck
 
-SlopCheck helps a reporter decide what to revise and what to keep in an article. Paste a draft into the public editor and it reads the whole piece. Five ratings describe what readers get from it, what it adds, how specific it is, how clearly it reads, and what holds a reader’s attention. Select a rating to see the exact passage behind it. A separate fact check compares individual claims with the reporting you supply. You can try the editor without an account or a personal API key. [Open the editor](https://tools.synthesiswriting.org/slopcheck/)
+SlopCheck gives a reporter a second editorial read before filing a story. Paste a draft to see a passage to revise, a detail worth keeping and any claims that need more reporting. Five ratings describe what readers get from the piece, what it adds, how specific it is, how clearly it reads and what holds a reader’s attention. Select a rating to see the passage behind it. A separate fact check compares claims with a record you supply. You can copy one finding with your own comment for an editor. The public editor works without an account or personal API key. [Open the editor](https://tools.synthesiswriting.org/slopcheck/)
 
 ## See a review before submitting a draft
 

@@ -204,7 +204,6 @@ function init() {
   for (const id of ["source-name", "source-text"]) {
     $(id).addEventListener("input", () => {
       if (activeRun || !el.resultSection.hidden) abandonReview();
-      $("source-summary").textContent = $("source-text").value.trim() ? "Reporting record attached" : "Add a source to check facts (optional)";
     });
   }
   setupAnalyze();
@@ -532,24 +531,8 @@ function showWordingNotes(findings) {
 
 function focusArticleReview() {
   const desk = el.result.querySelector(".editor-desk");
-  if (desk) {
-    desk.querySelector("h3").focus({preventScroll:true});
-    desk.scrollIntoView({block:"start"});
-    return;
-  }
-  const quoteBottom = el.result.querySelector(".quality-quote").getBoundingClientRect().bottom;
-  const viewportHeight = window.visualViewport?.height ?? document.documentElement.clientHeight;
-  const starts = [
-    el.resultHeading,
-    el.result.querySelector(".fact-panel > summary"),
-    el.result.querySelector(".review-profile > summary"),
-  ];
-  // Keep as much context above the chart as fits with its first quoted passage.
-  const start = starts.find(node => quoteBottom - node.getBoundingClientRect().top <= viewportHeight)
-    || el.result.querySelector(".quality-chart");
-  const focus = start === el.resultHeading ? start : el.result.querySelector('.quality-row[aria-pressed="true"]');
-  focus.focus({preventScroll:true});
-  start.scrollIntoView({block:"start"});
+  desk.querySelector("h3").focus({preventScroll:true});
+  desk.scrollIntoView({block:"start"});
 }
 
 async function runAnalysis(kind, prior = null) {
@@ -575,7 +558,6 @@ async function runAnalysis(kind, prior = null) {
   const sourceText = kind === "writing" ? $("source-text").value.trim() : "";
   const sourceName = $("source-name").value.trim();
   if (sourceText && !sourceName) {
-    $("source-options").open = true;
     setStatus("Give the record a name so the writer can trace the evidence.", true);
     $("source-name").focus();
     return;
