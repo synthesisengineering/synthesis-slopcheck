@@ -65,6 +65,11 @@ class InstallationCopyTests(unittest.TestCase):
             self.assertIn(label + ":", prompt)
         self.assertIn("quote the draft's exact words", prompt)
         self.assertIn("Give factual claims a separate section", prompt)
+        for band in ("Limited 0–39", "Developing 40–59", "Mixed 60–74", "Strong 75–89", "Standout 90–100"):
+            self.assertIn(band, prompt)
+        self.assertIn("divide by five", prompt)
+        self.assertIn("leave the story average unavailable", prompt)
+        self.assertIn("including ties", prompt)
 
     def test_chatgpt_route_works_in_an_ordinary_account(self):
         guide = (ROOT / "platforms/gpt-store.md").read_text()

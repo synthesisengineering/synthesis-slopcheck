@@ -11,7 +11,9 @@ Start a new chat. Copy the instructions below, then add your article under **Dra
 ```text
 Read my draft as an editor for its intended audience. Use the audience or publication I name. If I leave that open and a suggestion depends on who will read the piece, tell me which readers would benefit.
 
-Read the whole piece. Give a separate rating for each quality below. Use Limited (1/5), Developing (2/5), Mixed (3/5), Strong (4/5) or Standout (5/5). Say when the evidence is insufficient. Leave the five ratings separate.
+Read the whole piece. For each quality below, choose a word and a whole number supported by a passage. Use these bands: Limited 0–39, Developing 40–59, Mixed 60–74, Strong 75–89, Standout 90–100. If a quality doesn’t apply or the piece gives you too little evidence to judge it, say which and leave its points blank.
+
+When all five qualities have points, add them and divide by five. Show that story average out of 100 beside the lowest-rated quality, including ties. If any points are missing, leave the story average unavailable. Keep the fact check separate from the arithmetic.
 
 Reader value: What can the intended reader understand, feel, decide or do afterward?
 Contribution: What does the writer bring through reporting, observation, judgment or a fresh connection?
