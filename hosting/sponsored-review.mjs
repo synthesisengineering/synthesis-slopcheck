@@ -3,8 +3,13 @@ import { articleCharacterLimit, articleInput, articleRequest } from "../article-
 import { callModel, modelCatalog } from "../model-api.mjs";
 
 export const maxCharacters = articleCharacterLimit;
+export const fundingPauseSeconds = 300;
 const maximumBytes = maxCharacters * 6 + 4096;
 export const json = (body, status = 200) => Response.json(body, {status, headers:{"Cache-Control":"no-store"}});
+export function fundingPauseResponse(fundingPausedUntil) {
+  return json({code:"sponsor_funding_paused", fundingPausedUntil,
+    error:"Sponsored reviews are paused because the provider reported a funding limit."},429);
+}
 export function providerSettings(env) {
   const provider = env.SLOPCHECK_REVIEW_PROVIDER || "openai";
   const catalog = Object.hasOwn(modelCatalog, provider) && modelCatalog[provider];
@@ -80,6 +85,12 @@ export async function sponsoredReview(request, settings) {
     return json({text, reviewer:reviewerIdentity(settings)});
   } catch (error) {
     if (deadline.aborted) return json({error:"The provider ran out of time. Your draft is still in this tab."},504);
+    if (settings.provider === "openai" && error?.status === 429 && error.fundingDenied) {
+      const until = new Date(Date.now() + fundingPauseSeconds * 1000).toISOString();
+      try { await settings.rememberFundingPause?.(until); }
+      catch { /* A failed advisory write cannot change the provider's confirmed denial. */ }
+      return fundingPauseResponse(until);
+    }
     if (error?.status === 429) return json({code:"reviewer_busy",error:"The provider cannot accept this review right now."},429);
     return json({error:"The provider could not finish the review. Your draft is still in this tab."},502);
   }
