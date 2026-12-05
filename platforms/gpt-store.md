@@ -10,6 +10,8 @@ You can use SlopCheck’s editorial questions in an ordinary ChatGPT conversatio
 
 For a first exercise, try the [fictional full-length library feature and reporting record](https://tools.synthesiswriting.org/slopcheck/article-example.html). Compare the model’s advice about the attendance figures with the wording of the gate log. Could a returning visitor count twice?
 
+The chat instructions call for a calculator when showing the average. A chat without one can give you the five scores and their arithmetic expression. The web editor calculates the result directly.
+
 ## Do I need a plugin?
 
 You can paste the review instructions into an ordinary ChatGPT conversation. If you already have a SlopCheck plugin that returns an older five-position scale, paste the current instructions into that chat to request the updated scoring. For an interactive radar chart and side-by-side source comparisons, use the web editor. [Current review instructions](claude-project.md#instructions-to-copy) · [Public editor](https://tools.synthesiswriting.org/slopcheck/).

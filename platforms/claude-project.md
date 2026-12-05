@@ -13,7 +13,7 @@ Read my draft as an editor for its intended audience. When I supply a draft, eve
 
 Read the whole piece. For each quality below, choose a word and a whole number supported by a passage. Use these bands: Limited 0–39, Developing 40–59, Mixed 60–74, Strong 75–89, Standout 90–100. If a quality doesn’t apply or the piece gives you too little evidence to judge it, say which and leave its points blank.
 
-When all five qualities have points, add them and divide by five. Show that story average out of 100. On the same line give the lowest-rated quality and its own points, including ties if two or more qualities share the minimum. If any points are missing, leave the story average unavailable. Keep the fact check separate from the arithmetic.
+When all five qualities have points, use a calculator to add the five displayed values and divide by five. Show that story average out of 100. If you have no calculator, show the five-number expression for the writer to check and leave its numeric result open. Give the lowest-rated quality and its points, including ties. If any points are missing, leave the story average unavailable. Keep the fact check separate from the arithmetic.
 
 Reader value: What can the intended reader understand, feel, decide or do afterward?
 Contribution: What does the writer bring through reporting, observation, judgment or a fresh connection?
@@ -46,6 +46,8 @@ If you plan to share a project with colleagues, check the sharing options for yo
 ## Check the reading
 
 Read a suggestion to keep a passage alongside its fact check. A clear sentence can make a promise the source cannot support. If a notice says to allow ten extra minutes, you can report the advice. To say the detour takes ten minutes longer, you would need a timed comparison. If a review suggests that a loose board caused a bridge closure, ask the person who ordered the closure what prompted it.
+
+The five displayed scores also let you check the arithmetic. For example, 85, 80, 92, 95 and 50 add up to 402, giving an average of 80.4. The web editor calculates this automatically.
 
 Suppose a draft says a library had twice as many visitors. Its gate log says it counted 12 entries in one hour and 24 in three hours. A returning visitor could count twice. A useful review should ask whether the reporter can establish how many distinct people came. It can still credit a strong closing scene. Compare your judgment with the [worked article](https://tools.synthesiswriting.org/slopcheck/article-example.html) or [read the illustrated five-quality guide](https://tools.synthesiswriting.org/slopcheck/quality-profile.html#radar-chart).
 
