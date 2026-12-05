@@ -80,6 +80,11 @@ test("the first read keeps uncertain facts open and never invents a strength or 
   assert.match(await page.locator(".review-check").innerText(), /incomplete/);
   assert.match(await page.locator(".review-keep").innerText(), /did not single out/);
   assert.equal(await page.locator(".component-scores button").count(),5);
+  await submit("Strong",[],true);
+  assert.match(await page.locator(".review-change").innerText(), /Give the figures behind this comparison/);
+  const reportingQuestion = "What did each figure measure, and over what period?";
+  assert.ok((await page.locator(".review-check").innerText()).includes(reportingQuestion));
+  assert.equal((await page.locator(".review-change").innerText()).includes(reportingQuestion),false);
   const two = libraryTrial.reply.facts.slice(0,2).map(fact=>({...fact,kind:"unconfirmed"}));
   await submit("Developing",two,true);
   assert.match(await page.locator(".review-check").innerText(),/distinct visitors/);

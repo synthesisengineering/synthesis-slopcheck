@@ -248,10 +248,9 @@ export async function readArticle(input, analyze) {
   const factualNotes = factual.findings.filter(note => note.kind && note.kind !== "strength");
   const priority = checkPublicationPriority(lines, factualNotes, {source:article.source, genre});
   const facts = checkCaptionFrequency(lines, priority, genre);
-  if (article.source && genre !== "Fiction or satire") {
-    const comparison = uncheckedLeadComparison(lines, facts);
-    if (comparison) facts.unshift(comparison);
-  }
+  const checkReporting = article.source && genre !== "Fiction or satire";
+  const comparison = checkReporting ? uncheckedLeadComparison(lines, facts) : null;
+  if (comparison) facts.unshift(comparison);
   const overlappingFact = passage => facts.find(f => passage.start < f.end && f.start < passage.end);
   for (const row of profile) {
     const fact = overlappingFact(row);
@@ -278,14 +277,16 @@ export async function readArticle(input, analyze) {
   const gameFacts = facts.filter(f => f.game);
   const plan = editorialPlan(reply.plan, lines).filter(edit =>
     !gameFacts.some(f => f.start < edit.end && f.end > edit.start));
-  if (article.source && genre !== "Fiction or satire") {
+  if (checkReporting) {
     const opening = lines.slice(0,3);
     const concern = facts.find(f => opening.some(line => f.start >= line.start && f.end <= line.start+line.text.length) &&
       (["fact-to-check","unconfirmed","contradicted"].includes(f.kind) || f.proposal?.kind === "contradicted"));
     if (concern && !plan.some(item => item.kind !== "keep" && item.start < concern.end && item.end > concern.start)) {
       const paragraph = 1+opening.findIndex(line=>concern.start >= line.start && concern.end <= line.start+line.text.length);
-      const [question] = editorialPlan([{kind:"report", paragraph, quote:concern.quote,
-        direction:"Check this claim against your reporting before publishing.",reason:concern.reason}],lines);
+      const advice = concern === comparison
+        ? {direction:"Give the figures behind this comparison.", reason:"Keep the broader claim if you can show how the figures support it."}
+        : {direction:"Check this claim against your reporting before publishing.", reason:concern.reason};
+      const [question] = editorialPlan([{kind:"report", paragraph, quote:concern.quote, ...advice}],lines);
       if (question) plan.unshift(question);
     }
   }
