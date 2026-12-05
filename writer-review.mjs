@@ -189,7 +189,7 @@ export function uncheckedLeadComparison(lines, findings) {
       const start = line.start + index + segment.indexOf(quote);
       const passage = {quote, start, end:start + quote.length};
       if (findings.some(note => overlaps(note, passage))) continue;
-      return {...factualQuestion(passage, true), reason:"This comparison has no source finding yet. Check what was measured, over which periods, and whether the record supports the conclusion."};
+      return {...factualQuestion(passage, true), reason:"What did each figure measure, and over what period? Check whether the record supports the comparison."};
     }
   }
   return null;

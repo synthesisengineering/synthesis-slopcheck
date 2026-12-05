@@ -13,6 +13,90 @@ function button(label) {
   return node;
 }
 
+// Comments belong to one finding in this tab. They leave only through a writer's copy.
+const noteDrafts = new WeakMap();
+
+export function findingNote(item, describe) {
+  const panel = element("details", "", "finding-note");
+  panel.append(element("summary", "Copy finding"));
+  panel.addEventListener("toggle", () => {
+    if (!panel.open) return;
+    const original = describe().filter(Boolean).join("\n\n");
+    let draft = noteDrafts.get(item);
+    if (draft?.original !== original) {
+      draft = {original, text:original, comment:""};
+      noteDrafts.set(item, draft);
+    }
+    const textLabel = element("label", "Text to copy");
+    const text = element("textarea");
+    text.rows = 4;
+    text.value = draft.text;
+    textLabel.append(text);
+    const commentLabel = element("label", "Your comment (optional)");
+    const comment = element("textarea");
+    comment.rows = 2;
+    comment.value = draft.comment;
+    commentLabel.append(comment);
+    const copy = button("Copy note");
+    const status = element("p", "", "copy-status");
+    status.setAttribute("role", "status");
+    const manual = element("textarea");
+    manual.setAttribute("aria-label", "Selected note to copy");
+    manual.readOnly = true;
+    manual.hidden = true;
+    function changed() {
+      draft.text = text.value;
+      draft.comment = comment.value;
+      copy.disabled = !text.value.trim() && !comment.value.trim();
+      status.textContent = "";
+      manual.hidden = true;
+    }
+    text.addEventListener("input", changed);
+    comment.addEventListener("input", changed);
+    const fields = [textLabel];
+    if (item.evidence?.quote) {
+      const add = button("Add cited excerpt");
+      add.addEventListener("click", () => {
+        if (!text.value.includes(item.evidence.quote)) {
+          text.value += "\n\n" + [item.evidence.name, item.evidence.quote].filter(Boolean).join("\n");
+          changed();
+        }
+      });
+      fields.push(add);
+    }
+    copy.addEventListener("click", async () => {
+      const note = [text.value, comment.value].filter(value => value.trim()).join("\n\n");
+      try {
+        await navigator.clipboard.writeText(note);
+        status.textContent = "Note copied.";
+      } catch {
+        manual.value = note;
+        manual.hidden = false;
+        manual.focus();
+        manual.select();
+        status.textContent = "Text selected. Use your device’s Copy command.";
+      }
+    });
+    panel.replaceChildren(panel.firstElementChild, ...fields, commentLabel, copy, status, manual);
+    changed();
+  });
+  return panel;
+}
+
+export function sourceReason(item) {
+  const current = currentFinding(item);
+  if (current.kind !== "source-match") return current.reason;
+  return item.reportingQuestion || (item.proposal?.kind === "contradicted" && item.proposal.reason) || current.reason;
+}
+
+export function passageNote(item, paragraph) {
+  return findingNote(item, () => {
+    const current = currentFinding(item);
+    const title = [item.game?.name, item.game?.field, current.title, "Paragraph " + paragraph].filter(Boolean).join(" · ");
+    return [title, item.quote, sourceReason(item), item.decision === "edited" ? "" : item.revision];
+  });
+}
+
 // Model text and draft excerpts are always text nodes, even when they contain HTML.
 function excerpt(draft, { start, end, quote }) {
   const block = element("blockquote", "", "excerpt");
@@ -113,6 +197,10 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
       heading.textContent = current.title || "Paragraph " + (1 + previousLines.split("\n").filter(line => line.trim()).length);
       if (item.game) heading.textContent = item.game.name + " · " + item.game.field + " · " + heading.textContent;
       reason.textContent = current.reason;
+      const oldNote = card.querySelector(".finding-note");
+      const note = passageNote(item, 1 + previousLines.split("\n").filter(line => line.trim()).length);
+      if (oldNote) oldNote.replaceWith(note);
+      else card.append(note);
       if (sourceActions) {
         const pending = !edited && item.sourceMatch === "pending";
         sourceActions.hidden = !pending;

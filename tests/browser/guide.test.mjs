@@ -12,6 +12,159 @@ import { libraryStory, libraryTrial } from "../../library-reading.mjs";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
+test("a first read shows change, keep and open reporting before a reporter chooses anything", async t => {
+  const {browser,url} = await openSite(t);
+  for (const viewport of [{width:1280,height:720},{width:390,height:844}]) {
+    const page = await browser.newPage({viewport});
+    await page.route("**/api/review", route => route.request().method() === "POST"
+      ? route.fulfill({json:{text:JSON.stringify(libraryTrial.reply)}}) : route.continue());
+    await page.goto(url);
+    await page.getByRole("textbox",{name:"Your draft",exact:true}).fill(libraryTrial.input.draft);
+    assert.ok(await page.getByLabel("Passage from the record").isVisible());
+    await page.getByLabel("Name of the record").fill(libraryTrial.input.source.name);
+    await page.getByLabel("Passage from the record").fill(libraryTrial.input.source.text);
+    await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+    const desk = page.getByRole("region",{name:"Your editing plan"});
+    await desk.waitFor();
+    await page.waitForFunction(() => document.activeElement?.matches(".draft-score-summary h3"));
+    for (const [selector, pattern] of [[".review-change",/twice as many people/],
+      [".review-keep",/brass key/],[".review-check",/distinct visitors/]]) {
+      const section = desk.locator(selector);
+      assert.ok(await section.isVisible());
+      assert.match(await section.innerText(),pattern);
+      assert.ok(await section.evaluate(node => !node.closest("details:not([open])")));
+      const bottom = await section.evaluate(node => Array.from(node.querySelectorAll("blockquote,p"))
+        .at(-1).getBoundingClientRect().bottom);
+      assert.ok(bottom <= viewport.height, selector + " must be readable on the first library screen");
+    }
+    assert.ok(await desk.locator(".draft-edits").getByText("A reader who returned after dinner counted twice.",{exact:true}).isVisible());
+    assert.ok(await page.locator(".review-profile").evaluate(node => node.open));
+    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+      await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"library-"+viewport.width+".png"),animations:"disabled"});
+    }
+    for (const row of libraryTrial.reply.profile) {
+      const score = desk.locator(".component-scores button[data-axis='"+row.id+"']");
+      await score.focus();
+      await page.keyboard.press("Enter");
+      assert.equal(await page.locator(".quality-evidence mark").innerText(), row.quote);
+    }
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.close();
+  }
+});
+
+test("the first read keeps uncertain facts open and never invents a strength or a required edit", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  let reply;
+  await page.route("**/api/review", route => route.request().method() === "POST"
+    ? route.fulfill({json:{text:JSON.stringify(reply)}}) : route.continue());
+  async function submit(rating, facts, source) {
+    reply = {...libraryTrial.reply, plan:[], findings:[], facts,
+      profile:libraryTrial.reply.profile.map(row => ({...row, rating, points:rating === "Strong" ? 85 : 45,
+        nextStep:rating === "Strong" ? "Keep these words." : "Explain the passage for a first-time reader."}))};
+    await page.goto(url);
+    await page.getByRole("textbox",{name:"Your draft",exact:true}).fill(libraryTrial.input.draft);
+    if (source) {
+      await page.getByLabel("Name of the record").fill("Test record");
+      await page.getByLabel("Passage from the record").fill(libraryTrial.input.source.text);
+    }
+    await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+    await page.locator(".review-check h4").waitFor();
+  }
+  await submit("Strong",[],false);
+  assert.match(await page.locator(".review-change").innerText(), /no wording change/);
+  assert.match(await page.locator(".review-check").innerText(), /No reporting record was supplied/);
+  assert.equal(await page.locator(".draft-edits").count(),0);
+  await submit("Developing",null,true);
+  assert.match(await page.locator(".review-check").innerText(), /incomplete/);
+  assert.match(await page.locator(".review-keep").innerText(), /did not single out/);
+  assert.equal(await page.locator(".component-scores button").count(),5);
+  await submit("Strong",[],true);
+  assert.match(await page.locator(".review-change").innerText(), /Give the figures behind this comparison/);
+  const reportingQuestion = "What did each figure measure, and over what period?";
+  assert.ok((await page.locator(".review-check").innerText()).includes(reportingQuestion));
+  assert.equal((await page.locator(".review-change").innerText()).includes(reportingQuestion),false);
+  const two = libraryTrial.reply.facts.slice(0,2).map(fact=>({...fact,kind:"unconfirmed"}));
+  await submit("Developing",two,true);
+  assert.match(await page.locator(".review-check").innerText(),/distinct visitors/);
+  assert.match(await page.locator(".more-open-claims").innerText(),/24 entries/);
+  assert.ok(await page.locator(".more-open-claims").isVisible());
+});
+
+test("a reporter can share one finding and their own comment without sending the rest of the story", async t => {
+  const {browser, url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}, permissions:["clipboard-read","clipboard-write"]});
+  const submissions = [];
+  page.on("request", request => {
+    if (request.method() !== "GET") submissions.push([request.method(), request.url()]);
+  });
+  await page.route("**/api/review", route => route.request().method() === "POST"
+    ? route.fulfill({json:{text:JSON.stringify(libraryTrial.reply)}}) : route.continue());
+  await page.goto(url);
+  await page.getByRole("textbox",{name:"Your draft",exact:true}).fill(libraryTrial.input.draft);
+  await page.locator("#source-summary").click();
+  await page.getByLabel("Name of the record").fill(libraryTrial.input.source.name);
+  await page.getByLabel("Passage from the record").fill(libraryTrial.input.source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  const desk = page.getByRole("region",{name:"Your editing plan"});
+  await desk.getByText("Story quality · 78.8/100").waitFor();
+
+  const first = desk.locator(".draft-edits > li").first();
+  const share = root => root.getByText("Copy finding",{exact:true});
+  const note = root => root.getByLabel("Text to copy",{exact:true});
+  // Opening a note should leave the clipboard alone until the writer chooses Copy.
+  await page.evaluate(() => navigator.clipboard.writeText("Clipboard before review"));
+  await share(first).click({timeout:3000});
+  const originalNote = await note(first).inputValue();
+  assert.match(originalNote,/Paragraph 2/);
+  assert.ok(originalNote.includes(libraryTrial.reply.plan[0].quote));
+  assert.ok(originalNote.includes(libraryTrial.reply.plan[0].replacement));
+  assert.ok(originalNote.includes(libraryTrial.reply.plan[0].reason));
+  assert.doesNotMatch(originalNote,/brass key|Branch desk log|Story quality/);
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()),"Clipboard before review");
+  const comment = "I would keep the two time windows so readers can compare the counts.";
+  const edited = originalNote.replace(libraryTrial.reply.plan[0].reason, "Check the count and the hours.");
+  await note(first).fill(edited);
+  await first.getByLabel("Your comment (optional)",{exact:true}).fill(comment);
+  await first.getByRole("button",{name:"Copy note",exact:true}).click();
+  await first.getByText("Note copied.",{exact:true}).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()),edited+"\n\n"+comment);
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await first.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"single-finding.png")});
+
+  await desk.locator(".component-scores button[data-axis=clarity]").click();
+  const evidence = page.getByRole("region",{name:"Passage behind the rating"});
+  await share(evidence).click();
+  const clarityNote = await note(evidence).inputValue();
+  assert.match(clarityNote,/Clarity · Developing \(48\/100\)/);
+  assert.ok(clarityNote.includes(libraryTrial.reply.profile.find(row => row.id === "clarity").reason));
+  await note(evidence).fill(clarityNote + "\n\n" + comment);
+  await page.locator(".quality-row[data-axis=engagement]").click();
+  await share(evidence).click();
+  assert.match(await note(evidence).inputValue(),/brass key/);
+  assert.ok(!(await note(evidence).inputValue()).includes(comment));
+  await page.locator(".quality-row[data-axis=clarity]").click();
+  assert.equal(await note(evidence).inputValue(),clarityNote + "\n\n" + comment);
+
+  await page.locator(".fact-panel > summary").click();
+  await page.locator(".fact-panel").getByRole("button",{name:/24 entries on the first late Thursday/}).click();
+  const fact = page.locator(".writing-note:visible");
+  await share(fact).click();
+  const cited = libraryTrial.reply.facts.find(claim => claim.quote === "24 entries on the first late Thursday").evidence.quote;
+  assert.ok(!(await note(fact).inputValue()).includes(cited));
+  await fact.getByRole("button",{name:"Add cited excerpt",exact:true}).click();
+  assert.ok((await note(fact).inputValue()).includes(cited));
+  assert.ok(!(await note(fact).inputValue()).includes(libraryTrial.input.source.text));
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {configurable:true, value:undefined}));
+  await fact.getByRole("button",{name:"Copy note",exact:true}).click();
+  await fact.getByText("Text selected. Use your device’s Copy command.",{exact:true}).waitFor();
+  assert.ok(await fact.getByLabel("Selected note to copy").evaluate(field => field === document.activeElement &&
+    field.selectionStart === 0 && field.selectionEnd === field.value.length));
+  assert.deepEqual(submissions,[["POST",url+"/api/review"]]);
+  await first.getByRole("button",{name:"Use this wording"}).click();
+  assert.equal(await page.locator(".finding-note:visible").count(),0);
+});
+
 async function openSite(t, env={}) {
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../hosting/server.mjs", import.meta.url))], {
     env: { PORT: "0", SLOPCHECK_LOCAL_MODEL: "fixture", ...env },
@@ -415,7 +568,7 @@ test("a writer can inspect the selected criterion and challenge a reading while 
   const original = await page.getByLabel("Practice draft").inputValue();
   assert.match(await page.locator(".profile-intro-copy").innerText(), /serve its readers/i);
   for (const {label,id} of axes) {
-    await page.getByRole("button",{name:new RegExp("^"+label+" ")}).click();
+    await page.locator(".quality-row[data-axis='"+id+"']").click();
     const link = evidence.getByRole("link",{name:new RegExp(label+" criterion")});
     assert.equal(await link.count(),1);
     const popup = page.waitForEvent("popup");
@@ -488,7 +641,7 @@ test("a reporter's own complete story reaches sponsored review, with genre, reco
   assert.match(await page.getByRole("textbox",{name:"Your draft"}).evaluate(field=>field.value.slice(field.selectionStart,field.selectionEnd)), /clipboard/);
 });
 
-test("a completed review brings the chart, five ratings and first passage into the viewport", async t => {
+test("a word-rated review opens the editorial passages and keeps its five-axis chart readable on narrow screens", async t => {
   const {browser, url} = await openSite(t);
   for (const viewport of [{width:621,height:854}, {width:390,height:844}, {width:1280,height:720}, {width:320,height:740}, {width:320,height:568}]) {
     const page = await browser.newPage({viewport});
@@ -502,14 +655,16 @@ test("a completed review brings the chart, five ratings and first passage into t
     await page.getByRole("button",{name:"Review my draft",exact:true}).click();
     const heading = page.getByRole("heading",{name:"Your article review",exact:true});
     await heading.waitFor();
-    assert.ok(await heading.evaluate(el => el === document.activeElement ||
-      document.activeElement.matches('.quality-row[aria-pressed="true"]')));
+    await page.waitForFunction(() => document.activeElement?.matches(".draft-score-summary h3"));
     const chart = page.getByRole("img",{name:"Writing quality profile"});
     const ratings = await page.locator(".quality-row").all();
     const quote = page.getByRole("region",{name:"Passage behind the rating"}).locator("blockquote");
     assert.equal(ratings.length, 5);
     assert.equal(await quote.innerText(), libraryStory.reply.profile.find(row => row.id === "clarity").quote);
+    assert.ok(await page.locator(".review-profile").evaluate(details => details.open));
+    assert.ok(await page.locator(".review-change blockquote").isVisible());
     for (const element of [chart, ...ratings, quote]) {
+      await element.scrollIntoViewIfNeeded();
       const bounds = await element.boundingBox();
       // Scrolling snaps to a pixel while layout coordinates can be fractional.
       assert.ok(bounds && Math.round(bounds.y) >= 0 && Math.round(bounds.y + bounds.height) <= viewport.height,
@@ -888,10 +1043,10 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     await desk.getByText("Story quality · 78.8/100").waitFor();
     assert.equal(await desk.locator(".component-scores li").count(),5);
     const first=desk.locator(".draft-edits > li").first();
-    assert.match(await first.innerText(),/twice as many people/);
+    assert.match(await desk.locator(".review-change").innerText(),/twice as many people/);
     assert.match(await first.innerText(),/12 entries in one hour/);
     await page.waitForFunction(()=>document.activeElement?.id==="review-heading" || document.querySelector(".editor-desk")?.getBoundingClientRect().top < innerHeight);
-    const originalBox=await first.locator("blockquote").boundingBox();
+    const originalBox=await desk.locator(".review-change blockquote").boundingBox();
     assert.ok(originalBox.y>=-1 && originalBox.y+originalBox.height<=viewport.height,JSON.stringify({viewport,originalBox}));
     if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"editor-"+viewport.width+".png")});
     await first.getByRole("button",{name:"Keep my draft"}).click();
@@ -901,7 +1056,6 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     await page.getByRole("button",{name:"Undo this change"}).click();
     assert.equal(await field.inputValue(),draft);
     const move=desk.locator(".draft-edits > li").last();
-    await move.locator("summary").click();
     await move.getByRole("button",{name:"Try this move"}).click();
     assert.equal((await field.inputValue()).split(/\n\s*\n/)[2],draft.split(/\n\s*\n/)[4]);
     await page.getByRole("button",{name:"Undo this change"}).click();
