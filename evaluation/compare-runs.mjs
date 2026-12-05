@@ -6,10 +6,21 @@ import {parseArgs} from "node:util";
 import {axes} from "../article-review.mjs";
 import {readRunSnapshot} from "./batch.mjs";
 import {calibrateRuns} from "./calibration.mjs";
+import {pointCounts} from "./point-scores.mjs";
 
 const escape = value => String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
+function ratingLabel(reading) {
+  if(reading.points!=null)return reading.word+" ("+reading.points+"/100)";
+  return reading.position==null ? reading.word : reading.word+" ("+reading.position+"/5)";
+}
+function scorecardLine(card) {
+  if(!card?.scored)return "No point scores recorded.";
+  const mean=card.mean==null ? "Mean unavailable. Points were recorded for "+card.scored+" of 5 dimensions." : "Story mean "+card.mean+"/100.";
+  const lowest=card.lowest.map(row=>row.label).join(", ");
+  return mean+" Lowest among the scored dimensions · "+lowest+" ("+card.lowest[0].points+"/100).";
+}
 function assessment(reading) {
-  return "<section><strong>"+escape(reading.word)+(reading.position==null?"":" ("+reading.position+"/5)")+"</strong><p>Paragraph "+
+  return "<section><strong>"+escape(ratingLabel(reading))+"</strong><p>Paragraph "+
     reading.paragraph+"</p><blockquote>"+escape(reading.quote)+"</blockquote><p>"+escape(reading.reason)+"</p><p>"+escape(reading.advice)+"</p></section>";
 }
 const outcomeText={same:"Same reading",changed:"Different status or evidence",leftOnly:"Only in the first reading",rightOnly:"Only in the second reading"};
@@ -33,21 +44,31 @@ export async function calibrationHtml(report) {
     c.changedInput+" changed inputs and "+c.missingReview+" had an unfinished reading. Generator identities are withheld.</p>",
     "<details><summary>Compare reviewer settings and rubric</summary><h3>First reading</h3><p>"+escape(left.runMode)+" · "+escape(left.rubricVersion)+"</p><pre>"+escape(JSON.stringify(left.settings,null,2))+
     "</pre><h3>Second reading</h3><p>"+escape(right.runMode)+" · "+escape(right.rubricVersion)+"</p><pre>"+escape(JSON.stringify(right.settings,null,2))+"</pre></details>",
-    '<h2>Agreement by writing quality</h2><div class="table-scroll"><table><thead><tr><th>Quality</th><th>Rated by both</th><th>Same level</th><th>First higher</th><th>Second higher</th><th>Unrated</th><th>Missing</th><th>Same passage</th></tr></thead><tbody>'];
+    '<h2>Agreement on five-level ratings</h2><div class="table-scroll"><table><thead><tr><th>Quality</th><th>Rated by both</th><th>Same level</th><th>First higher</th><th>Second higher</th><th>Unrated</th><th>Missing</th><th>Same passage</th></tr></thead><tbody>'];
   for(const axis of axes){
     const a=report.axes[axis.id];
     parts.push("<tr><th>"+escape(axis.label)+"</th>"+[a.compared,a.same,a.higherInLeft,a.higherInRight,a.unrated,a.missing,a.samePassage].map(n=>"<td>"+n+"</td>").join("")+"</tr>");
   }
-  parts.push("</tbody></table></div><h2>Source checks</h2><p>Across "+f.pairedDrafts+" paired drafts, "+
+  parts.push("</tbody></table></div><h2>Agreement on point scores</h2>");
+  if(axes.some(axis=>report.axes[axis.id].points?.compared)) {
+    parts.push('<div class="table-scroll"><table><thead><tr><th>Quality</th><th>Scored by both</th><th>Same points</th><th>First higher</th><th>Second higher</th><th>Points unavailable</th><th>Missing review</th></tr></thead><tbody>');
+    for(const axis of axes) {
+      const p=report.axes[axis.id].points??pointCounts();
+      parts.push("<tr><th>"+escape(axis.label)+"</th>"+[p.compared,p.ties,p.leftHigher,p.rightHigher,p.unavailable,p.missing].map(n=>"<td>"+n+"</td>").join("")+"</tr>");
+    }
+    parts.push("</tbody></table></div>");
+  } else parts.push("<p>No dimension had point scores in both reviews. The word-rating comparison is shown above.</p>");
+  parts.push("<h2>Source checks</h2><p>Across "+f.pairedDrafts+" paired drafts, "+
     f.exactAnchors+" claims used the same exact passage in both runs. "+f.changed+" of these differed in status or source evidence. "+
     f.leftOnly+" quoted passages appeared only in the first set of findings and "+f.rightOnly+
     " only in the second. Different quotes may address the same underlying claim. Read the sources before treating these counts as factual agreement.</p><h2>Read the differences</h2>");
   report.articles.forEach((article,i)=>{
     parts.push("<details><summary>Article "+(i+1)+" · "+escape(article.state==="pairedReviews"?"Matched drafts":article.state)+"</summary>");
     if(article.state!=="pairedReviews"){parts.push("<p>First run: "+escape(article.leftStatus)+". Second run: "+escape(article.rightStatus)+".</p></details>");return;}
+    parts.push("<p><strong>First reading</strong> · "+escape(scorecardLine(article.scorecards?.left))+"</p><p><strong>Second reading</strong> · "+escape(scorecardLine(article.scorecards?.right))+"</p>");
     for(const axis of axes){
       const pair=article.axes[axis.id];
-      parts.push("<details><summary>"+escape(axis.label)+" · "+escape(pair.left.word)+" → "+escape(pair.right.word)+" · "+
+      parts.push("<details><summary>"+escape(axis.label)+" · "+escape(ratingLabel(pair.left))+" → "+escape(ratingLabel(pair.right))+" · "+
         (pair.samePassage?"same passage":"different passages")+'</summary><div class="comparison-columns">'+
         assessment(pair.left)+assessment(pair.right)+"</div></details>");
     }

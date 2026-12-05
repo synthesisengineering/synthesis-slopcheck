@@ -12,7 +12,11 @@ node evaluation/batch.mjs demo --out library-worked
 
 Open `library-worked/blind-report.html`. The two complete versions of “Thursday after six” differ in the lead. The earlier lead says twice as many people came through the doors. The revised lead reports what the gate actually counted, 12 entries in one hour and 24 in three. A person could enter twice. Both end with the librarian’s brass key. The bundled editorial readings demonstrate which changes and strengths the rubric can identify. They are purpose-written examples. The demo makes zero model calls.
 
-Read the source, open each draft, and enter an independent rating and an exact supporting quotation under **Your passage judgments**. **Reveal reviews for this assignment** locks those marks and shows both sets of reviewer advice and the separate fact checks. You can also leave ratings unassessed. Download one judgment file per editor. The report opens offline and stores current edits in memory until downloaded.
+Read the source, open each draft, and enter an independent five-level rating and an exact supporting quotation under **Your passage judgments**. You can leave a rating unassessed. **Reveal reviews for this assignment** locks your marks and opens the reviewer's evidence and separate fact checks. Your own ratings keep their original scale.
+
+The revised library draft has a story mean of 85.6/100 in this worked reading. Reader value and clarity share its lowest score, 82/100. The report shows each reviewer's actual points beside the word rating and quotes the passage behind it. A story mean needs points for all five dimensions. If only some were scored, you can see the lowest of those. Older word-only readings retain their original ratings.
+
+The editor-facing report omits the names of the draft generators. The offline file includes the reviewer's findings so it can reveal them without connecting to a server. Someone inspecting its HTML source can read those findings before locking their marks. Download one judgment file per editor to keep a copy. Until then, current edits are held in memory.
 
 To compare your own revisions in the browser, open the [comparison screen](https://tools.synthesiswriting.org/slopcheck/compare.html). Pasting two texts shows changed paragraphs and an unchanged passage. A completed review from the editor or a saved comparison draft adds the five ratings and claim-by-claim evidence. The public worked example is also available on that screen.
 
@@ -70,7 +74,7 @@ Each `draftId` must be unique. Share a `caseId` across versions written from the
 | `reviews.jsonl` | Machine results keyed to the input draft and case. Each completed review includes all five ratings, UTF-16 passage offsets, advice, reviewer identity, and separate factual claims with their source excerpts and status. |
 | `blind-report.html` | Standalone editor handout. It includes article text, the assignment, reporting record and reviewer evidence. Draft letters are randomized independently within each case and stable across restarts. Generator identities and original case/draft IDs are omitted. |
 | `comparison-key.json` | Private mapping for the evaluation owner. Keep this away from editors until independent judging is over. |
-| `summary.json` | Per-variant pair counts for each quality (left higher, right higher, tie, unrated, missing). It separately counts fact-check statuses and proposed source matches. |
+| `summary.json` | Per-variant pair counts for each quality. `axes` compares word ratings. `pointAxes` compares the actual points and reports how many paired drafts had them. Two Strong readings can have different points. Source-check statuses and claims have separate counts. |
 | `run.sqlite` | Authoritative private run, inputs and recovery state. Keep it with its SQLite journal files while copying a live directory. Back up the closed run after all processes finish. |
 
 ```sh
@@ -78,7 +82,7 @@ node evaluation/batch.mjs summarize --out library-live \
   --judgments editor-one.json --judgments editor-two.json
 ```
 
-`editor-summary.json` contains agreement and disagreement by quality, the compared and unassessed counts, and the model and editor quotations behind each mark. Independent editors can question the same claim for different reasons. Inspect their notes and the original reporting before drawing a conclusion. A source match is a proposed comparison that an editor can confirm. A missing record or partial fact check remains visible alongside successful writing ratings.
+`editor-summary.json` contains agreement and disagreement by quality, the compared and unassessed counts, and the model and editor quotations behind each mark. In each decision, `human` and `model` are five-level positions used for agreement. `modelPoints` is the reviewer's separate 0–100 score or `null`. Independent editors can question the same claim for different reasons. Inspect their notes and the original reporting before drawing a conclusion. A source match is a proposed comparison that an editor can confirm. A missing record or partial fact check remains visible alongside successful writing ratings.
 
 For a release evaluation, retain a held-out set, pin writer and reviewer versions where available, use a new run directory for each changed condition, and repeat a sample to estimate reviewer variability. A model that misses the difference between visits and visitors has identified an evaluation case worth keeping, even if an ordinal rating stays the same.
 
@@ -93,3 +97,5 @@ node evaluation/compare-runs.mjs --left first-run --right second-run --out judge
 Open `judge-comparison/calibration.html` or read `calibration.json`. The command makes no provider calls. For every quality it shows the number of drafts rated by both reviewers, agreement on the five levels, movement in either direction, and whether the quoted passage changed. It accounts separately for missing drafts, changed assignment/source/text and unfinished readings. Under each anonymous article you can inspect the exact words, the reason from each review, and the source findings. Two different quoted spans can concern the same factual claim, so the fact report distinguishes exact anchored agreement from one-sided findings. The analysts' `calibration-key.json` is the only calibration export with original draft and writer identifiers. Keep it off the editor's copy.
 
 With two or more independently completed editor files, `summarize` also reports editor-to-editor agreement for each quality. A mark contributes to that comparison only when both people scored that same blinded draft and quality. An unassessed or missing mark stays in the denominator as unassessed.
+
+In cross-run calibration, each paired article includes both reviewers' scorecards. Each dimension keeps its word ratings and available point scores, plus `pointDifference` (second reading minus first, or `null` when either has no points). The point-agreement table counts exact matches separately from agreement within a word band.

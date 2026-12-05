@@ -1,5 +1,6 @@
 import {createHash} from "node:crypto";
 import {axes} from "../article-review.mjs";
+import {pointCounts,pointScorecard,recordPointPair} from "./point-scores.mjs";
 
 const digest = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
 const artist = row => typeof row.writer==="string" ? row.writer : row.writer ? row.writer.provider+" / "+row.writer.model : null;
@@ -41,9 +42,9 @@ export function makeBlindStudy(rows,seed,runId) {
       const status=row.status==="running"?"indeterminate":row.status;
       // Omit the service envelope: draftId, operator metadata and generator labels can unblind a report.
       drafts.push({label,draft:row.draft,status,review:row.review ? {profile:row.review.profile.map(r=>({
-        id:r.id,label:r.label,rating:r.rating,position:r.position,paragraph:r.paragraph,quote:r.quote,
+        id:r.id,label:r.label,rating:r.rating,position:r.position,points:r.points??null,paragraph:r.paragraph,quote:r.quote,
         reason:r.reason,nextStep:r.nextStep,recommendation:r.recommendation
-      })),factCheck:row.review.factCheck}:null});
+      })),scorecard:pointScorecard(row.review.profile),factCheck:row.review.factCheck}:null});
     }
     const exemplar=entries[0];
     cases.push({id,assignment:exemplar.assignment??"",genre:exemplar.genre??"Auto",source:exemplar.source??null,drafts});
@@ -76,7 +77,7 @@ function ballotsFor(study,ballot) {
         const quote=d.quotes?.[axis.id]??null;
         if(quote && !source.draft.includes(quote)) throw new Error("An editor quotation could not be found in the blinded draft.");
         const reading=source.review?.profile.find(row=>row.id===axis.id);
-        decisions.push({case:c.id,draft:d.draft,axis:axis.id,human,model:reading?.position??null,
+        decisions.push({case:c.id,draft:d.draft,axis:axis.id,human,model:reading?.position??null,modelPoints:reading?.points??null,
           editorQuote:quote,editorNote:d.notes?.[axis.id]??null,reviewerQuote:reading?.quote??null,
           ...(axis.id===axes[0].id?{sourceVerdict:verdict,factNote:d.factNote||null,factQuote:d.factQuote||null,sourceQuote:d.sourceQuote||null}:{})});
       }
@@ -110,12 +111,16 @@ export function summarizeStudy(study,key,ballots) {
     }
     for(let i=0;i<ordered.length;i++) for(let j=i+1;j<ordered.length;j++){
       const left=ordered[i],right=ordered[j],variants=[mapping.get(left.label),mapping.get(right.label)],k=JSON.stringify(variants);
-      if(!pairs.has(k)) pairs.set(k,{variants,cases:0,axes:Object.fromEntries(axes.map(a=>[a.id,{leftHigher:0,rightHigher:0,ties:0,unrated:0,missing:0}]))});
+      if(!pairs.has(k)) pairs.set(k,{variants,cases:0,
+        axes:Object.fromEntries(axes.map(a=>[a.id,{leftHigher:0,rightHigher:0,ties:0,unrated:0,missing:0}])),
+        pointAxes:Object.fromEntries(axes.map(a=>[a.id,pointCounts()]))});
       const pair=pairs.get(k);pair.cases++;
       for(const axis of axes){
         const bucket=pair.axes[axis.id];
+        const first=left.review?.profile.find(p=>p.id===axis.id),second=right.review?.profile.find(p=>p.id===axis.id);
+        recordPointPair(pair.pointAxes[axis.id],first,second);
         if(!left.review||!right.review){bucket.missing++;continue;}
-        const a=left.review.profile.find(p=>p.id===axis.id)?.position,b=right.review.profile.find(p=>p.id===axis.id)?.position;
+        const a=first?.position,b=second?.position;
         if(!Number.isInteger(a)||!Number.isInteger(b)) bucket.unrated++;
         else if(a>b) bucket.leftHigher++;
         else if(b>a) bucket.rightHigher++;

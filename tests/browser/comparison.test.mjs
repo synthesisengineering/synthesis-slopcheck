@@ -7,9 +7,11 @@ import {createInterface} from "node:readline";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import {after,before,test} from "node:test";
 import {chromium} from "playwright-core";
-import {demoCases,workedJudge} from "../../evaluation/library-pair.mjs";
+import {demoCases,workedJudge,workedReviewer} from "../../evaluation/library-pair.mjs";
 import {libraryStory} from "../../library-reading.mjs";
 import {makeBlindStudy} from "../../evaluation/study.mjs";
+import {openRun,runBatch,writeRunFiles} from "../../evaluation/batch.mjs";
+import {reviewMetadata} from "../../review-contract.mjs";
 import {renderReport} from "../../evaluation/report.mjs";
 
 let server,browser,url;
@@ -123,6 +125,8 @@ test("a blinded editor records an exact passage and independent rating before re
   await clarity.getByLabel("Why you would change or keep them").fill("The clipboard shows what staff could do.");
   await page.getByRole("button",{name:"Reveal reviews for this assignment"}).click();
   assert.equal(await page.getByRole("heading",{name:"Reviewer’s reading"}).count(),2);
+  assert.match(await card.innerText(),/no point scores/i);
+  assert.doesNotMatch(await card.innerText(),/\d+\/100/);
   assert.equal(await card.getByText("Your reading · Mixed (3/5)",{exact:true}).count(),1);
   await card.getByText("Your passage judgments",{exact:true}).click();
   assert.equal(await clarity.getByLabel("Your rating").isEnabled(),false);
@@ -134,4 +138,46 @@ test("a blinded editor records an exact passage and independent rating before re
   assert.equal(ballot.cases[0].drafts[0].ratings.clarity,3);
   assert.equal(ballot.cases[0].sealed,true);
   assert.deepEqual(outside,[]);
+});
+
+test("the generated blind report keeps point scores off screen until lock, then shows exact ratings, mean, and all lowest dimensions",async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"slopcheck-scored-report-"));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const inputs=demoCases().map((row,i)=>({...row,writer:"hidden-author-"+i}));
+  const run=await openRun(dir,inputs,{mode:"test",config:await reviewMetadata(workedReviewer)});
+  try {
+    await runBatch(run,{limit:2,review:row=>workedJudge(row,{pointScores:true})});
+    await writeRunFiles(run);
+  } finally {run.close();}
+  const report=join(dir,"blind-report.html");
+  assert.ok(!(await readFile(report,"utf8")).includes("hidden-author-"));
+  const lines=(await readFile(join(dir,"reviews.jsonl"),"utf8")).trim().split("\n").map(line=>JSON.parse(line));
+  assert.deepEqual(lines.map(({review})=>review.editing.mean),[78.8,85.6]);
+  const page=await browser.newPage();t.after(()=>page.close());
+  const requests=[];page.on("request",r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+  await page.goto(pathToFileURL(report).href);
+  const main=page.getByRole("main");
+  assert.doesNotMatch(await main.ariaSnapshot(),/\/100|Reviewer’s reading|hidden-author/);
+  const key=JSON.parse(await readFile(join(dir,"comparison-key.json"),"utf8"));
+  const label=key.cases[0].drafts.find(d=>d.draftId===inputs[1].draftId).label;
+  const revised=page.getByRole("article").filter({has:page.getByRole("heading",{name:"Draft "+label,exact:true})});
+  await revised.getByText("Your passage judgments",{exact:true}).click();
+  const clarity=revised.getByRole("group",{name:"Clarity",exact:true});
+  await clarity.getByLabel("Your rating").selectOption("3");
+  await page.getByRole("button",{name:"Reveal reviews for this assignment"}).click();
+  const text=await revised.innerText();
+  assert.match(text,/85\.6\/100/);
+  assert.match(text,/Lowest[^\n]*Reader value[^\n]*Clarity[^\n]*82\/100/i);
+  assert.match(text,/Clarity · Strong \(82\/100\)/);
+  assert.match(text,/Your reading · Mixed \(3\/5\)/);
+  const scoreLinks=revised.getByRole("list",{name:"Scores and passages for Draft "+label});
+  assert.equal(await scoreLinks.getByRole("link").count(),5);
+  await scoreLinks.getByRole("link",{name:"Clarity 82/100",exact:true}).click();
+  assert.equal(await page.evaluate(()=>document.activeElement.querySelector("h4")?.textContent),"Clarity · Strong (82/100)");
+  for(const row of lines[1].review.profile) {
+    assert.ok((await revised.ariaSnapshot()).includes(row.points+"/100"));
+    assert.ok(text.includes(row.quote));
+  }
+  assert.match(await main.ariaSnapshot(),/78\.8\/100/);
+  assert.deepEqual(requests,[]);
 });

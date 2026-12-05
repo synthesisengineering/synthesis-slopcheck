@@ -14,6 +14,8 @@ import {reviewMetadata} from "../review-contract.mjs";
 import {levelComparison, changedParagraphs, portableDraft} from "../comparison-core.mjs";
 import {makeBlindStudy, summarizeStudy} from "../evaluation/study.mjs";
 import {calibrateRuns} from "../evaluation/calibration.mjs";
+import {pointScorecard} from "../evaluation/point-scores.mjs";
+import {calibrationHtml} from "../evaluation/compare-runs.mjs";
 import {renderReport} from "../evaluation/report.mjs";
 
 const config = await reviewMetadata(workedReviewer);
@@ -149,6 +151,9 @@ test("both recorded judges replay their exact inputs and demonstrate disagreemen
   assert.equal(Object.values(report.axes).reduce((n,b)=>n+b.same,0),5);
   assert.equal(report.facts.differentCheckStatus,2);
   assert.equal(report.conditions.type,"reviewer-or-settings-change");
+  assert.ok(report.articles.every(article=>article.scorecards.left.scored===0 && article.scorecards.right.mean===null));
+  assert.equal(report.axes.clarity.points.unavailable,2);
+  assert.match(await calibrationHtml(report),/No dimension had point scores in both reviews/);
   await assert.rejects(calibrateRuns(first,{...first,id:"separate directory, identical recording"}),/same editorial example or saved replies/);
   await assert.rejects(readSavedReview({...demoCases()[0],draft:"Unrelated article."},recording,load),/different draft/);
 });
@@ -260,4 +265,45 @@ test("matching point-scored drafts can change within one word band while ordinal
   assert.throws(()=>portableDraft(example,invalid),/point score/);
   const altered={...reading,editing:{version:"1.0",mean:100,suggestions:[]}};
   assert.throws(()=>portableDraft(example,altered),/story score/);
+});
+
+test("blind exports keep point movement inside one rating band and leave human marks on five levels", async()=>{
+  const rows=await Promise.all(demoCases().map(async (row,i)=>({
+    ...row,variant:i?"B":"A",status:"complete",review:await workedJudge(row,{pointScores:true})
+  })));
+  for(const [i,row] of rows.entries()){
+    const value=row.review.profile.find(axis=>axis.id==="reader-value");
+    value.points=i?84:80;
+    row.review.editing.mean=pointScorecard(row.review.profile).mean;
+  }
+  const {study,key}=makeBlindStudy(rows,"example","run");
+  const assignment=study.cases[0],letter=key.cases[0].drafts.find(draft=>draft.variant==="B").label;
+  const marks={format:"slopcheck-editor-judgments/1",runId:"run",editor:"Test reader",cases:[{id:assignment.id,sealed:true,
+    drafts:[{draft:letter,ratings:{"reader-value":4}}]}]};
+  const summary=summarizeStudy(study,key,[marks]);
+  assert.equal(summary.pairs[0].axes["reader-value"].ties,1);
+  assert.deepEqual(summary.pairs[0].pointAxes["reader-value"],{compared:1,leftHigher:0,rightHigher:1,ties:0,unavailable:0,missing:0});
+  const vote=summary.editors[0].decisions.find(d=>d.axis==="reader-value");
+  assert.deepEqual([vote.human,vote.model,vote.modelPoints],[4,4,84]);
+
+  const first=rows[0],repeat=structuredClone(first);
+  repeat.review.profile.find(axis=>axis.id==="reader-value").points=84;
+  const snapshot=(id,row)=>({id,seed:"example",spec:{...local,mode:"self-hosted"},rows:[row]});
+  const {report}=await calibrateRuns(snapshot("first",first),snapshot("second",repeat));
+  const quality=report.articles[0].axes["reader-value"];
+  assert.deepEqual([quality.left.points,quality.right.points,quality.pointDifference,quality.outcome],[80,84,4,"same"]);
+  assert.deepEqual(report.axes["reader-value"].points,summary.pairs[0].pointAxes["reader-value"]);
+  assert.match(await calibrationHtml(report),/Strong \(80\/100\) → Strong \(84\/100\)/);
+});
+
+test("a partial point reading leaves the mean unavailable and keeps every tied lowest including zero",async()=>{
+  const review=await workedJudge(demoCases()[0],{pointScores:true});
+  for(const row of review.profile.slice(0,2))Object.assign(row,{points:0,rating:"Limited",position:1});
+  Object.assign(review.profile[2],{points:null,rating:"Not applicable",position:null});
+  const {study}=makeBlindStudy([{...demoCases()[0],review,status:"complete"}],"seed","run");
+  const blinded=study.cases[0].drafts[0].review;
+  assert.equal(blinded.scorecard.mean,null);
+  assert.equal(blinded.scorecard.scored,4);
+  assert.deepEqual(blinded.scorecard.lowest.map(d=>[d.id,d.points]),[["reader-value",0],["contribution",0]]);
+  assert.equal(blinded.profile[2].points,null);
 });
