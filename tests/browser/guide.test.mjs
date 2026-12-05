@@ -268,7 +268,12 @@ test("when funding stops during a review, the tab holds the draft and waits for 
   await page.getByRole("button",{name:"Review my draft",exact:true}).click();
   const panel=page.locator("#review-availability");await panel.getByText("Sponsored reviews are paused.",{exact:true}).waitFor({timeout:4000});
   assert.equal(await page.locator("#retry-review").isVisible(),false);
-  await page.locator("#analyze-button").evaluate(b=>b.click());
+  const focusAfterClick = await page.locator("#analyze-button").evaluate(button => {
+    button.focus();
+    button.click();
+    return document.activeElement.id;
+  });
+  assert.equal(focusAfterClick,"allowance-summary");
   assert.equal(attempts,1);
   await page.clock.fastForward(301000);await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
   await panel.getByText("76 of 100 free reviews left today.",{exact:true}).waitFor();

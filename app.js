@@ -544,7 +544,19 @@ function focusArticleReview() {
   desk.scrollIntoView({block:"start"});
 }
 
+function showFundingPause() {
+  renderAllowance();
+  scheduleAllowanceRead();
+  setStatus("Sponsored reviews are paused. Your draft and any attached reporting are still in this tab.");
+  $("allowance-summary").focus();
+}
+
 async function runAnalysis(kind, prior = null) {
+  if (kind === "writing" && currentTier === "hosted" &&
+      fundingPausedUntil > Date.now() && !isArticleLink(el.content.value)) {
+    showFundingPause();
+    return;
+  }
   abandonReview();
   if (await articleIntake.handleLink()) return;
   const draft = el.content.value;
@@ -731,10 +743,7 @@ async function runAnalysis(kind, prior = null) {
       if (tier === "hosted" && error.code === "sponsor_funding_paused") {
         const reported = Date.parse(error.fundingPausedUntil);
         fundingPausedUntil = reported > Date.now() ? reported : Date.now() + 300000;
-        renderAllowance();
-        scheduleAllowanceRead();
-        setStatus("Sponsored reviews are paused. Your draft and any attached reporting are still in this tab.");
-        $("allowance-summary").focus();
+        showFundingPause();
         return;
       }
       if (tier === "hosted" && error.code === "daily_allowance_exhausted") {
