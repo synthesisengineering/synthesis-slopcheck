@@ -10,7 +10,7 @@ import {chromium} from "playwright-core";
 import {demoCases,workedJudge,workedReviewer} from "../../evaluation/library-pair.mjs";
 import {libraryStory} from "../../library-reading.mjs";
 import {makeBlindStudy} from "../../evaluation/study.mjs";
-import {openRun,runBatch,writeRunFiles} from "../../evaluation/batch.mjs";
+import {main as batchMain,openRun,runBatch,writeRunFiles} from "../../evaluation/batch.mjs";
 import {reviewMetadata} from "../../review-contract.mjs";
 import {renderReport} from "../../evaluation/report.mjs";
 
@@ -180,4 +180,83 @@ test("the generated blind report keeps point scores off screen until lock, then 
   }
   assert.match(await main.ariaSnapshot(),/78\.8\/100/);
   assert.deepEqual(requests,[]);
+});
+
+test("two synthetic independent editor ballots download offline and join the coordinator summary with missing marks",async t=>{
+  const keep=process.env.SLOPCHECK_BALLOT_TEST_OUTPUT;
+  const dir=await mkdtemp(join(keep||tmpdir(),"slopcheck-synthetic-ballots-"));
+  if(keep)t.diagnostic("Synthetic editor files and summary: "+dir);
+  else t.after(()=>rm(dir,{recursive:true,force:true}));
+  const rows=demoCases().map((row,i)=>({...row,writer:"test-only-generator-"+i}));
+  const run=await openRun(dir,rows,{mode:"worked",config:await reviewMetadata(workedReviewer)});
+  try {
+    await runBatch(run,{limit:2,review:row=>workedJudge(row,{pointScores:true})});
+    await writeRunFiles(run);
+  } finally {run.close();}
+  const quote="A reader who went out for dinner and came back made two entries.";
+  const record="The gate counts each inward crossing, including a return by the same visitor.";
+  const files=[],requests=[];
+  for(const [i,editor] of ["Synthetic editor one (test)","Synthetic editor two (test)"].entries()){
+    const context=await browser.newContext({offline:true,acceptDownloads:true});
+    try {
+      context.on("request",r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+      const page=await context.newPage();
+      await page.goto(pathToFileURL(join(dir,"editor-ballot.html")).href);
+      await page.getByRole("heading",{name:"Independent editor ballot"}).waitFor();
+      assert.equal(await page.getByText("Read the reporting record",{exact:true}).locator("..").getAttribute("open"),"");
+      assert.equal(await page.getByRole("button",{name:/reveal/i}).count(),0);
+      assert.equal(await page.getByRole("textbox",{name:"Your editor label"}).inputValue(),"");
+      await page.getByLabel("Your editor label").fill(editor);
+      const first=page.getByRole("article").filter({has:page.getByRole("heading",{name:"Draft A",exact:true})});
+      await first.getByText("Your passage judgments",{exact:true}).click();
+      const clarity=first.getByRole("group",{name:"Clarity",exact:true});
+      await clarity.getByLabel("Your rating").selectOption(i===0?"2":"3");
+      await clarity.getByLabel("Exact words in this draft").fill(quote);
+      await clarity.getByLabel("Why you would change or keep them").fill("Count repeat entries explicitly.");
+      const specificity=first.getByRole("group",{name:"Specificity",exact:true});
+      await specificity.getByLabel("Your rating").selectOption("4");
+      await specificity.getByLabel("Exact words in this draft").fill("a box for whether the staff could help");
+      const facts=first.getByRole("group",{name:"Source fidelity"});
+      await facts.getByLabel("How the draft uses the reporting").selectOption("sound");
+      await facts.getByLabel("Exact claim in the draft").fill(quote);
+      if(i===0){
+        await facts.getByLabel("Exact words in the reporting record").fill("Invented quotation for the test.");
+        await page.getByRole("button",{name:"Finish this assignment"}).click();
+        assert.match(await page.getByRole("status").innerText(),/source quotation does not match/);
+      } else {
+        const second=page.getByRole("article").filter({has:page.getByRole("heading",{name:"Draft B",exact:true})});
+        await second.getByText("Your passage judgments",{exact:true}).click();
+        await second.getByRole("group",{name:"Clarity",exact:true}).getByLabel("Your rating").selectOption("4");
+      }
+      await facts.getByLabel("Exact words in the reporting record").fill(record);
+      await page.getByRole("button",{name:"Finish this assignment"}).click();
+      assert.match(await page.getByRole("status").innerText(),/marks are locked/);
+      assert.equal(await page.getByRole("heading",{name:"Reviewer’s reading"}).count(),0);
+      assert.doesNotMatch(await page.getByRole("main").ariaSnapshot(),/\d+\/100|test-only-generator/);
+      await first.getByText("Your passage judgments",{exact:true}).click();
+      assert.equal(await clarity.getByLabel("Your rating").isEnabled(),false);
+      const download=page.waitForEvent("download");
+      await page.getByRole("button",{name:"Download my judgments"}).click();
+      const filename=join(dir,"synthetic-editor-"+(i+1)+".json");
+      await (await download).saveAs(filename);
+      const ballot=JSON.parse(await readFile(filename,"utf8"));
+      assert.equal(ballot.format,"slopcheck-editor-judgments/1");
+      assert.equal(ballot.editor,editor);
+      assert.equal(ballot.cases[0].sealed,true);
+      assert.equal(ballot.cases[0].drafts[0].sourceQuote,record);
+      files.push(filename);
+    } finally {await context.close();}
+  }
+  assert.deepEqual(requests,[]);
+  await batchMain(["summarize","--out",dir,"--judgments",files[0],"--judgments",files[1]]);
+  const summary=JSON.parse(await readFile(join(dir,"editor-summary.json"),"utf8"));
+  assert.equal(summary.cases,1);assert.equal(summary.drafts,2);assert.equal(summary.editors.length,2);
+  const agreement=summary.editorAgreement[0];
+  assert.deepEqual(agreement.editors,["Synthetic editor one (test)","Synthetic editor two (test)"]);
+  assert.deepEqual(agreement.axes.clarity,{compared:1,agree:0,disagree:1,unassessed:1});
+  assert.deepEqual(agreement.axes.specificity,{compared:1,agree:1,disagree:0,unassessed:1});
+  assert.deepEqual(agreement.axes.engagement,{compared:0,agree:0,disagree:0,unassessed:2});
+  const joined=summary.editors[0].decisions.find(d=>d.draft==="A"&&d.axis==="clarity");
+  assert.equal(joined.editorQuote,quote);assert.equal(joined.human,2);
+  assert.ok(Number.isInteger(joined.modelPoints));assert.ok(joined.reviewerQuote.length>0);
 });

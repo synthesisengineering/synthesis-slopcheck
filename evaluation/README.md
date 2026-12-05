@@ -1,6 +1,6 @@
 # Compare whole articles on your own installation
 
-A SlopCheck run keeps the five writing qualities separate and records the exact words behind each judgment. Give every writing model the same assignment and reporting record. An independent reviewer reads each draft. Editors can inspect the anonymous prose and record their own passage judgments before seeing that review.
+Give every writing model the same assignment and reporting record. A separate reviewing model scores five qualities in each draft and quotes the passages behind its judgments. Human editors can work from an offline ballot with the same drafts and reporting. The coordinator can then compare where the editors agreed with each other and with the reviewing model.
 
 The batch runner needs Node.js 22.13 or later (including the built-in SQLite module). Run the following from the repository root.
 
@@ -16,9 +16,18 @@ Read the source, open each draft, and enter an independent five-level rating and
 
 The revised library draft has a story mean of 85.6/100 in this worked reading. Reader value and clarity share its lowest score, 82/100. The report shows each reviewer's actual points beside the word rating and quotes the passage behind it. A story mean needs points for all five dimensions. If only some were scored, you can see the lowest of those. Older word-only readings retain their original ratings.
 
-The editor-facing report omits the names of the draft generators. The offline file includes the reviewer's findings so it can reveal them without connecting to a server. Someone inspecting its HTML source can read those findings before locking their marks. Download one judgment file per editor to keep a copy. Until then, current edits are held in memory.
+The worked report contains the reviewer's findings in its HTML so you can reveal them offline. For an independent reading, use the separate ballot below.
 
 To compare your own revisions in the browser, open the [comparison screen](https://tools.synthesiswriting.org/slopcheck/compare.html). Pasting two texts shows changed paragraphs and an unchanged passage. A completed review from the editor or a saved comparison draft adds the five ratings and claim-by-claim evidence. The public worked example is also available on that screen.
+
+## Give independent editors the ballot
+
+1. Prepare the material each editor should read. Remove identifying bylines, model signatures and answer hints from the assignment, draft and reporting text before starting the run. Preserve the facts and qualifications needed to judge the writing. The ballot copies the text you supplied. The original source filename, generator names and private case and draft IDs are omitted.
+2. Give each editor only `editor-ballot.html` from the run directory and a distinct neutral editor label. This self-contained file includes the assignment, rubric, anonymous drafts and available reporting. It opens offline. The coordinator keeps the directory, its comparison key and `blind-report.html`; that report includes the model's answers even before anyone clicks Reveal.
+3. In the ballot, read Draft A and Draft B. Under **Your passage judgments**, choose a rating and quote the exact words behind it. Use **Source fidelity** to record a factual concern and the words in the reporting that bear on it. Leave a dimension unassessed when you cannot judge it. **Finish this assignment** locks its marks. **Download my judgments** saves the editor's JSON file, which they can return to the coordinator or use to resume a partial reading. Closing the page discards edits that have never been downloaded.
+4. Collect one downloaded file per editor. Use the [coordinator's summary command](#results-for-software-and-editors) to join the independent readings to the model results. Draft letters stay the same for every editor judging the same run. The summary counts an agreement or disagreement only when both readers rated the same draft and dimension.
+
+For a run you already have, regenerate both HTML files with `node evaluation/batch.mjs report --out RUN`, using its original directory in place of `RUN`. This reads the saved run and makes no model calls.
 
 ## Replay two actual model responses
 
@@ -72,7 +81,8 @@ Each `draftId` must be unique. Share a `caseId` across versions written from the
 | File in the private run directory | Use |
 | --- | --- |
 | `reviews.jsonl` | Machine results keyed to the input draft and case. Each completed review includes all five ratings, UTF-16 passage offsets, advice, reviewer identity, and separate factual claims with their source excerpts and status. |
-| `blind-report.html` | Standalone editor handout. It includes article text, the assignment, reporting record and reviewer evidence. Draft letters are randomized independently within each case and stable across restarts. Generator identities and original case/draft IDs are omitted. |
+| `editor-ballot.html` | Give this file to independent editors. It includes the drafts, assignment, available reporting and empty judgment fields. Draft letters are randomized within each case and stable across restarts. |
+| `blind-report.html` | Coordinator's comparison for a demonstration or debrief. It contains the same drafts and their machine scores, passage findings and source checks. |
 | `comparison-key.json` | Private mapping for the evaluation owner. Keep this away from editors until independent judging is over. |
 | `summary.json` | Per-variant pair counts for each quality. `axes` compares word ratings. `pointAxes` compares the actual points and reports how many paired drafts had them. Two Strong readings can have different points. Source-check statuses and claims have separate counts. |
 | `run.sqlite` | Authoritative private run, inputs and recovery state. Keep it with its SQLite journal files while copying a live directory. Back up the closed run after all processes finish. |

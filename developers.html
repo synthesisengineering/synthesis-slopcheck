@@ -23,7 +23,7 @@
       <p>In this fictional example, a library gate recorded 12 entries in one hour and 24 in three hours. One visitor could enter twice. The first draft says twice as many people came. The revision reports the entries and the two counting periods. The rest of the story stays the same. In the recorded example, a local model reviewed both complete drafts against the same reporting. You can compare its passages with your own reading without a provider key.</p>
       <p>To open an offline editor’s report from a checkout, use Node.js 22.13 or newer. From the repository root, run:</p>
       <pre><code>node evaluation/replay.mjs --out library-recorded</code></pre>
-      <p>Open <code>blind-report.html</code> in the output directory. Read Draft A and Draft B, mark a passage in each, then reveal the two saved model readings. The private answer key stays with the person running the study.</p>
+      <p>Give an independent editor only <code>editor-ballot.html</code> from the output directory. They can read Draft A and Draft B offline, mark a passage, and download their judgments for you. For a demonstration or discussion afterward, open <code>blind-report.html</code> to reveal the two saved model readings. Keep the comparison key with the coordinator. <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/evaluation/README.md#give-independent-editors-the-ballot">How to collect and compare editor ballots</a>.</p>
     </section>
     <section class="guide-section">
       <h2>Run a comparison with your own models</h2>

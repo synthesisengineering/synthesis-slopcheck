@@ -10,7 +10,7 @@ import {inputDigest, reviewInput, reviewMetadata, sha256} from "../review-contra
 import {portableDraft} from "../comparison-core.mjs";
 import {demoCases, workedJudge, workedReviewer} from "./library-pair.mjs";
 import {makeBlindStudy, summarizeStudy, variantLabels} from "./study.mjs";
-import {loadReportAssets,composeReport} from "./report.mjs";
+import {loadReportAssets,composeReport,composeBallot} from "./report.mjs";
 
 export function requestFor(row) {
   const input={draftId:row.draftId, draft:row.draft, genre:row.genre || "Auto"};
@@ -176,7 +176,8 @@ export async function writeRunFiles(run) {
     const jsonl=rows.map(row=>JSON.stringify({caseId:row.caseId,draftId:row.draftId,writer:row.writer,variant:row.variant,
       status:row.status==="running"?"indeterminate":row.status,error:row.error,review:row.review})).join("\n")+"\n";
     const files=[["reviews.jsonl",jsonl],["comparison-key.json",JSON.stringify(key,null,2)+"\n"],
-      ["blind-report.html",composeReport(study,assets)],["summary.json",JSON.stringify(summarizeStudy(study,key,[]),null,2)+"\n"]];
+      ["editor-ballot.html",composeBallot(study,assets)],["blind-report.html",composeReport(study,assets)],
+      ["summary.json",JSON.stringify(summarizeStudy(study,key,[]),null,2)+"\n"]];
     for(const [name,data] of files){
       const target=join(run.dir,name),tmp=target+"."+randomUUID()+".tmp";
       writeFileSync(tmp,data,{mode:0o600,flag:"wx"});renameSync(tmp,target);
@@ -291,7 +292,8 @@ export async function main(argv) {
     await writeRunFiles(run);
     const log=o.stream?console.error:console.log;
     log(JSON.stringify(counts));
-    log("Open "+join(dir,"blind-report.html"));
+    log("Send independent editors only "+join(dir,"editor-ballot.html"));
+    log("Coordinator comparison: "+join(dir,"blind-report.html"));
     if(counts.complete<counts.total) process.exitCode=2;
   } finally{process.off("SIGINT",stop);process.off("SIGTERM",stop);run.close();}
   if(command==="demo") (o.stream?console.error:console.log)("Worked editorial example. No provider was called.");

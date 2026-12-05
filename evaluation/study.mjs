@@ -1,5 +1,5 @@
 import {createHash} from "node:crypto";
-import {axes} from "../article-review.mjs";
+import {axes,reviewerAssignment} from "../article-review.mjs";
 import {pointCounts,pointScorecard,recordPointPair} from "./point-scores.mjs";
 
 const digest = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -47,11 +47,27 @@ export function makeBlindStudy(rows,seed,runId) {
       })),scorecard:pointScorecard(row.review.profile),factCheck:row.review.factCheck}:null});
     }
     const exemplar=entries[0];
-    cases.push({id,assignment:exemplar.assignment??"",genre:exemplar.genre??"Auto",source:exemplar.source??null,drafts});
+    cases.push({id,assignment:exemplar.assignment??"",genre:exemplar.genre??"Auto",source:exemplar.source??null,
+      ...(exemplar.excerpt?{excerpt:true}:{}),drafts});
     key.cases.push({id,caseId,drafts:draftKeys});
   }
   cases.sort((a,b)=>a.id.localeCompare(b.id));
   return {study:{format:"slopcheck-blind-study/1",runId,axes:axes.map(({id,label})=>({id,label})),cases},key};
+}
+
+// This object can leave the coordinator's machine. Select each shareable field,
+// including nested ones, so new reviewer or provenance fields stay private.
+export function editorBallot(study) {
+  return {
+    format:"slopcheck-editor-ballot/1",runId:study.runId,
+    axes:axes.map(({id,label,question})=>({id,label,question})),
+    cases:study.cases.map(c=>({
+      id:c.id,assignment:reviewerAssignment(c.assignment)??"",genre:c.genre,
+      ...(c.excerpt?{excerpt:true}:{}),
+      source:c.source?{text:c.source.text}:null,
+      drafts:c.drafts.map(({label,draft})=>({label,draft}))
+    }))
+  };
 }
 
 function ballotsFor(study,ballot) {
