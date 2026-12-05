@@ -1,0 +1,17 @@
+{
+  "schema": "slopcheck.census/1",
+  "site": "00000000-0000-4000-8000-000000000001",
+  "integration": "00000000-0000-4000-8000-000000000002",
+  "month": "2025-11",
+  "timeZone": "America/New_York",
+  "completeness": "complete",
+  "published": {"count":5,"source":"cms"},
+  "stories": [
+    {"story":"00000000-0000-4000-8000-000000000010","revision":"00000000-0000-4000-8000-000000000110","publishedAt":"2025-11-25T10:00:00Z","origin":"staff-original"},
+    {"story":"00000000-0000-4000-8000-000000000010","revision":"00000000-0000-4000-8000-000000000110","publishedAt":"2025-11-25T10:00:00Z","origin":"staff-original"},
+    {"story":"00000000-0000-4000-8000-000000000011","revision":"00000000-0000-4000-8000-000000000111","publishedAt":"2025-11-25T10:00:00Z","origin":"staff-original"},
+    {"story":"00000000-0000-4000-8000-000000000012","revision":"00000000-0000-4000-8000-000000000112","publishedAt":"2025-11-25T10:00:00Z","origin":"staff-original"},
+    {"story":"00000000-0000-4000-8000-000000000013","revision":"00000000-0000-4000-8000-000000000113","publishedAt":"2025-11-25T10:00:00Z","origin":"staff-original"},
+    {"story":"00000000-0000-4000-8000-000000000014","revision":"00000000-0000-4000-8000-000000000114","publishedAt":"2025-11-25T10:00:00Z","origin":"other"}
+  ]
+}

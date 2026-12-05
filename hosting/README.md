@@ -16,6 +16,10 @@ Operators can read daily totals with `SELECT scope, day, used FROM review_quota 
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
+## Monthly story coverage
+
+To find how many staff originals received a quality review, an operator can join a closed month's publishing inventory to completed reviews on the first-published versions. The offline report also counts optional drafting assessments and documented writing-tool actions separately. [Run the fictional example and prepare the two exports](MONTHLY-REPORT.md).
+
 ## Give your installation a name and logo
 
 A reporter can recognize the site their publication operates from any page. The header shows the installation name, its operator and a credit linking to Synthesis SlopCheck and the MIT license. The original name appears if you omit these settings.
