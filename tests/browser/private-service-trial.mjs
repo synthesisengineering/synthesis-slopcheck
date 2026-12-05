@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 
-export async function runSavedBrowserTrial({t,serverUrl,origin,author,colleague,input,storyLink}) {
+async function editorVisitors({t,serverUrl,origin}) {
   const browser = await chromium.launch();
   t.after(() => browser.close());
   const prefix = "/desk/reader/";
@@ -34,6 +34,11 @@ export async function runSavedBrowserTrial({t,serverUrl,origin,author,colleague,
     const page = await context.newPage(); page.setDefaultTimeout(9000);
     return {page,reviews};
   }
+  return {visit,prefix,start};
+}
+
+export async function runSavedBrowserTrial({t,serverUrl,origin,author,colleague,input,storyLink}) {
+  const {visit,prefix,start}=await editorVisitors({t,serverUrl,origin});
   const writer = await visit(author,{width:1280,height:800});
   await writer.page.goto(start);
   await writer.page.getByRole("textbox",{name:"Your draft",exact:true}).fill(input.draft);
@@ -85,4 +90,64 @@ export async function runSavedBrowserTrial({t,serverUrl,origin,author,colleague,
   await writer.page.getByText(/no saved reviews available/).waitFor();
   assert.deepEqual(writer.reviews,[200]);
   assert.deepEqual(reader.reviews,[]);
+}
+
+export async function runStandaloneBrowserTrial({t,serverUrl,origin,author,colleague,input}) {
+  const {visit,start}=await editorVisitors({t,serverUrl,origin});
+  const writer=await visit(author,{width:1280,height:800});
+  const visitor=await visit(colleague,{width:390,height:844});
+  const phone=await visit(author,{width:390,height:844});
+  const screenshots=process.env.SLOPCHECK_TEST_SCREENSHOTS;
+  await writer.page.goto(start);
+  await writer.page.getByText(/save a private review before you have a newsroom story link/i).waitFor();
+  await writer.page.getByRole("textbox",{name:"Your draft",exact:true}).fill(input.draft);
+  await writer.page.getByRole("button",{name:"Review my draft"}).click();
+  await writer.page.getByRole("button",{name:"Save a private review"}).click();
+  const save=writer.page.getByRole("button",{name:"Save this reviewed revision"});
+  await save.scrollIntoViewIfNeeded();
+  assert.equal(await writer.page.getByLabel("Newsroom story link").count(),0);
+  assert.equal(await writer.page.getByRole("group",{name:"Reporting to save"}).count(),0);
+  await writer.page.getByText(/only your signed-in account can open the review/i).waitFor();
+  if (screenshots) await writer.page.screenshot({path:join(screenshots,"standalone-draft-save.png"),animations:"disabled"});
+  await save.click();
+  await writer.page.getByRole("link",{name:"Open saved review"}).click();
+  const ownUrl=writer.page.url();
+  await writer.page.getByRole("region",{name:"Saved findings"}).waitFor();
+  assert.equal(await writer.page.locator(".saved-findings a").count(),5);
+  assert.equal(await writer.page.getByRole("link",{name:"Share one finding"}).count(),0);
+  assert.equal(await writer.page.getByLabel("Colleague’s work email").count(),0);
+  await phone.page.goto(ownUrl);
+  await phone.page.getByRole("region",{name:"Saved findings"}).waitFor();
+  assert.equal(await phone.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  if (screenshots) await phone.page.screenshot({path:join(screenshots,"standalone-draft-owner-phone.png"),animations:"disabled"});
+  const clarity=writer.page.getByRole("link",{name:/^Clarity/});
+  const finding=await clarity.getAttribute("href");
+  await clarity.click();
+  await writer.page.getByRole("heading",{name:"Clarity",exact:true}).waitFor();
+  const quote=await writer.page.locator("blockquote").innerText();
+  assert.ok(quote.length>0 && input.draft.includes(quote));
+  await visitor.page.goto(finding);
+  await visitor.page.getByText(/only the account that saved a private draft/i).waitFor();
+  assert.equal(await visitor.page.locator("blockquote").count(),0);
+  await writer.page.goto(ownUrl);
+  const file=writer.page.waitForEvent("download");
+  await writer.page.getByRole("button",{name:"Download review as JSON"}).click();
+  const download=await file;
+  assert.equal(download.suggestedFilename(),"slopcheck-private-review.json");
+  const stream=await download.createReadStream();
+  const pieces=[];for await (const part of stream) pieces.push(part);
+  const exported=JSON.parse(Buffer.concat(pieces).toString("utf8"));
+  assert.equal(exported.mode,"standalone");assert.equal(exported.input.draft,input.draft);
+  assert.equal(exported.input.source,null);assert.equal(exported.review.profile.length,5);
+  await writer.page.getByRole("button",{name:"Delete saved review"}).click();
+  await writer.page.getByRole("button",{name:"Permanently delete this review"}).click();
+  await writer.page.getByText(/no saved reviews available/).waitFor();
+  await writer.page.goto(start);
+  await writer.page.getByRole("textbox",{name:"Your draft",exact:true}).fill(input.draft);
+  await writer.page.getByLabel("Passage from the record").fill(input.source.text);
+  await writer.page.getByLabel("Name of the record").fill(input.source.name);
+  await writer.page.getByRole("button",{name:"Review my draft"}).click();
+  await writer.page.getByText(/this reading used a reporting attachment/i).waitFor();
+  assert.equal(await writer.page.getByRole("button",{name:"Save a private review"}).count(),0);
+  assert.deepEqual(writer.reviews,[200,200]);assert.deepEqual(visitor.reviews,[]);assert.deepEqual(phone.reviews,[]);
 }

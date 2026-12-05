@@ -53,10 +53,14 @@ export function historySettings(env) {
   if (!origin || origin.pathname!=="/" || origin.search || (authority==="google" && origin.origin!==env.SLOPCHECK_AUTH_ORIGIN)) {
     throw new Error("Supply the installation’s HTTPS origin for private saves.");
   }
-  const policy=https(env.SLOPCHECK_HISTORY_POLICY_URL);
-  if (!policy) throw new Error("Configure an HTTPS story permission adapter for private saved reviews.");
-  const token=env.SLOPCHECK_HISTORY_POLICY_TOKEN;
-  if (typeof token!=="string" || token.length<32 || token.length>4096 || /\s/u.test(token)) throw new Error("Supply the adapter’s service credential.");
+  const mode=env.SLOPCHECK_HISTORY_MODE??"cms";
+  if (!["cms","standalone"].includes(mode)) throw new Error("Choose cms or standalone for SLOPCHECK_HISTORY_MODE.");
+  const policy=mode==="cms"?https(env.SLOPCHECK_HISTORY_POLICY_URL):null;
+  const token=mode==="cms"?env.SLOPCHECK_HISTORY_POLICY_TOKEN:null;
+  if (mode==="cms") {
+    if (!policy) throw new Error("Configure an HTTPS story permission adapter for CMS saved reviews.");
+    if (typeof token!=="string" || token.length<32 || token.length>4096 || /\s/u.test(token)) throw new Error("Supply the adapter’s service credential.");
+  }
   const scope=env.SLOPCHECK_HISTORY_SCOPE;
   if (!validId(scope)) throw new Error("Supply a distinct history scope for this installation.");
   const secret=env.SLOPCHECK_HISTORY_RECEIPT_SECRET??"";
@@ -70,7 +74,7 @@ export function historySettings(env) {
   if (env.SLOPCHECK_USAGE_DATABASE_URL && db===databaseIdentity(env.SLOPCHECK_USAGE_DATABASE_URL)) throw new Error("Keep editorial history in a separate database from metering and machine receipts.");
   const full=env.SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE ?? "false";
   if (!["true","false"].includes(full)) throw new Error("Set SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE to true or false.");
-  return {origin:origin.origin,policy:policy.href,token,key,scope,authority,database,retentionDays,allowFullSource:full==="true",
+  return {origin:origin.origin,mode,policy:policy?.href??null,token,key,scope,authority,database,retentionDays,allowFullSource:mode==="cms" && full==="true",
     cursorKey:createHmac("sha256",key).update("saved-review-list-cursor-v1").digest()};
 }
 

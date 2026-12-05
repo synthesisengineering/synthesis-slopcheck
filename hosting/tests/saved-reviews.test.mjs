@@ -53,6 +53,19 @@ const story={source:"cms",parent:"river-desk",id:"friday-feature",version:"7"};
 const storyLink={url:"https://news.example/edit/friday-feature"};
 const hash=value=>createHash("sha256").update(value).digest("hex");
 
+test("the operator can choose standalone history without a publishing-system adapter",()=>{
+  const env=privateEnv();
+  assert.equal(historySettings(env).mode,"cms");
+  delete env.SLOPCHECK_HISTORY_POLICY_URL;
+  delete env.SLOPCHECK_HISTORY_POLICY_TOKEN;
+  assert.throws(()=>historySettings(env));
+  const standalone={...env,SLOPCHECK_HISTORY_MODE:"standalone"};
+  assert.equal(historySettings(standalone).mode,"standalone");
+  assert.equal(historySettings({...standalone,SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE:"true"}).allowFullSource,false);
+  assert.throws(()=>historySettings({...standalone,SLOPCHECK_AUTH_MODE:"off"}));
+  assert.throws(()=>historySettings({...standalone,SLOPCHECK_HISTORY_MODE:"both"}));
+});
+
 test("private history is off by default and requires independent storage, verified identity and an explicit retention policy",()=>{
   assert.equal(historySettings({}),null);
   assert.equal(historySettings({SLOPCHECK_HISTORY_ENABLED:"false"}),null);
@@ -177,6 +190,8 @@ test("authenticated saved reviews survive restart, enforce live story and findin
     t.after(async()=>{
       await db.query("DELETE FROM saved_reviews WHERE scope=$1",[scope]);
       await db.query("DELETE FROM saved_review_receipts WHERE scope=$1",[scope]);
+      await db.query("DELETE FROM standalone_saved_reviews WHERE scope=$1",[scope]);
+      await db.query("DELETE FROM standalone_saved_review_receipts WHERE scope=$1",[scope]);
       await db.end();
     });
     const recordCount=async()=>Number((await db.query("SELECT count(*) FROM saved_reviews WHERE scope=$1",[scope])).rows[0].count);
@@ -339,6 +354,84 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       const {runSavedBrowserTrial}=await import("../../tests/browser/private-service-trial.mjs");
       await runSavedBrowserTrial({t,serverUrl:server.url,origin,author,colleague,input,storyLink:storyLink.url});
     }
+    await t.test("a standalone installation keeps drafts owner-only through a CMS to standalone to CMS switch",async t=>{
+      const free={...input,source:null};
+      const generate=async article=>await(await request("/api/review",{method:"POST",body:article})).json();
+      const from=(result,article=free)=>({receipt:result.saveReceipt,input:article,text:result.text});
+      const persist=body=>request(home,{method:"POST",body});
+      const cmsResult=await generate(free);
+      const cms=await persist({...from(cmsResult),story});
+      assert.equal(cms.status,201);
+      const cmsPath=home+"/"+(await cms.json()).id;
+      const named=await request(cmsPath+"/grants",{method:"POST",body:{email:"editor@news.example",axis:"clarity"}});
+      assert.equal(named.status,201);
+      const namedId=(await named.json()).id;
+      assert.equal((await request(cmsPath+"?axis=clarity",{cookie:colleague})).status,200);
+      const cmsRaw=await generate(free);
+      await server.stop();
+      server=await startEditor({...env,SLOPCHECK_HISTORY_MODE:"standalone"},t);
+      // The two hosts use identical account signing, origin, database, scope and receipt key.
+      const decisionsBefore=decisions.length;
+      const status=await(await request("/api/review")).json();
+      assert.deepEqual(status.history,{enabled:true,retentionDays:2,allowFullSource:false,mode:"standalone"});
+      assert.deepEqual((await(await request(home)).json()).items,[]);
+      for (const [path,cookie] of [[cmsPath,author],[cmsPath+"/export",author],[cmsPath+"?axis=clarity",colleague]]) {
+        assert.equal((await request(path,{cookie})).status,404);
+      }
+      assert.equal((await request(cmsPath+"/grants/"+namedId,{method:"DELETE"})).status,404);
+      assert.equal((await persist(from(cmsRaw))).status,409);
+      const attached=await generate(input);
+      assert.equal(typeof attached.text,"string");
+      assert.equal(Object.hasOwn(attached,"saveReceipt"),false);
+      if (process.env.SLOPCHECK_TEST_HISTORY_BROWSER==="1") {
+        const {runStandaloneBrowserTrial}=await import("../../tests/browser/private-service-trial.mjs");
+        await runStandaloneBrowserTrial({t,serverUrl:server.url,origin,author,colleague,input});
+      }
+      const personal=await generate(free);
+      const draft=from(personal);
+      assert.ok(draft.receipt);
+      assert.equal((await persist({...draft,input})).status,422);
+      assert.equal((await persist({...draft,story})).status,400);
+      assert.equal((await persist({...draft,mode:"cms"})).status,400);
+      assert.equal((await persist({...draft,sourceRetention:{mode:"full"}})).status,400);
+      const saves=await Promise.all([persist(draft),persist(draft)]);
+      assert.deepEqual(saves.map(r=>r.status).sort(),[200,201]);
+      const personalId=(await saves[0].json()).id,personalPath=home+"/"+personalId;
+      const listed=await(await request(home)).json();assert.deepEqual(listed.items.map(row=>row.id),[personalId]);
+      const record=await(await request(personalPath)).json();
+      assert.equal(record.input.source,null);assert.equal(record.story,null);assert.equal(record.mode,"standalone");
+      assert.equal(record.input.draft,free.draft);assert.equal(record.review.profile.length,5);
+      assert.equal((await request(personalPath+"?axis=clarity")).status,200);
+      const exported=await(await request(personalPath+"/export")).json();assert.deepEqual(exported.review,record.review);
+      assert.deepEqual((await(await request(home,{cookie:colleague})).json()).items,[]);
+      for (const path of [personalPath,personalPath+"?axis=clarity",personalPath+"/export"]) {
+        assert.equal((await request(path,{cookie:colleague})).status,404);
+        assert.equal((await request(path,{cookie:null})).status,401);
+      }
+      assert.equal((await request(personalPath,{method:"DELETE",cookie:colleague})).status,404);
+      assert.equal((await request(personalPath+"/grants",{method:"POST",body:{email:"editor@news.example",axis:"clarity"}})).status,404);
+      assert.equal((await request(personalPath+"/grants/"+namedId,{method:"DELETE"})).status,404);
+      const extra=await generate(free);
+      const sourceFreeCounts=await db.query("SELECT count(*) AS n FROM standalone_saved_reviews WHERE scope=$1 AND story IS NULL AND input->'source'='null'::jsonb",[scope]);
+      assert.equal(Number(sourceFreeCounts.rows[0].n),1);
+      assert.equal(decisions.length,decisionsBefore);
+      await server.stop();server=await startEditor(env,t);
+      assert.equal((await request(personalPath)).status,404);
+      assert.equal((await request(personalPath+"/export")).status,404);
+      assert.equal((await persist({...from(extra),story})).status,409);
+      assert.ok(!(await(await request(home)).json()).items.some(row=>row.id===personalId));
+      assert.equal((await request(cmsPath)).status,200);
+      assert.equal((await request(cmsPath+"?axis=clarity",{cookie:colleague})).status,200);
+      policyState="down";
+      assert.equal((await request(cmsPath)).status,503);
+      assert.equal((await request(cmsPath+"?axis=clarity",{cookie:colleague})).status,503);
+      policyState="allowed";
+      await server.stop();server=await startEditor({...env,SLOPCHECK_HISTORY_MODE:"standalone"},t);
+      assert.equal((await request(personalPath)).status,200);
+      assert.equal((await request(personalPath,{method:"DELETE"})).status,204);
+      assert.equal((await persist(draft)).status,409);
+      assert.deepEqual((await(await request(home)).json()).items,[]);
+    });
   });
 
 test("a default self-host offers the editor without exposing private saved-review routes or assets",async t=>{

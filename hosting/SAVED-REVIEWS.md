@@ -1,8 +1,14 @@
 # Save a private editorial review
 
-A signed-in reporter can keep the review of a particular story, return to a passage and give one colleague access to one finding. This feature is optional on the self-hosted Node editor. The public editor has no saved-review service. The publication operating a private installation controls accounts, story permissions, storage and retention.
+A signed-in reporter can save a reviewed draft and return to the passage behind a rating. A private installation can use one of two modes. The default connects to the publication’s content management system (CMS) and lets a reporter share one finding with an eligible colleague. A standalone installation lets a writer save a draft before it has a newsroom link. Only the writer’s signed-in account can open that draft or its findings. The public editor has no saved-review service.
 
-## What the writer saves
+## Saving a standalone draft
+
+Paste the draft and review it without attaching a reporting source. After the review appears, choose **Save a private review**. The editor shows how many days your installation keeps the draft. Saving is a separate choice, and the reading makes no additional model call. Open **Saved reviews** to return to all five ratings, the passages and the fact-check questions. As the owner, you can download the draft and review as JSON or delete the stored copy. Forwarding a link gives another account no access.
+
+If you attach a reporting note, the editor can still compare the story with that note. You can read the result and copy a finding from the tab. That review is ineligible for a standalone save. Removing the attachment after reviewing it does not change which material the model read.
+
+## Saving a story from a publishing system
 
 An ordinary sponsored review returns its reading to the writer’s tab. On a configured private installation, the response also contains a receipt valid for 30 minutes. The editor keeps the receipt in memory. When the writer chooses **Save a private review**, the form shows how long this installation keeps a copy and what it will save. The server validates the article, original reporting and model response in memory. It stores the article and editorial notes. The default excludes the reporting attachment and the quotations cited from it. Saving or reopening a reading makes no additional model call.
 
@@ -15,21 +21,24 @@ The owner can return to all five ratings and the fact check. To share one dimens
 ## Configure an installation
 
 1. Configure [Google sign-in or Identity-Aware Proxy](README.md#optional-google-sign-in). Serve the editor through HTTPS. Set `SLOPCHECK_HOST_ACCESS=private`. The Node editor’s `google` or `iap` mode verifies the individual account for each history request.
-2. Provision a dedicated PostgreSQL database and role for editorial history. Apply [the saved-review schema](schema/saved-reviews.sql) once using a migration account. Give the service role `SELECT`, `INSERT`, `UPDATE` and `DELETE` on its three tables. Set access controls, encryption and backup expiry for the reporting the database will contain. Keep it separate from metrics, request receipts and audit logs.
-3. Provide the settings below on every replica. Pass secrets through the host’s secret manager. Set an explicit retention period and implement the current story permission check before enabling the service.
-4. Check `/healthz`, then use a fictional story with two eligible accounts. Save it from the first account, give the second access to one passage, revoke that grant and reopen the same link as the second user. Also withdraw the second account’s story permission while a grant exists. Both withdrawals should close the finding. Review the backup and deletion behavior with whoever owns the publication’s records.
+2. Provision a dedicated PostgreSQL database and role for editorial history. Apply [the saved-review schema](schema/saved-reviews.sql) with a migration account. The CMS tables are `saved_reviews`, `saved_review_grants` and `saved_review_receipts`. Standalone mode uses `standalone_saved_reviews` and `standalone_saved_review_receipts`. Give each service role read and write access only to its mode’s tables. Set access controls, encryption and backup expiry. Keep editorial history separate from metrics, machine request receipts and audit logs.
+3. Provide the settings below on every replica. Pass secrets through the host’s secret manager. Set the mode and retention period for this installation. For CMS mode, connect the publication’s story permission adapter.
+4. Check `/healthz`, then use a fictional story and two eligible accounts. For a standalone installation, save a draft with the first account, open its link with the second and verify the second account cannot read it. A review with attached reporting should stay readable in the editor without a save button. For a CMS installation, grant the second account one finding and revoke it. Also withdraw its story permission while a grant exists. Both withdrawals should close the finding.
 
 | Setting | Operator decision |
 | --- | --- |
 | `SLOPCHECK_HISTORY_ENABLED` | Set to `true` to start the private service. Leave history variables unset to keep it off. |
+| `SLOPCHECK_HISTORY_MODE` | `cms` (default) uses current CMS permissions and permits named sharing. `standalone` permits only owner-only saves of reviews made without attached reporting. The operator selects the mode for the whole installation. |
 | `SLOPCHECK_HISTORY_ORIGIN` | Public-facing HTTPS origin used by the private editor. Mutations require this browser origin. Google mode can inherit `SLOPCHECK_AUTH_ORIGIN`. |
 | `SLOPCHECK_HISTORY_SCOPE` | Unique, stable identifier for this installation’s records and receipts. Set a different scope for audiences whose histories must stay separate. |
 | `SLOPCHECK_HISTORY_DATABASE_URL` | PostgreSQL connection string for this installation’s history database. |
 | `SLOPCHECK_HISTORY_RETENTION_DAYS` | Whole days until the saved content and its grants expire, from 1 to 36,500. Choose the period under the publication’s retention policy. |
-| `SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE` | Defaults to `false`. Set to `true` only if a reporter may choose to retain the entire reporting attachment. The selection initially excludes the attachment on every save. |
+| `SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE` | In CMS mode, defaults to `false`. Set to `true` only if a reporter may choose to retain the entire reporting attachment. The selection initially excludes the attachment on every save. Standalone reviews with an attachment cannot be saved under either setting. |
 | `SLOPCHECK_HISTORY_RECEIPT_SECRET` | An independent 32-byte cryptographically random secret, encoded as base64url without padding. All replicas use the same secret. Rotating it invalidates unsubmitted receipts and pagination cursors. |
-| `SLOPCHECK_HISTORY_POLICY_URL` | Fixed HTTPS endpoint for current story permissions. SlopCheck sends the writer’s CMS link to this adapter only. The editor server never fetches that link. |
-| `SLOPCHECK_HISTORY_POLICY_TOKEN` | Dedicated high-entropy service credential accepted by that endpoint, at least 32 characters. The browser never receives it. |
+| `SLOPCHECK_HISTORY_POLICY_URL` | CMS mode’s fixed HTTPS endpoint for current story permissions. SlopCheck sends the writer’s CMS link to this adapter only. Standalone mode makes no story-adapter request. |
+| `SLOPCHECK_HISTORY_POLICY_TOKEN` | CMS mode’s dedicated high-entropy service credential for the story adapter, at least 32 characters. The browser never receives it. |
+
+Use separate installation addresses and database roles if both workflows are available. The browser cannot select the mode. Even with the same database, scope and signing key, the modes use separate tables and receipt audiences. Switching modes leaves the earlier records in their original tables and preserves their expiry dates. It grants no new access. Reapply the current schema before enabling standalone mode on a database first installed with CMS tables only.
 
 Private saved reviews, machine-request receipts and provider usage have separate purposes and retention settings. A machine client using an idempotency key may persist a result even when browser history is off. [Machine request storage](MACHINE-REVIEW.md#resume-safely-and-control-retention)
 
@@ -85,6 +94,8 @@ A denial can use HTTP 403, HTTP 404, or HTTP 200 with `{"allowed":false}`. Each 
 
 Paths below are relative to the installation’s editor. The server accepts same-origin browser mutations under its verified sign-in. Responses use `Cache-Control: no-store`. Mismatches, missing grants and deleted or expired records disclose no saved content.
 
+In standalone mode, `GET api/review` adds `mode:"standalone"` to `history`. Only a draft originally reviewed without an attachment receives a `saveReceipt`. Submit `{receipt,input,text}` to create a save. Story references and mode overrides are rejected. The signed-in owner can list, read, export and delete their records. The same person can read one axis directly. Grant endpoints are unavailable. A record and its list response include `mode:"standalone"`, and its CMS story reference is null.
+
 | Request | Result |
 | --- | --- |
 | `GET api/review` | A configured private host advertises `history: {enabled:true,retentionDays:N,allowFullSource:false}`. |
@@ -102,6 +113,6 @@ The five axis identifiers are `reader-value`, `contribution`, `specificity`, `cl
 
 ## Expiry and deletion
 
-Expired records stop answering immediately. A running service deletes expired records and their grants from the live database on startup and every minute. It also removes spent save identifiers when the 30-minute receipt expires. When the service scales to zero, schedule the equivalent database cleanup under the publication’s retention policy. In the dedicated database, remove rows from `saved_reviews` and `saved_review_receipts` whose `expires_at <= CURRENT_TIMESTAMP`. Grant rows follow the review by foreign-key cascade. Scope the job to its authorized installation if the database serves multiple installations.
+Expired records stop answering immediately. A running service deletes expired records from its mode’s live tables on startup and every minute. It also removes spent save identifiers when the 30-minute receipt expires. When a mode is inactive or the service scales to zero, schedule database cleanup under the publication’s retention policy. Delete rows whose `expires_at <= CURRENT_TIMESTAMP` from each provisioned mode’s review and receipt tables. CMS grant rows follow the review by foreign-key cascade. Scope the job to its authorized installation if the database serves multiple installations.
 
 Choose database backup expiry, restore procedures and export handling separately. A stored backup or personal download follows its own retention policy. A revoked grant, changed permission or disappeared review closes live access on the next request.

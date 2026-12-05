@@ -33,19 +33,23 @@ function selectFinding(row) {
 }
 
 export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
-  const policy=storyPolicy(config,fetchPolicy);
-  const audience=config.scope+"/saved-review-v1";
-  const cursorAudience=config.scope+"/history-page-v1";
+  const standalone=config.mode==="standalone";
+  const mode=standalone?{mode:"standalone"}:{};
+  const policy=standalone?null:storyPolicy(config,fetchPolicy);
+  const audience=config.scope+(standalone?"/standalone-review-v1":"/saved-review-v1");
+  const cursorAudience=config.scope+(standalone?"/standalone-page-v1":"/history-page-v1");
   async function receipt(identity,input,text,reviewer) {
     if (!identity?.subject) throw missing();
+    if (standalone && input.source) return undefined;
     const [inputHash,outputHash,metadata]=await Promise.all([inputDigest(input),sha256(text),reviewMetadata(reviewer)]);
     return new SignJWT({inputHash,outputHash,reviewer,engine:metadata.fingerprint}).setProtectedHeader({alg:"HS256"})
       .setIssuer(config.origin).setAudience(audience).setSubject(opaqueSubject(config,identity.subject))
       .setJti(randomUUID()).setIssuedAt().setExpirationTime("30m").sign(config.key);
   }
   async function save(request,identity) {
-    const data=await payload(request,["receipt","input","text","story"],1024*1024,["sourceRetention"]);
-    const story=storyReference(data.story);
+    const fields=standalone?["receipt","input","text"]:["receipt","input","text","story"];
+    const data=await payload(request,fields,1024*1024,["sourceRetention"]);
+    const reference=standalone?null:storyReference(data.story);
     const subject=opaqueSubject(config,identity.subject);
     if (typeof data.receipt!=="string" || data.receipt.length>8192 || typeof data.text!=="string" || !data.text.length ||
         !data.input || typeof data.input!=="object" || Array.isArray(data.input) || Object.hasOwn(data.input,"draftId")) throw invalid();
@@ -57,13 +61,20 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
     let input;
     try { input=reviewInput({...data.input,draftId:claims.jti}); }
     catch {throw invalid();}
+    if (standalone && input.source) {
+      throw new HistoryError(422,"This installation can save only a draft reviewed without a reporting attachment.");
+    }
     const [inputHash,outputHash,metadata,draftHash]=await Promise.all([
       inputDigest(input),sha256(data.text),reviewMetadata(claims.reviewer),sha256(input.draft)]);
     if (inputHash!==claims.inputHash || outputHash!==claims.outputHash || metadata.fingerprint!==claims.engine) {
       throw new HistoryError(409,"The draft, reporting or reviewer changed after this review. Use the matching reviewed revision.");
     }
-    const access=await policy(identity,"attach",story,draftHash);
-    if (!access) throw missing();
+    let story=null;
+    if (policy) {
+      const access=await policy(identity,"attach",reference,draftHash);
+      if (!access) throw missing();
+      story=access.story;
+    }
     let review;
     try {
       const reading=await readArticle(input,async()=>data.text);
@@ -71,7 +82,7 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
     } catch {throw new HistoryError(422,"The original reading could not be anchored to the submitted revision.");}
     const {draftId,...article}=input;
     const retained=retainReporting(article,review,data.sourceRetention,config.allowFullSource);
-    const row=await store.save({id:draftId,receiptExpiry:claims.exp,subject,story:access.story,draftHash,...retained});
+    const row=await store.save({id:draftId,receiptExpiry:claims.exp,subject,story,draftHash,...retained});
     if (!row) throw new HistoryError(409,"This receipt was already used for a different or deleted save.");
     return json(publicMeta(row),row.created?201:200);
   }
@@ -90,7 +101,7 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
     const rows=await store.list(subject,after,pageSize+1);
     const page=rows.slice(0,pageSize);
     const entries=await Promise.all(page.map(async row=>{
-      if (!await policy(identity,"read_review",row.story,row.draftHash)) return null;
+      if (policy && !await policy(identity,"read_review",row.story,row.draftHash)) return null;
       const preview=await store.preview(row.id,subject);
       return preview==null ? null : {...publicMeta(row),story:row.story,preview};
     }));
@@ -101,12 +112,16 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
         .setProtectedHeader({alg:"dir",enc:"A256GCM"}).setIssuer(config.origin).setAudience(cursorAudience)
         .setSubject(subject).setExpirationTime("30m").encrypt(config.cursorKey);
     }
-    return json({items:entries.filter(Boolean),nextCursor});
+    return json({...mode,items:entries.filter(Boolean),nextCursor});
   }
   async function checked(identity,id,axis,action,extra={}) {
     const subject=opaqueSubject(config,identity.subject);
     const row=await store.access(id,subject,axis);
     if (!row) throw missing();
+    if (standalone) {
+      if (!row.owner) throw missing();
+      return;
+    }
     const decision=await policy(identity,action,row.story,row.draftHash,{...(axis?{axis}:{}),...extra});
     if (!decision) throw missing();
     return decision;
@@ -117,15 +132,16 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
     if (axis) {
       const row=await store.finding(id,subject,axis);
       if (!row) throw missing();
-      return json({...publicMeta(row),role:row.owner?"owner":"recipient",finding:selectFinding(row.finding)});
+      return json({...publicMeta(row),...mode,role:row.owner?"owner":"recipient",finding:selectFinding(row.finding)});
     }
     const row=await store.full(id,subject);
     if (!row) throw missing();
-    const result={...publicMeta(row),role:"owner",story:row.story,input:row.input,review:row.review};
+    const result={...publicMeta(row),...mode,role:"owner",story:row.story,input:row.input,review:row.review};
     if (!exporting) result.grants=row.grants;
     return json(result);
   }
   async function manage(request,identity,id,grantId) {
+    if (standalone) throw missing();
     const subject=opaqueSubject(config,identity.subject);
     if (request.method==="POST" && !grantId) {
       const {email,axis}=await payload(request,["email","axis"],4096);
@@ -178,7 +194,7 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
       }
       throw missing();
     } catch(error) {
-      return error instanceof HistoryError ? json({error:error.message},error.status)
+      return error instanceof HistoryError ? json({...mode,error:error.message},error.status)
         : json({error:"Saved reviews are unavailable. Try again later."},503);
     }
   }
