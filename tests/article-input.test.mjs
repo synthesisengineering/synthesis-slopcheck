@@ -4,7 +4,7 @@ import {extractArticle} from "../article-input/extract.mjs";
 import {previewArticle, checkedUrl, isPublicAddress, readBounded} from "../article-input/import.mjs";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
-import {captureFromPublisher} from "../page-capture.mjs";
+import * as capture from "../page-capture.mjs";
 
 const address = "https://news.example.org/library";
 const start = "The library counted entries over two Thursday evenings.";
@@ -60,11 +60,15 @@ test("bookmark and extension send a full selection without putting its words in 
   const browser = {getSelection:()=>selected,location:{href:"https://news.example.org/library"},
     open:url=>{ address=url; return child; },setTimeout:()=>1,clearTimeout(){},
     addEventListener:(_,handler)=>{message=handler;},removeEventListener(){}};
-  vm.runInNewContext("("+captureFromPublisher.toString()+")()",{window:browser,URL,crypto,Uint8Array});
+  const bookmark = capture.editorBookmark("https://desk.example.org/review/openai/?from=compare#old");
+  vm.runInNewContext(decodeURIComponent(bookmark.slice("javascript:".length)),{window:browser,URL,crypto,Uint8Array});
+  assert.equal(address.split("#")[0],"https://desk.example.org/review/openai/");
   assert.ok(address.includes("#capture="));
   assert.ok(!address.includes("LAST"));
   const origin = new URL(address).origin, ready = address.split("=")[1];
   message({origin:"https://elsewhere.example",source:child,data:{ready}});
+  assert.equal(received.length,0);
+  message({origin,source:{},data:{ready}});
   assert.equal(received.length,0);
   message({origin,source:child,data:{ready}});
   assert.equal(received[0].packet.value,selected);
@@ -78,4 +82,51 @@ test("bookmark and extension send a full selection without putting its words in 
   assert.deepEqual(calls[1],[selected,"https://tools.synthesiswriting.org/slopcheck/"]);
   const manifest = JSON.parse(await readFile(new URL("../extensions/chrome/manifest.json",import.meta.url)));
   assert.ok(!manifest.permissions.includes("storage"));
+});
+
+test("published components retain readable material and point to what still needs inspection", () => {
+  const preview = extractArticle(content.replace("<blockquote>", `
+    <iframe title="The librarian opens the boxes" src="https://www.youtube.com/embed/example"></iframe>
+    <figure><img src="/desk.jpg" alt="The issue desk"><figcaption>A visitor signs the book.</figcaption></figure>
+    <form class="reader-poll"><fieldset><legend>Which evening would you visit?</legend>
+      <label><input type="radio" name="day">Thursday</label><label><input type="radio" name="day">Friday</label>
+      <span hidden>Unreleased tally</span></fieldset></form>
+    <table><caption>Door counts</caption><tr><th>Night</th><th>Entries</th></tr>
+      <tr><td>Thursday</td><td>24</td></tr></table>
+    <div class="reader-quiz"><p>When does the desk close?</p><button>At six</button><script>Secret answer</script></div>
+    <canvas aria-label="Design a reading room"></canvas><a href="/reader-kit">Volunteer toolkit</a>
+    <aside><iframe title="Advertisement"></iframe></aside><blockquote>`),address);
+  const parts = preview.coverage.components;
+  assert.deepEqual(parts.map(item=>item.kind),["video","image","poll","table","quiz","interactive","tool"]);
+  assert.equal(parts[0].near,start);
+  assert.match(parts[1].text,/A visitor signs the book/);
+  assert.match(parts[2].text,/Which evening.*Thursday.*Friday/s);
+  assert.match(parts[3].text,/Night \| Entries\nThursday \| 24/);
+  assert.match(parts[4].text,/At six/);
+  assert.doesNotMatch(JSON.stringify(preview),/Unreleased tally|Secret answer|Advertisement/);
+  assert.ok(preview.text.endsWith(end));
+  assert.equal(extractArticle(content,address).coverage,undefined);
+});
+test("captions enter the numbered draft once and article landmarks are optional", () => {
+  const html = content.replace("<main>","<div>").replace("</main>","</div>").replace("<article>","<div>").replace("</article>","</div>")
+    .replace("<blockquote>",'<figure><img src="/entrance" alt="A ramp"><figcaption>A volunteer waits by the return slot.</figcaption></figure><blockquote>');
+  const preview = extractArticle(html,address);
+  assert.equal(preview.coverage.components[0].kind,"image");
+  assert.equal(preview.text.match(/Photo caption: A volunteer waits by the return slot\./g)?.length,1);
+  assert.ok(preview.text.indexOf("Photo caption:") > preview.text.indexOf(start));
+  assert.ok(preview.text.indexOf("Photo caption:") < preview.text.indexOf(quote));
+});
+test("the saved bookmark opens the original public installation before sending a link", () => {
+  let opened, ready;
+  const messages=[];
+  const child={postMessage:(data,origin)=>messages.push({data,origin})};
+  const browser={getSelection:()=>"",location:{href:address},open:target=>{opened=target;return child;},
+    addEventListener:(_,fn)=>{ready=fn;},removeEventListener(){},setTimeout:()=>1,clearTimeout(){}};
+  const editor="https://tools.synthesiswriting.org/slopcheck/";
+  vm.runInNewContext(decodeURIComponent(capture.editorBookmark(editor).slice(11)),{window:browser,URL,crypto,Uint8Array});
+  assert.equal(opened.split("#")[0],editor);
+  assert.equal(messages.length,0);
+  const target=new URL(editor).origin;
+  ready({source:child,origin:target,data:{ready:opened.split("=")[1]}});
+  assert.deepEqual([messages[0].data.kind,messages[0].data.value,messages[0].origin],["url",address,target]);
 });

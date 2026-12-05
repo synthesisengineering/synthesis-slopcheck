@@ -1,0 +1,142 @@
+import {limits} from "../article-coverage.mjs";
+
+const compact = text => (text || "").replace(/\s+/gu," ").trim();
+const excluded = "script,style,noscript,template,nav,footer,aside,[hidden],[aria-hidden=true],[inert],input[type=hidden]";
+const blocks = new Set(["P","LI","DIV","SECTION","BUTTON","LABEL","OPTION","LEGEND","FIGCAPTION","TR","BR"]);
+const identify = [
+  ["poll",/\b(?:poll|survey)\b/i],["quiz",/\bquiz\b/i],["game",/\bgame\b/i],
+  ["tool",/\b(?:toolkit|calculator)\b/i],["graphic",/\b(?:interactive map|chart|infographic|visualization)\b/i]
+];
+
+function visibleText(node) {
+  if (!node) return "";
+  const pieces = [];
+  function read(part,depth) {
+    if (part.nodeType === 3) { pieces.push(part.nodeValue); return; }
+    if (part.nodeType !== 1 || depth > 220 || part.matches(excluded)) return;
+    if (blocks.has(part.tagName)) pieces.push(" ");
+    for (const child of part.childNodes) read(child,depth+1);
+    if (blocks.has(part.tagName)) pieces.push(" ");
+  }
+  read(node,0);
+  return compact(pieces.join(""));
+}
+
+function namedKind(value) {
+  return identify.find(([,pattern])=>pattern.test(value))?.[0];
+}
+
+function kindOf(el) {
+  const tag = el.tagName;
+  const marker = [el.getAttribute("data-component"),el.getAttribute("data-type"),el.getAttribute("class"),el.id]
+    .filter(Boolean).join(" ").replace(/[_-]/g," ");
+  if (tag === "IFRAME") {
+    const src = el.getAttribute("src") || el.getAttribute("data-src") || "";
+    let host = "";
+    try { host = new URL(src,"https://example.invalid").hostname; } catch { /* A frame may have no address. */ }
+    if (/(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com)$/.test(host)) return "video";
+    return namedKind([marker,el.title,el.getAttribute("aria-label")].join(" ")) || "interactive";
+  }
+  if (tag === "VIDEO" || tag === "AUDIO" || tag === "TABLE") return tag.toLowerCase();
+  if (tag === "A") return namedKind(visibleText(el)) === "tool" ? "tool" : null;
+  if (tag === "IMG" || tag === "SVG" && el.getAttribute("role") === "img") return tag === "IMG" ? "image" : "graphic";
+  if (tag === "CANVAS") return namedKind(marker + " " + el.getAttribute("aria-label")) || "interactive";
+  if (["DIV","SECTION","FORM","FIELDSET","FIGURE"].includes(tag)) {
+    return namedKind(marker + " " + (el.getAttribute("aria-label") || ""));
+  }
+  return null;
+}
+
+export function tableRows(table) {
+  return [...table.querySelectorAll("tr")].filter(row => row.closest("table") === table && !row.closest(excluded))
+    .map(row => [...row.children].filter(cell => /^(TD|TH)$/.test(cell.tagName) && !cell.matches(excluded))
+      .map(visibleText).join(" | ")).filter(Boolean);
+}
+
+function descriptor(el,kind,near) {
+  const figure = el.closest("figure");
+  const caption = visibleText(figure?.querySelector("figcaption")) || visibleText(el.querySelector("caption"));
+  const label = compact(el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("alt") ||
+    visibleText(el.querySelector("legend,title")) || caption || (el.tagName === "A" ? visibleText(el) : ""));
+  let text;
+  if (kind === "table") text = [caption,...tableRows(el)].filter(Boolean).join("\n");
+  else if (kind === "image" || kind === "graphic" && el.tagName === "SVG") {
+    text = [...new Set([el.getAttribute("alt"),visibleText(el.querySelector("desc")),caption].filter(Boolean))].join(" · ");
+  } else if (["IFRAME","VIDEO","AUDIO","CANVAS"].includes(el.tagName)) text = caption || visibleText(el);
+  else text = visibleText(el);
+  return {kind,label:label.slice(0,limits.label),near:near.slice(0,limits.near),text:text.slice(0,limits.text),
+    clipped:label.length > limits.label || text.length > limits.text};
+}
+
+export function captionLocations(root) {
+  if (!root) return [];
+  const landmarks = [];
+  for (const node of root.querySelectorAll("p,h1,h2,h3,h4,h5,h6,figcaption,.wp-caption-text")) {
+    if (node.closest(excluded)) continue;
+    const caption = node.matches("figcaption,.wp-caption-text");
+    if (caption && !node.parentElement?.querySelector("img,picture")) continue;
+    const text = visibleText(node);
+    if (text) landmarks.push({text,caption});
+  }
+  return landmarks;
+}
+
+export function restorePhotoCaptions(lines,landmarks) {
+  const positions = new Map(lines.map((text,i)=>[text,i]));
+  const after = new Map();
+  let previous = -1;
+  for (const {text,caption} of landmarks) {
+    const at = positions.get(text);
+    if (!caption) {
+      if (at !== undefined) previous = at;
+      continue;
+    }
+    const labeled = /^(?:photo(?:graph)? )?(?:caption|cutline)\s*[:–—-]/i.test(text) ? text : "Photo caption: " + text;
+    if (at !== undefined) lines[at] = labeled;
+    else {
+      if (!after.has(previous)) after.set(previous,[]);
+      after.get(previous).push(labeled);
+    }
+  }
+  return [...(after.get(-1) ?? []),...lines.flatMap((line,i)=>[line,...(after.get(i) ?? [])])];
+}
+
+// On a page with no article landmarks, use the original container shared by the
+// paragraphs Readability kept. This still leaves frames and forms available for inspection.
+export function rootForExtractedText(doc,lines) {
+  const kept = new Set(lines);
+  const matched = [...doc.querySelectorAll("p")].filter(p=>!p.closest(excluded) && kept.has(visibleText(p)));
+  let root = matched[0]?.parentElement;
+  if (!root) return null;
+  for (const paragraph of matched.slice(1)) {
+    while (root && !root.contains(paragraph)) root = root.parentElement;
+  }
+  return root;
+}
+
+export function pageComponents(root) {
+  if (!root) return undefined;
+  const items = [];
+  let total = 0, near = "";
+  function walk(el,depth) {
+    if (depth > 220 || el.matches(excluded)) return;
+    if (el.tagName === "IMG" && !el.getAttribute("alt")?.trim() && !el.closest("figure") && el.closest("a")) return;
+    if (["SECTION","DIV","UL","OL"].includes(el.tagName)) {
+      const heading = el.firstElementChild;
+      if (heading && /^H[1-6]$/.test(heading.tagName) && /^(?:editor[’']?s picks|related (?:stories|articles)|recommended (?:stories|reading))$/i.test(compact(heading.textContent))) return;
+    }
+    const kind = kindOf(el);
+    if (kind) {
+      if (items.length < limits.items) items.push(descriptor(el,kind,near));
+      total++;
+      return;
+    }
+    if (el.tagName === "P" || /^H[1-6]$/.test(el.tagName)) {
+      const words = visibleText(el);
+      if (words) near = words.slice(0,limits.near);
+    }
+    for (const child of el.children) walk(child,depth+1);
+  }
+  walk(root,0);
+  return total ? {components:items,additional:total-items.length} : undefined;
+}

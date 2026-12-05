@@ -98,7 +98,7 @@ test("a comparison hands one draft to the normal editor and receives its new rev
   assert.equal(requests,0);
   await popup.getByRole("button",{name:"Review my draft",exact:true}).click();
   await popup.getByRole("button",{name:"Compare a revision",exact:true}).click();
-  await page.getByText(/The reviewers, assignments or sources differ/).waitFor();
+  await page.getByText(/reviews may differ in reviewer, assignment, reporting source, page material/).waitFor();
   assert.equal(requests,1);
 });
 
