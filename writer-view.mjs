@@ -84,7 +84,7 @@ export function findingNote(item, describe) {
 }
 
 // A new reading starts with an empty form. Draft and provider data never enter it.
-export function reporterFeedback(rubric) {
+export function reporterFeedback(rubric, installation) {
   const panel = element("details", "", "review-options");
   panel.id = "editor-feedback";
   panel.append(element("summary", "Give feedback on this reading"),
@@ -136,12 +136,16 @@ export function reporterFeedback(rubric) {
       status.textContent="Your feedback is selected. Use your device’s Copy command.";
     }
   });
-  const issue=element("a","open a public issue on GitHub");
-  issue.href="https://github.com/synthesisengineering/synthesis-slopcheck/issues/new?template=editorial-feedback.md";
-  issue.target="_blank";
-  issue.rel="noopener noreferrer";
-  const where=element("p","You can send the note to your editor privately. To suggest a change to SlopCheck, ");
-  where.append(issue,document.createTextNode(" and paste the words you choose. Maintainers check the example against a second passage before changing a rule."));
+  const publicSite=installation?.installation==="public";
+  const destination=publicSite ? "https://github.com/synthesisengineering/synthesis-slopcheck/issues/new?template=editorial-feedback.md" : installation?.feedbackUrl;
+  const where=element("p","You can send your copied note privately to your editor.");
+  if (destination) {
+    const link=element("a",publicSite ? "open a public issue on GitHub" : "open this installation’s feedback page");
+    link.href=destination;
+    link.target="_blank";
+    link.rel="noopener noreferrer";
+    where.append(document.createTextNode(" To suggest a change, "),link,document.createTextNode(" and paste the words you choose."));
+  }
   panel.append(copy,status,where);
   update();
   return panel;

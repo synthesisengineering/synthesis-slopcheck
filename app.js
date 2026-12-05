@@ -674,7 +674,7 @@ async function runAnalysis(kind, prior = null) {
         $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
         setStatus("Edit saved to your draft.");
       }, {previous:sameReviewer ? prior.reading : null, reviewAgain:reading => runAnalysis("writing",{reading, reviewer, input})});
-      el.result.append(reporterFeedback(rubricVersion));
+      el.result.append(reporterFeedback(rubricVersion,sponsor));
       const compare = $("compare-reviewed");
       compare.textContent = "Compare a revision";
       compare.hidden = false;
