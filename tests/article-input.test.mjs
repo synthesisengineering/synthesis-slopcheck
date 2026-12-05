@@ -1,3 +1,7 @@
+import {readArticle, articleRequest, axes} from "../article-review.mjs";
+import {inputDigest, reviewInput, serializeReview} from "../review-contract.mjs";
+import {editorialRecord} from "../writer-review.mjs";
+import {sponsoredReview} from "../hosting/sponsored-review.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {extractArticle} from "../article-input/extract.mjs";
@@ -129,4 +133,43 @@ test("the saved bookmark opens the original public installation before sending a
   const target=new URL(editor).origin;
   ready({source:child,origin:target,data:{ready:opened.split("=")[1]}});
   assert.deepEqual([messages[0].data.kind,messages[0].data.value,messages[0].origin],["url",address,target]);
+});
+
+test("the imported page, its limitations and an editor's results sheet remain distinct through review and copy", async () => {
+  const {pollStory,pollReport,pollClaim} = await import("./interactive-feature.mjs");
+  const preview = extractArticle(pollStory,"https://news.example.org/bus");
+  const input = {draft:preview.text,genre:"Report",source:pollReport,coverage:preview.coverage};
+  const recorded = () => {
+    const reading = {genre:"Report",findings:[]};
+    const ids = axes.map(axis=>axis.id);
+    reading.profile = ids.map(id=>({id,rating:"Strong",paragraph:2,quote:pollClaim,reason:"The result identifies the winning service."}));
+    reading.facts = [{kind:"supported",paragraph:2,quote:pollClaim,reason:"Thirty of fifty votes went to evening service.",
+      evidence:{paragraph:1,quote:"30 of 50 votes (60 percent)"}}];
+    return JSON.stringify(reading);
+  };
+  let job;
+  const response = await sponsoredReview(new Request("https://desk.example/api/review",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}),{generate:async request=>{job=request;return recorded();},reserve:async()=>true});
+  assert.equal(response.status,200);
+  const prompt = JSON.parse(job.userPrompt);
+  assert.match(prompt.publishedPage.components[0].text,/Which service.*Evening service.*Morning service/);
+  assert.doesNotMatch(JSON.stringify(prompt.publishedPage),/30 of 50/);
+  assert.equal(prompt.source.name,pollReport.name);
+  const {text} = await response.json();
+  const reading = await readArticle(input,async()=>text);
+  assert.equal(reading.profile.length,5);
+  assert.match(reading.profile[0].componentScope,/Voting and live results/);
+  assert.equal(reading.facts[0].evidence.name,pollReport.name);
+  assert.equal(reading.coverage.components.length,1);
+  const portable = await serializeReview({...input,draftId:"bus"},reading,{model:"fixed reviewer",provider:"test"});
+  assert.deepEqual(portable.coverage,input.coverage);
+  assert.match(portable.factCheck.claims[0].componentScope,/Which service/);
+  assert.match(editorialRecord(reading).findings[0].componentScope,/Voting/);
+  const without = {...input};delete without.coverage;
+  assert.notEqual(await inputDigest(input),await inputDigest(without));
+  assert.equal(JSON.parse(articleRequest(without).userPrompt).publishedPage,undefined);
+  const plain = await readArticle(without,async()=>text);
+  assert.match(plain.profile[0].componentScope,/submitted words refer to material/);
+  assert.throws(()=>reviewInput({...input,draftId:"bad",coverage:{components:[{kind:"embed"}],additional:0}}));
+  assert.throws(()=>reviewInput({...input,draftId:"large",draft:"x".repeat(47900)}),/48,000/);
 });

@@ -189,7 +189,6 @@ test("authorship labels in the assignment cannot change the judge's input or rem
   assert.ok(request("Explain how AI-written notices affect readers.").userPrompt.includes("AI-written notices"));
 });
 
-
 test("a reader-context finding and source evidence can address the same words independently", async () => {
   const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url), "utf8"));
   const {input} = cases.find(item => item.id === "forwarded-email");
@@ -215,7 +214,6 @@ test("a reader-context finding and source evidence can address the same words in
   assert.equal(exported.findings[0].reason, reason);
   assert.equal(exported.factCheck.claims[0].quote, quote);
 });
-
 
 test("a labeled single FAQ retains its question and local evidence, while a feature keeps its reading order", () => {
   const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url)));
@@ -629,7 +627,6 @@ test("the Google Docs sidebar offers only the same models and defaults as the we
   }
 });
 
-
 test("a private cap requires persistent accounting and an explicit scope; uncapped accounting is available", () => {
   assert.equal(privateUsagePolicy({}),null);
   for (const env of [{SLOPCHECK_DAILY_LIMIT:"2"}, {SLOPCHECK_USAGE_SCOPE:"staff"},
@@ -668,44 +665,7 @@ test("a weakly sourced lead still reaches the first edit when the model only pra
   assert.equal(reading.plan[1].kind,"keep");
   assert.equal(reading.average,null);
 });
-test("the imported page, its limitations and an editor's results sheet remain distinct through review and copy", async () => {
-  const {extractArticle} = await import("../article-input/extract.mjs");
-  const {pollStory,pollReport,pollClaim} = await import("./interactive-feature.mjs");
-  const preview = extractArticle(pollStory,"https://news.example.org/bus");
-  const input = {draft:preview.text,genre:"Report",source:pollReport,coverage:preview.coverage};
-  const recorded = () => {
-    const reading = reply();
-    reading.profile = ids.map(id=>({id,rating:"Strong",paragraph:2,quote:pollClaim,reason:"The result identifies the winning service."}));
-    reading.facts = [{kind:"supported",paragraph:2,quote:pollClaim,reason:"Thirty of fifty votes went to evening service.",
-      evidence:{paragraph:1,quote:"30 of 50 votes (60 percent)"}}];
-    return JSON.stringify(reading);
-  };
-  let job;
-  const response = await sponsoredReview(new Request("https://desk.example/api/review",{method:"POST",
-    headers:{"Content-Type":"application/json"},body:JSON.stringify(input)}),{generate:async request=>{job=request;return recorded();},reserve:async()=>true});
-  assert.equal(response.status,200);
-  const prompt = JSON.parse(job.userPrompt);
-  assert.match(prompt.publishedPage.components[0].text,/Which service.*Evening service.*Morning service/);
-  assert.doesNotMatch(JSON.stringify(prompt.publishedPage),/30 of 50/);
-  assert.equal(prompt.source.name,pollReport.name);
-  const {text} = await response.json();
-  const reading = await readArticle(input,async()=>text);
-  assert.equal(reading.profile.length,5);
-  assert.match(reading.profile[0].componentScope,/Voting and live results/);
-  assert.equal(reading.facts[0].evidence.name,pollReport.name);
-  assert.equal(reading.coverage.components.length,1);
-  const portable = await serializeReview({...input,draftId:"bus"},reading,{model:"fixed reviewer",provider:"test"});
-  assert.deepEqual(portable.coverage,input.coverage);
-  assert.match(portable.factCheck.claims[0].componentScope,/Which service/);
-  assert.match(editorialRecord(reading).findings[0].componentScope,/Voting/);
-  const without = {...input};delete without.coverage;
-  assert.notEqual(await inputDigest(input),await inputDigest(without));
-  assert.equal(JSON.parse(articleRequest(without).userPrompt).publishedPage,undefined);
-  const plain = await readArticle(without,async()=>text);
-  assert.match(plain.profile[0].componentScope,/submitted words refer to material/);
-  assert.throws(()=>reviewInput({...input,draftId:"bad",coverage:{components:[{kind:"embed"}],additional:0}}));
-  assert.throws(()=>reviewInput({...input,draftId:"large",draft:"x".repeat(47900)}),/48,000/);
-});
+
 test("a scope follows an interactive reference without attaching to an unrelated claim or an ordinary event", async () => {
   const {passageScope} = await import("../article-coverage.mjs");
   const words = "The poll below shows support for evening buses. The hearing starts at noon.";
