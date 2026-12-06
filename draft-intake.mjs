@@ -60,7 +60,7 @@ function previewText(result) {
 }
 
 // Previewing a publisher's page and submitting prose are separate user actions.
-export function setupArticleIntake({draft,submit,status,fetchPreview,configuration,usingHosted,chooseHosted,onSourceChange,clearReview}) {
+export function setupArticleIntake({draft,submit,status,fetchPreview,configuration,usingHosted,chooseHosted,onSourceChange,clearReview,reporting}) {
   const preview = document.getElementById("import-preview");
   const site = document.getElementById("import-site");
   const guidance = document.getElementById("import-guidance");
@@ -70,8 +70,6 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
   const recovery = document.getElementById("link-recovery");
   const recoveryTitle = document.getElementById("link-recovery-title");
   const retry = document.getElementById("retry-import");
-  const sourceText = document.getElementById("source-text");
-  const sourceName = document.getElementById("source-name");
   const byId = id => document.getElementById(id);
   const sourcePanel = byId("publisher-edition");
   const candidatePanel = byId("publisher-candidate");
@@ -136,7 +134,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
   }
   function renderMaterial() {
     material.replaceChildren();
-    const name = sourceText.value.trim() ? sourceName.value.trim() : "";
+    const name = reporting.names().join(" · ");
     const panel = materialPanel(coverage,draft.value,name);
     if (panel) material.append(panel);
   }
@@ -144,8 +142,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
     coverage = checkedCoverage(value);
     renderMaterial();
   }
-  sourceName.addEventListener("input",renderMaterial);
-  sourceText.addEventListener("input",renderMaterial);
+  reporting.container.addEventListener("reporting-change",renderMaterial);
   draft.addEventListener("change",renderMaterial);
   let replacingAll = false;
   const refresh = () => {
@@ -372,7 +369,8 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
     current = sourceResult = candidate = knownIncompleteText = null;
     fetchingEdition = excerpt = false;
     requestedUrl = blocked = "";
-    for (const field of [draft,sourceName,sourceText,byId("reader-assignment")]) {
+    reporting.replace([]);
+    for (const field of [draft,byId("reader-assignment")]) {
       field.value = "";
       field.dispatchEvent(new Event("input",{bubbles:true}));
     }

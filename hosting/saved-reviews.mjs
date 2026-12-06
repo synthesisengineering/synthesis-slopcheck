@@ -3,6 +3,7 @@ import { EncryptJWT, SignJWT, jwtDecrypt, jwtVerify } from "jose";
 import { axes, readArticle } from "../article-review.mjs";
 import { reviewInput, inputDigest, reviewMetadata, serializeReview, sha256 } from "../review-contract.mjs";
 import { retainReporting } from "./source-retention.mjs";
+import { reportingRecords } from "../reporting-sources.mjs";
 import { json, readReviewJson } from "./sponsored-review.mjs";
 import { HistoryError, invalid, missing, storyPolicy, storyReference } from "./history-access.mjs";
 
@@ -40,7 +41,7 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
   const cursorAudience=config.scope+(standalone?"/standalone-page-v1":"/history-page-v1");
   async function receipt(identity,input,text,reviewer) {
     if (!identity?.subject) throw missing();
-    if (standalone && input.source) return undefined;
+    if (standalone && reportingRecords(input).length) return undefined;
     const [inputHash,outputHash,metadata]=await Promise.all([inputDigest(input),sha256(text),reviewMetadata(reviewer)]);
     return new SignJWT({inputHash,outputHash,reviewer,engine:metadata.fingerprint}).setProtectedHeader({alg:"HS256"})
       .setIssuer(config.origin).setAudience(audience).setSubject(opaqueSubject(config,identity.subject))
@@ -61,7 +62,7 @@ export function savedReviewService(config,store,{fetchPolicy=fetch}={}) {
     let input;
     try { input=reviewInput({...data.input,draftId:claims.jti}); }
     catch {throw invalid();}
-    if (standalone && input.source) {
+    if (standalone && reportingRecords(input).length) {
       throw new HistoryError(422,"This installation can save only a draft reviewed without a reporting attachment.");
     }
     const [inputHash,outputHash,metadata,draftHash]=await Promise.all([

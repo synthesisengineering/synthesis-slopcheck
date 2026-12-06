@@ -142,7 +142,12 @@ function attributionEvidence(note, citation, lines, name) {
   if (candidates.length === 1) return candidates[0];
 }
 
-function viewpointNotes(draftLines, suggestions, recordLines, sourceName) {
+function citationRecord(records, citation) {
+  if (!citation) return;
+  return citation.name == null && records.length === 1 ? records[0] : records.find(record => record.name === citation.name);
+}
+
+function viewpointNotes(draftLines, suggestions, records = []) {
   const views = [];
   for (const clause of clauses(draftLines)) {
     const cue = preferenceVerb.exec(clause.quote);
@@ -161,7 +166,10 @@ function viewpointNotes(draftLines, suggestions, recordLines, sourceName) {
     view.citation = singleCitation(raw.evidence);
   }
   return views.map(({ citation, ...view }) => {
-    const evidence = attributionEvidence(view, citation, recordLines, sourceName);
+    const named = citationRecord(records,citation);
+    const candidates = (named ? [named] : citation ? [] : records)
+      .map(record => attributionEvidence(view,citation,record.lines,record.name)).filter(Boolean);
+    const evidence = candidates.length === 1 ? candidates[0] : null;
     const note = { ...view, original: view.quote, kind: "viewpoint", title: "Attributed view", decision: "open",
       reason: "This passage reports what the speaker would like to change. Check the attribution against your interview notes or a statement from the speaker." };
     if (evidence) {
@@ -517,7 +525,8 @@ export function setSourceMatch(note, match) {
 }
 
 export async function versionOfOriginal(draft, record) {
-  const input = JSON.stringify([draft, record?.name?.trim() || "", record?.text?.trim() || ""]);
+  const input = JSON.stringify(Array.isArray(record) ? [draft,record.map(item => [item.name.trim(),item.text])] :
+    [draft, record?.name?.trim() || "", record?.text?.trim() || ""]);
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
 }
@@ -554,14 +563,39 @@ function ballotOptionsOnly(claim, citation, paragraph) {
   return (listsOptions.test(citation) || listsOptions.test(sentence ?? "")) && !reportsOutcome.test(citation);
 }
 
-export async function recordFindings(draft, record, reply, draftLines = paragraphs(draft), recordLines = paragraphs(record.text), checkGames = true) {
-  const sourceName = record.name.trim();
-  const gameNotes = checkGames ? gameSourceNotes(draftLines, recordLines, sourceName) : [];
-  const views = viewpointNotes(draftLines, reply.findings, recordLines, sourceName);
+function compareGameRecords(draft, records) {
+  if (records.length === 1) return gameSourceNotes(draft,records[0].lines,records[0].name);
+  const byField = new Map();
+  for (const record of records) {
+    for (const note of gameSourceNotes(draft,record.lines,record.name)) {
+      const key = [note.start,note.end,note.game.field].join("/");
+      if (!byField.has(key)) byField.set(key,[]);
+      byField.get(key).push(note);
+    }
+  }
+  return Array.from(byField.values(),notes => {
+    const matches = notes.filter(note => note.evidence);
+    if (matches.length < 2) return matches[0] ?? notes[0];
+    const [first] = matches;
+    if (matches.every(note => note.proposal?.kind === first.proposal?.kind && note.evidence.quote === first.evidence.quote)) return first;
+    const {game,start,end,quote} = first;
+    return {start,end,quote,original:quote,game:{name:game.name,headingParagraph:game.headingParagraph,field:game.field},
+      kind:"unconfirmed",title:"Compare the reporting records",decision:"open",
+      reason:"The reporting records give different listings for " + game.name + ". Compare " +
+        matches.map(note => note.evidence.name + " (“" + note.evidence.quote + "”)").join(" and ") + " before deciding which applies."};
+  });
+}
+
+export async function recordFindings(draft, record, reply, draftLines = paragraphs(draft), recordLines, checkGames = true) {
+  const sources = Array.isArray(record) ? record : [record];
+  const records = sources.map(item => ({...item,lines:recordLines ?? paragraphs(item.text)}));
+  const sourceName = records.map(item => item.name).join(" · ");
+  const gameNotes = checkGames ? compareGameRecords(draftLines,records) : [];
+  const views = viewpointNotes(draftLines, reply.findings, records);
   const questions = adjacentTimeClaims(draftLines, views, true);
   const findings = [];
   let omitted = 0, unmatchedEvidence = 0, extraParts = 0;
-  let sourceSentences;
+  const sentencesByRecord = new Map();
   for (const raw of reply.findings) {
     const passage = locate(draftLines, raw);
     // These fields already have their own game-specific comparison. A free-text
@@ -584,13 +618,14 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
     const note = { ...passage, original: passage.quote, kind: raw.kind, reason: raw.reason.trim(), decision: "open" };
     if (raw.kind !== "strength") {
       const citation = singleCitation(raw.evidence);
-      const cited = locate(recordLines, citation);
-      const evidence = cited && { name:sourceName, paragraph:citation.paragraph, quote:cited.quote, context:recordLines[citation.paragraph - 1].text };
+      const source = citationRecord(records,citation);
+      const cited = source && locate(source.lines, citation);
+      const evidence = cited && {name:source.name, paragraph:citation.paragraph, quote:cited.quote, context:source.lines[citation.paragraph - 1].text};
       if (evidence && (raw.kind === "supported" || raw.kind === "contradicted")) {
         const pieces = separateClaims(passage, evidence);
         if (pieces.length > 1) {
-          sourceSentences ??= recordSentences(recordLines, sourceName);
-          findings.push(...pieces.map(piece => separateSourceNote(piece, evidence, sourceSentences)));
+          if (!sentencesByRecord.has(source)) sentencesByRecord.set(source,recordSentences(source.lines,source.name));
+          findings.push(...pieces.map(piece => separateSourceNote(piece, evidence, sentencesByRecord.get(source))));
           extraParts += pieces.length - 1;
           continue;
         }
@@ -633,7 +668,10 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
   const candidate = typeof reply.takeaway === "string" ? reply.takeaway.trim() : "";
   const lead = candidate && candidate.length <= 260 && draft.includes(candidate) ? candidate : findings.find(f => f.kind === "strength")?.quote;
   const takeaway = lead ? "From your draft. “" + lead + "”" : "Compare the marked passages with “" + sourceName + "”.";
-  return { version: await versionOfOriginal(draft, record), takeaway, sourceName, recordText: record.text, findings:[...gameNotes,...findings], omitted, unmatchedEvidence };
+  const multiple = sources.length > 1;
+  return {version:await versionOfOriginal(draft,multiple ? sources : sources[0]), takeaway, sourceName,
+    recordText:multiple ? sources.map(item => item.name+"\n"+item.text).join("\n\n") : sources[0].text,
+    ...(multiple ? {sourceRecords:sources} : {}), findings:[...gameNotes,...findings], omitted, unmatchedEvidence};
 }
 
 // A finding about the original wording no longer describes an edited passage.

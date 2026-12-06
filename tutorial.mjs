@@ -49,7 +49,8 @@ async function openReview() {
     }
     showArticle(result, reading, draft, decision => {
       updateStoryLength();
-      status.textContent = decision?.restored ? "Original practice draft restored." : "Practice edit saved. Restart to explore the original reading again.";
+      if (decision?.decisionOnly) return;
+      status.textContent = decision?.restored ? "Original practice draft restored." : "Edit saved to your practice draft.";
     }, {expandStructure:isStory});
     workspace.hidden = false;
     start.textContent = "Restart practice review";

@@ -39,7 +39,7 @@
       const draft=c.drafts.find(d=>d.label===mark.draft).draft;
       for(const q of [...Object.values(mark.quotes),mark.factQuote])
         if(q&&!draft.includes(q))return "One quotation in Draft "+mark.draft+" does not match its text. Check the exact words.";
-      if(mark.sourceQuote&&!c.source?.text.includes(mark.sourceQuote))return "One source quotation does not match the reporting record.";
+      if(mark.sourceQuote&&!(c.sources ?? (c.source ? [c.source] : [])).some(record=>record.text.includes(mark.sourceQuote)))return "One source quotation does not match the reporting record.";
     }
     return "";
   }
@@ -102,8 +102,12 @@
     current.append(node("h2","Assignment "+(study.cases.indexOf(c)+1)),node("p",c.assignment||"Read each draft for the five writing qualities."));
     if(independent&&c.genre!=="Auto")current.append(node("p","Article type · "+c.genre));
     if(c.excerpt)current.append(node("p","You are reviewing excerpts. Judge only the submitted text."));
-    if(c.source)current.append(details(c.source.name?"Read the source · "+c.source.name:"Read the reporting record",node("p",c.source.text,"preserve-lines"),independent));
-    else if(independent)current.append(node("p","No reporting record was supplied for this assignment."));
+    const sources=c.sources ?? (c.source ? [c.source] : []);
+    for(const [i,record] of sources.entries()) {
+      const title=record.name?"Read the source · "+record.name:c.sources?"Read reporting record "+(i+1):"Read the reporting record";
+      current.append(details(title,node("p",record.text,"preserve-lines"),independent));
+    }
+    if(!sources.length && independent)current.append(node("p","No reporting record was supplied for this assignment."));
     const cards=node("div",null,"comparison-columns");
     for(const d of c.drafts){
       const mark=ballot.drafts.find(x=>x.draft===d.label);

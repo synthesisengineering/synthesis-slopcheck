@@ -2,7 +2,7 @@ import { genreGuides, ratingDecision, ratings } from "./article-review.mjs";
 import { currentFinding, paragraphs, locate } from "./writer-review.mjs";
 import { findingNote, passageNote, showWritingNotes, sourceReason, markChangedWords } from "./writer-view.mjs";
 import {materialPanel} from "./material-view.mjs";
-import { applySuggestion, revisionPassages } from "./article-edits.mjs";
+import { DraftDecisions } from "./article-edits.mjs";
 import {changedWords, levelComparison} from "./comparison-core.mjs";
 
 function el(tag, text, name) {
@@ -90,7 +90,7 @@ function findPassage(textarea, passage) {
   textarea.setSelectionRange(passage.start, passage.end);
 }
 
-function quality(reading, textarea, openPassage, onSelect) {
+function quality(reading, textarea, openPassage, onSelect, workflow) {
   const {profile, genre} = reading;
   const box = el("details", null, "review-profile review-section");
   box.open = true;
@@ -139,19 +139,9 @@ function quality(reading, textarea, openPassage, onSelect) {
     const decision = ratingDecision(row);
     action.replaceChildren(el("strong", decision.label + ". "), document.createTextNode(decision.text));
     const edit = button("Edit in draft", "link-button");
-    edit.addEventListener("click", () => findPassage(textarea, row));
-    const keep = button("", "link-button");
-    function showDecision() {
-      keep.textContent = row.kept ? "Wording kept" : "Keep this wording";
-      keep.setAttribute("aria-pressed", String(!!row.kept));
-    }
-    keep.addEventListener("click", () => {
-      row.kept = !row.kept;
-      showDecision();
-    });
-    showDecision();
+    edit.addEventListener("click", () => workflow.find(row));
     if (!ratingNotes.has(row.id)) ratingNotes.set(row.id, ratingNote(row));
-    controls.replaceChildren(edit, keep, ratingNotes.get(row.id));
+    controls.replaceChildren(workflow.controls(row), edit, ratingNotes.get(row.id));
     if (row.id === "clarity") {
       const context = reading.findings.find(note => note.category === "reader-context");
       if (context) {
@@ -231,14 +221,14 @@ function manualReview(textarea, recordText) {
   return panel;
 }
 
-function structureNote(structure, textarea, excerpt) {
+function structureNote(structure, textarea, excerpt, workflow) {
   const panel = el("details", null, "review-section structure-note");
   panel.append(el("summary", excerpt ? "Across the excerpt" : "Across the article"), el("p", structure.reason));
   for (const passage of structure.passages) {
     const line = el("div", null, "structure-passage");
     line.dataset.paragraph = passage.paragraph;
     const jump = button("Find paragraph " + passage.paragraph, "link-button");
-    jump.addEventListener("click", () => findPassage(textarea, passage));
+    jump.addEventListener("click", () => workflow.find(passage));
     const existing = el("a","See the selected passage","structure-evidence-link");
     existing.href = "#quality-evidence";
     existing.hidden = true;
@@ -285,29 +275,34 @@ export function passageToKeep(profile, plan, facts, changes) {
   return strengths[0];
 }
 
-function openingPassages(reading, changes) {
+function openingPassages(reading, changes, workflow) {
   const first = changes[0];
   const change = decisionSection("What to change", "change");
   const keep = decisionSection("What to keep", "keep");
+  function addPassage(section, item, reason, note) {
+    section.querySelector("h4").append(" ", el("small", "Paragraph " + item.paragraph, "opening-location"));
+    const controls = workflow.controls(item, true);
+    controls.querySelector(".passage-actions").append(note);
+    section.append(el("blockquote", item.quote), el("p", reason), controls);
+  }
   if (first) {
-    change.append(el("blockquote", first.quote), el("p", [first.direction,first.reason].filter(Boolean).join(" ")),
-      el("small", "Paragraph " + first.paragraph), editNote(first));
+    const explanation = first.kind === "replace" ? first.reason || first.direction :
+      [first.direction, first.reason].filter(Boolean).join(" ");
+    addPassage(change, first, explanation, editNote(first));
   } else {
     const weaker = reading.profile.filter(row => ratingDecision(row).kind === "edit")
       .sort((a,b) => ratings.indexOf(a.rating) - ratings.indexOf(b.rating) || (a.points ?? 0) - (b.points ?? 0))[0];
-    if (weaker) change.append(el("blockquote", weaker.quote), el("p", weaker.nextStep),
-      el("small", "Paragraph " + weaker.paragraph), ratingNote(weaker));
+    if (weaker) addPassage(change, weaker, weaker.nextStep, ratingNote(weaker));
     else change.append(el("p", "This reading suggests no wording change."));
   }
   const choice = passageToKeep(reading.profile, reading.plan, reading.facts, changes);
   if (choice) {
-    keep.append(el("blockquote", choice.quote), el("p", choice.reason || choice.direction),
-      el("small", "Paragraph " + choice.paragraph), choice.kind === "keep" ? editNote(choice) : ratingNote(choice));
+    addPassage(keep, choice, choice.reason || choice.direction, choice.kind === "keep" ? editNote(choice) : ratingNote(choice));
   } else keep.append(el("p", "This reading did not single out a passage to keep."));
   return [change,keep];
 }
 
-function showOpenReporting(desk, reading, lines, inspect) {
+function showOpenReporting(desk, reading, lines, inspect, workflow) {
   const first = desk.querySelector(".review-check");
   const more = desk.querySelector(".more-open-claims");
   const change = reading.plan.find(edit => edit.kind !== "keep");
@@ -334,7 +329,7 @@ function showOpenReporting(desk, reading, lines, inspect) {
     const location = [note.game?.name, paragraph > 0 ? "Paragraph " + paragraph : ""].filter(Boolean).join(" · ");
     const status = current.kind === "source-match" ? (note.proposal?.kind === "contradicted" ? "Possible source conflict" : "Check the evidence") : factLabels[current.kind];
     const item = el("div", null, "open-claim");
-    if (!index && change && change.start <= note.start && change.end >= note.end) {
+    if (!index && current.kind !== "needs-recheck" && change && change.start <= note.start && change.end >= note.end) {
       item.append(el("p", "The claim in paragraph " + paragraph + " under What to change", "edit-location"));
     } else item.append(el("blockquote", note.quote));
     item.append(el("p", reason));
@@ -342,7 +337,7 @@ function showOpenReporting(desk, reading, lines, inspect) {
     item.append(el("small", [location,status].filter(Boolean).join(" · ")));
     const go = button("Review this claim", "link-button");
     go.addEventListener("click", () => inspect(note));
-    item.append(go, passageNote(note,paragraph));
+    item.append(go, passageNote(note,paragraph), workflow.controls(note));
     (index ? more : first).append(item);
   }
 }
@@ -350,20 +345,23 @@ function showOpenReporting(desk, reading, lines, inspect) {
 function revisionReporting(panel,change,reading,inspect) {
   panel.replaceChildren();
   if (!reading.sourceName) { panel.append(el("p","No reporting record was supplied for the revised draft."));return; }
-  const lines=paragraphs(reading.recordText);
+  const records=reading.sourceRecords ?? [{name:reading.sourceName,text:reading.recordText}];
+  const linesByName=new Map(records.map(record=>[record.name,paragraphs(record.text)]));
   const matches=reading.facts.filter(note=>{
     const evidence=note.evidence;
     return note.start>=change.after.start && note.end<=change.after.end &&
       change.after.text.slice(note.start-change.after.start,note.end-change.after.start)===note.quote &&
-      evidence?.name===reading.sourceName && locate(lines,evidence);
+      evidence && linesByName.has(evidence.name) && locate(linesByName.get(evidence.name),evidence);
   });
   if (reading.factCheckIncomplete) panel.append(el("p","The fact check for this revision is incomplete."));
   if (!matches.length) {
     const passage=change.kind==="move"?"the moved passage":"the changed wording";
     panel.append(el("p","This reading supplied no source match for "+passage+". Its accuracy remains an open question."));
-    const record=el("details");
-    record.append(el("summary","Read the supplied reporting · "+reading.sourceName),el("blockquote",reading.recordText));
-    panel.append(record);
+    for (const source of records) {
+      const record=el("details");
+      record.append(el("summary","Read the supplied reporting · "+source.name),el("blockquote",source.text));
+      panel.append(record);
+    }
     return;
   }
   for(const note of matches) {
@@ -401,7 +399,8 @@ function paragraphMovePreview(change) {
   group.setAttribute("aria-label", "Paragraph in its new position");
   const position = change.after.paragraph;
   group.append(el("p", "This passage moved from paragraph " + change.before.paragraph +
-    " to paragraph " + position + ". Its wording is unchanged."));
+    " to paragraph " + position + ". " + (change.after.text === change.before.text ?
+      "Its wording is unchanged." : "It includes your wording edits.")));
 
   function addNeighbor(number, text, fromEnd) {
     if (!text) return;
@@ -417,12 +416,14 @@ function paragraphMovePreview(change) {
   return group;
 }
 
-export function revisionComparison(change,conditions,earlier,reading,restore) {
+export function revisionComparison(changedPassages,conditions,earlier,reading,restore) {
   const box=el("section",null,"revision-comparison");box.setAttribute("aria-label","Your revision comparison");
   box.append(el("h3","What changed in your draft"));
-  if(change.kind==="move") {
-    box.append(paragraphMovePreview(change));
-  } else {
+  const changes = Array.isArray(changedPassages) ? changedPassages : [changedPassages];
+  for (const change of changes) {
+    if (change.kind === "move") {
+      box.append(paragraphMovePreview(change));
+    } else {
     const pair=el("div",null,"revision-pair"),words=changedWords(change.before.text,change.after.text);
     for(const [side,label] of [["before","Earlier wording"],["after","Revised wording"]]) {
       const location=change[side], range=location.endParagraph===location.paragraph ? "Paragraph "+location.paragraph :
@@ -430,7 +431,9 @@ export function revisionComparison(change,conditions,earlier,reading,restore) {
       const item=el("div");item.append(el("h4",label+" · "+range),
         markChangedWords(el("blockquote"),words,side));pair.append(item);
     }
-    box.append(pair);
+      box.append(pair);
+    }
+    if (reading) box.append(el("div",null,"revision-reporting"));
   }
   if(!reading) box.append(el("p","The revised review did not finish. The earlier scores apply only to the earlier draft."));
   else if(conditions.length) {
@@ -451,17 +454,324 @@ export function revisionComparison(change,conditions,earlier,reading,restore) {
     else if(pairs.length) box.append(el("p","The available paired scores stayed the same."));
     if(pairs.length<5) box.append(el("p","Only "+pairs.length+" of five dimensions have point scores from both readings."));
   }
-  if(reading) box.append(el("div",null,"revision-reporting"));
   const actions=el("div",null,"revision-choices"),notice=el("span",null,"decision-status");notice.setAttribute("role","status");
-  const moved=change.kind==="move", keep=button(moved?"Keep this order":"Keep this wording","note-button"),
-    undo=button(moved?"Restore earlier order":"Restore earlier wording","link-button");
-  keep.addEventListener("click",()=>{notice.textContent=moved?"The new paragraph order is in your draft.":"Your revised wording is in the draft.";});
+  const multiple = changes.length > 1, moved=changes[0].kind==="move";
+  const keep=button(multiple?"Keep these changes":moved?"Keep this order":"Keep this wording","note-button"),
+    undo=button(multiple?"Restore all earlier wording and order":moved?"Restore earlier order":"Restore earlier wording","link-button");
+  keep.addEventListener("click",()=>{notice.textContent=multiple?"All selected changes are in your draft.":
+    moved?"The new paragraph order is in your draft.":"Your revised wording is in the draft.";});
   undo.addEventListener("click",()=>{if(!restore()) notice.textContent="Your draft changed again. Your newer edits are still in place.";});
   actions.append(keep,undo,notice);box.append(actions);
   return box;
 }
 
-function editorDesk(reading, textarea, onChange, showAxis, previous, revision) {
+function copyControl(label, getText) {
+  const group = el("div", null, "copy-control");
+  const copy = button(label, "note-button");
+  const notice = el("span", null, "decision-status");
+  notice.setAttribute("role", "status");
+  const fallback = el("textarea");
+  fallback.setAttribute("aria-label", label + " manually");
+  fallback.readOnly = true;
+  fallback.hidden = true;
+  copy.addEventListener("click", async () => {
+    const text = getText();
+    if (!text) { notice.textContent = "Select a note to copy first."; return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      notice.textContent = "Copied.";
+      fallback.hidden = true;
+    } catch {
+      fallback.value = text;
+      fallback.hidden = false;
+      fallback.focus();
+      fallback.select();
+      notice.textContent = "Text selected. Use your device’s Copy command.";
+    }
+  });
+  group.append(copy, notice, fallback);
+  return {group, clear() {
+    fallback.value = "";
+    fallback.hidden = true;
+    notice.textContent = "";
+  }};
+}
+
+function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
+  const draft = new DraftDecisions(textarea.value);
+  const anchors = new Map(reading.findings.map(note => [note, {...note}]));
+  const earlierDecisions = new Map();
+  const tasks = new Map();
+  const controlsToRefresh = new Map();
+  const reportChoices = new Map();
+  const ledger = el("section", null, "decision-ledger");
+  ledger.setAttribute("aria-label", "Your editing decisions");
+  const heading = el("h3", "Your editing decisions");
+  const entries = el("ul");
+  const handoff = el("details", null, "selected-handoff");
+  const choices = el("div");
+  const preview = el("textarea");
+  preview.readOnly = true;
+  preview.setAttribute("aria-label", "Selected notes to copy");
+  const copyNotes = copyControl("Copy selected notes", () => preview.value);
+  const copyStory = copyControl("Copy revised story", () => textarea.value);
+  function updatePreview() {
+    preview.value = Array.from(choices.querySelectorAll("input:checked"), check => check.value).join("\n\n");
+    preview.hidden = !preview.value;
+    copyNotes.clear();
+  }
+  handoff.append(el("summary", "Choose notes for an editor"),
+    el("p", "Choose the passages and reporting questions to include. Each source excerpt has its own choice."),
+    choices, preview, copyNotes.group);
+  const reread = options.reviewAgain && button("Review this revision", "note-button");
+  if (reread) reread.addEventListener("click", options.reviewAgain);
+  ledger.append(heading, entries, copyStory.group, handoff);
+  if (reread) ledger.insertBefore(reread, entries.nextSibling);
+  let receipt;
+
+  for (const anchor of options.keptPassages ?? []) {
+    if (anchor?.quote && draft.range(anchor)) draft.keep(anchor);
+  }
+  const keptPassages = () => Array.from(draft.keeps.values(), item => {
+    const range = draft.range(item);
+    return range && !range.changed && {...range, quote:range.text};
+  }).filter(Boolean);
+
+  function updateNotes() {
+    for (const [note, original] of anchors) {
+      const range = draft.range(original);
+      if (!range) continue;
+      note.start = range.start;
+      note.end = range.end;
+      note.quote = range.text;
+      if (range.changed) {
+        if (!earlierDecisions.has(note)) earlierDecisions.set(note, note.decision);
+        note.decision = "edited";
+      } else {
+        if (earlierDecisions.has(note)) {
+          note.decision = earlierDecisions.get(note);
+          earlierDecisions.delete(note);
+        }
+        if (draft.isKept(original)) note.decision = "kept";
+        else if (note.decision === "kept") note.decision = "open";
+      }
+    }
+    for (const row of reading.profile) row.kept = draft.isKept(row) && !draft.range(row)?.changed;
+  }
+
+  function optionalNote(key, label, value) {
+    const line = el("label");
+    const check = el("input");
+    check.type = "checkbox";
+    check.value = value;
+    check.checked = reportChoices.get(key) === value;
+    check.addEventListener("change", () => {
+      if (check.checked) reportChoices.set(key, value); else reportChoices.delete(key);
+      updatePreview();
+    });
+    line.append(check, " ", label);
+    choices.append(line);
+  }
+
+  function refresh() {
+    entries.replaceChildren();
+    choices.replaceChildren();
+    const changes = draft.changes;
+    for (const [index, item] of Array.from(draft.edits.values()).entries()) {
+      const change = changes[index], para = change.after.paragraph;
+      const label = (item.kind === "move" ? "Moved to" : "Edited in") + " paragraph " + para;
+      const row = el("li"), undo = button("Undo edit in paragraph " + para, "link-button");
+      undo.addEventListener("click", () => undoEdit(item, heading));
+      row.append(el("strong", label), " ", el("q", change.after.text), " ", undo);
+      entries.append(row);
+      optionalNote("edit:" + draft.key(item), label + " · " + change.after.text,
+        label + "\n" + change.after.text);
+    }
+    for (const item of draft.keeps.values()) {
+      const range = draft.range(item);
+      if (!range || range.changed) continue;
+      const label = "Kept in paragraph " + range.paragraph;
+      const row = el("li");
+      row.append(el("strong", label), " ", el("q", item.quote));
+      entries.append(row);
+      optionalNote("keep:" + draft.key(item), label + " · " + item.quote, label + "\n" + item.quote);
+    }
+    for (const [key, item] of tasks) {
+      const text = item.direction || item.nextStep || item.revision || item.reason;
+      entries.append(el("li", "To do · " + text));
+      optionalNote("task:" + key, "To do · " + text, "To do\n" + item.quote + "\n" + text);
+    }
+    for (const note of reading.facts.filter(note => Number.isFinite(reportingPriority(note)))) {
+      const key = draft.key(anchors.get(note));
+      optionalNote("fact:" + key, "Check · " + note.quote, "Still to check\n" + note.quote);
+      if (note.evidence?.quote) optionalNote("source:" + key, "Include cited excerpt from " + note.evidence.name + " · " + note.evidence.quote,
+        note.evidence.name + "\n" + note.evidence.quote);
+    }
+    if (!choices.children.length) choices.append(el("p", "Decisions and open reporting questions appear here when available."));
+    updatePreview();
+    entries.hidden = !entries.children.length;
+    if (reread) reread.hidden = !changes.length;
+    for (const [node, update] of controlsToRefresh) {
+      if (node.isConnected) update(); else controlsToRefresh.delete(node);
+    }
+  }
+
+  function changed() {
+    textarea.value = draft.text;
+    copyStory.clear();
+    updateNotes();
+    onUpdate();
+    refresh();
+    const changes = draft.changes;
+    onEdit(changes.length ? {fromPlan:true, revised:draft.text, change:changes.at(-1), changes, keptPassages:keptPassages()} :
+      {restored:true, revised:draft.text, changes, keptPassages:keptPassages()});
+  }
+  function focusAt(element) {
+    element.tabIndex = -1;
+    element.focus({preventScroll:true});
+    element.scrollIntoView({block:"start"});
+  }
+  function undoEdit(item, focus) {
+    if (!draft.undo(textarea.value, item)) {
+      const message = el("p", "Your draft has newer wording. Undo would replace it.");
+      message.setAttribute("role", "status");
+      focus.after(message);
+      return;
+    }
+    receipt?.remove();
+    changed();
+    focusAt(focus.isConnected ? focus : heading);
+  }
+  function apply(item, value, destination, owner) {
+    if (!draft.apply(textarea.value, item, value, destination)) return false;
+    receipt?.remove();
+    changed();
+    const change = draft.changes.at(-1);
+    receipt = el("section", null, "passage-receipt");
+    receipt.setAttribute("aria-label", "Applied edit");
+    const title = el("h4", "Your revision");
+    receipt.append(title);
+    if (change.kind === "move") receipt.append(paragraphMovePreview(change));
+    else receipt.append(el("blockquote", change.after.text || "Passage removed."));
+    const undo = button("Undo this change", "link-button");
+    undo.addEventListener("click", () => undoEdit(item, owner.isConnected ? owner : heading));
+    receipt.append(undo);
+    (owner.isConnected ? owner : heading).after(receipt);
+    controlsToRefresh.get(owner)?.();
+    focusAt(receipt);
+    return true;
+  }
+  function controls(passage, compact = false) {
+    const original = anchors.get(passage) ?? passage;
+    const reporting = anchors.has(passage) && passage.kind !== "editorial";
+    const proposed = !reporting && reading.plan.find(edit => edit.kind === "replace" && edit.start === original.start && edit.end === original.end);
+    const item = passage.kind === "move" ? passage : proposed || original;
+    const key = draft.key(item);
+    const taskKey = (reporting ? "report:" : "advice:") + key;
+    const host = el("div", null, "passage-decision");
+    host.dataset.passageKey = key;
+    const bar = el("div", null, "passage-actions");
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", "Passage decisions");
+    if (item.replacement) {
+      const wording = el("p", item.replacement, "suggested-wording");
+      if (compact) wording.replaceChildren(el("strong","Try "), el("q",item.replacement));
+      else host.append(el("p", "Possible wording", "edit-location"));
+      host.append(wording);
+    }
+    const use = button("Use", "note-button"), adapt = button("Adapt", "link-button"), keep = button("Keep", "link-button");
+    const undo = button("Undo passage edit", "link-button");
+    undo.addEventListener("click", () => undoEdit(item, host));
+    keep.setAttribute("aria-label", "Keep");
+    const status = el("span", null, "decision-status");
+    status.setAttribute("role", "status");
+    const composer = el("div", null, "adapt-wording");
+    composer.hidden = true;
+    const moving = item.kind === "move";
+    const directEdit = moving || !!item.replacement;
+    use.title = directEdit ? (moving ? "Use this paragraph order" : "Use the suggested wording") :
+      reporting ? "Add this question to your reporting checklist" : "Use this advice in your editing checklist";
+    keep.title = "Keep your original passage";
+    adapt.setAttribute("aria-expanded", "false");
+    const label = el("label", moving ? "Move before" : "Your version");
+    const field = el(moving ? "select" : "textarea");
+    if (moving) {
+      for (const [number,line] of draft.byParagraph) {
+        if (number === item.paragraph) continue;
+        const option = el("option", line.text.slice(0, 70));
+        option.value = String(number);
+        field.append(option);
+      }
+      field.value = String(item.beforeParagraph);
+    } else {
+      field.rows = 3;
+      field.value = item.replacement ?? item.quote;
+    }
+    label.append(field);
+    const save = button(moving ? "Use this order" : "Use my version", "note-button");
+    const cancel = button("Cancel", "link-button");
+    const toggle = open => {
+      composer.hidden = !open;
+      adapt.setAttribute("aria-expanded", String(open));
+      if (open) field.focus(); else adapt.focus({preventScroll:true});
+    };
+    adapt.addEventListener("click", () => toggle(composer.hidden));
+    cancel.addEventListener("click", () => toggle(false));
+    function applyHere(text, destination) {
+      if (!apply(item, text, destination, host)) {
+        status.textContent = textarea.value !== draft.text ? "Your draft has newer wording. Review it again before applying this edit." :
+          "The passage already has this wording or position, or another edit covers it.";
+      } else {
+        composer.hidden = true;
+        adapt.setAttribute("aria-expanded", "false");
+      }
+    }
+    save.addEventListener("click", () => applyHere(moving ? undefined : field.value, moving ? Number(field.value) : undefined));
+    use.addEventListener("click", () => {
+      if (directEdit) { applyHere(item.replacement, item.beforeParagraph); return; }
+      if (tasks.has(taskKey)) tasks.delete(taskKey); else tasks.set(taskKey,item);
+      refresh();
+    });
+    keep.addEventListener("click", () => {
+      draft.keep(item);
+      updateNotes();
+      onUpdate(false);
+      refresh();
+      onEdit({decisionOnly:true, keptPassages:keptPassages()});
+    });
+    function update() {
+      const active = draft.edits.has(key);
+      const overlapping = !moving && !!draft.range(item)?.changed;
+      use.disabled = active || overlapping;
+      keep.disabled = active || overlapping;
+      adapt.disabled = active || overlapping;
+      undo.hidden = !active || receipt?.previousElementSibling === host;
+      keep.setAttribute("aria-pressed", String(draft.isKept(item)));
+      if (!directEdit) use.setAttribute("aria-pressed", String(tasks.has(taskKey)));
+      const keptLabel = moving ? "Paragraph kept in place." : reporting && Number.isFinite(reportingPriority(passage)) ?
+        "Wording kept. The claim still needs checking." : "Wording kept.";
+      status.textContent = active ? "Edit in your draft." : overlapping ? "This passage changed. Reread it with the revised draft." :
+        draft.isKept(item) ? keptLabel : tasks.has(taskKey) ? "Added to your checklist." : "";
+    }
+    controlsToRefresh.set(host, update);
+    update();
+    composer.append(label, save, cancel);
+    bar.append(use, adapt, keep, undo);
+    host.append(bar, composer, status);
+    if (!directEdit) {
+      host.append(el("small", reporting ? "Use adds this question to your reporting list." : "Use saves this advice to your editing list.", "decision-help"));
+    }
+    return host;
+  }
+  const find = item => {
+    const range = draft.range(anchors.get(item) ?? item);
+    if (range && textarea.value === draft.text) findPassage(textarea, range);
+  };
+  updateNotes();
+  return {draft, ledger, controls, find, refresh};
+}
+
+function editorDesk(reading, textarea, workflow, showAxis, previous, revision) {
   const box = el("section", null, "editor-desk");
   box.setAttribute("aria-label", "Your editing plan");
   const summary = el("div", null, "draft-score-summary");
@@ -497,7 +807,7 @@ function editorDesk(reading, textarea, onChange, showAxis, previous, revision) {
   summary.append(radarLink);
   const changes = reading.plan.filter(edit => edit.kind !== "keep");
   const firstRead = el("div", null, "first-reading");
-  firstRead.append(...openingPassages(reading,changes), decisionSection("What still needs checking","check"));
+  firstRead.append(...openingPassages(reading,changes,workflow), decisionSection("What still needs checking","check"));
   const body = el("div", null, "review-body");
   const actions = el("div", null, "review-actions");
   const remaining = el("section", null, "more-open-claims");
@@ -505,58 +815,21 @@ function editorDesk(reading, textarea, onChange, showAxis, previous, revision) {
   actions.append(remaining);
   const material = materialPanel(reading.coverage,textarea.value,reading.sourceName);
   box.append(summary);
-  if(revision) box.append(revisionComparison(revision.change,revision.conditions,previous,reading,revision.restore));
+  if(revision) box.append(revisionComparison(revision.changes ?? revision.change,revision.conditions,previous,reading,revision.restore));
   box.append(firstRead);
   if (material) box.append(material);
   box.append(body);
   if (!changes.length) return box;
   actions.append(el("h3", "Edits to try"));
   const list = el("ul", null, "draft-edits");
-  const submitted = textarea.value;
   for (const [index, edit] of changes.entries()) {
     const item = el("li");
     const content = item;
     content.append(el("strong", edit.direction), el("p", "Paragraph " + edit.paragraph, "edit-location"));
-    if (index || edit.kind === "move") content.append(el("blockquote", edit.kind === "move" ? edit.sourceText : edit.quote));
+    content.append(el("blockquote", edit.kind === "move" ? edit.sourceText : edit.quote));
     if (edit.kind === "move") content.append(el("p", "Move before paragraph " + edit.beforeParagraph), el("blockquote", edit.destinationText));
     if (index && edit.reason) content.append(el("p", edit.reason, "edit-reason"));
-    const bar = el("div", null, "edit-choices");
-    const notice = el("span", null, "decision-status");
-    notice.setAttribute("role", "status");
-    function use(wording) {
-      const revised = applySuggestion(textarea.value, submitted, edit, wording);
-      if (revised === null) { notice.textContent = "The draft changed. Review it again before using this edit."; return; }
-      if (revised === submitted) { notice.textContent = "Your original wording is in the draft."; return; }
-      onChange(submitted, revised, edit, wording);
-    }
-    if (edit.kind === "replace") {
-      content.append(el("p", "Possible wording", "edit-location"), el("p", edit.replacement, "suggested-wording"));
-      const useProposed = button("Use this wording", "note-button");
-      useProposed.addEventListener("click", () => use(edit.replacement));
-      const adapt = el("details", null, "adapt-wording");
-      const label = el("label", "Your version");
-      const field = el("textarea");
-      field.rows = 3;
-      field.value = edit.replacement;
-      label.append(field);
-      const useOwn = button("Use my version", "note-button");
-      useOwn.addEventListener("click", () => use(field.value));
-      adapt.append(el("summary", "Try my own wording"), label, useOwn);
-      bar.append(useProposed, adapt);
-    } else if (edit.kind === "move") {
-      const move = button("Try this move", "note-button");
-      move.addEventListener("click", () => use());
-      bar.append(move);
-    }
-    const keep = button("Keep my draft", "link-button");
-    keep.setAttribute("aria-pressed", "false");
-    keep.addEventListener("click", () => {
-      const kept = keep.getAttribute("aria-pressed") !== "true";
-      keep.setAttribute("aria-pressed", String(kept));
-      notice.textContent = kept ? "Original kept. You can still try the alternative." : "";
-    });
-    bar.append(keep, notice, editNote(edit));
-    content.append(bar);
+    content.append(workflow.controls(edit), editNote(edit));
     list.append(item);
   }
   actions.append(list);
@@ -564,10 +837,11 @@ function editorDesk(reading, textarea, onChange, showAxis, previous, revision) {
 }
 
 export function showArticle(container, reading, textarea, onEdit, options = {}) {
-  const {expandStructure = false, previous, reviewAgain} = options;
+  const {expandStructure = false, previous} = options;
   container.replaceChildren();
   container.classList.remove("has-editor-desk");
-  const structure = reading.structure && structureNote(reading.structure, textarea, reading.excerpt);
+  const workflow = editingWorkflow(reading, textarea, onEdit, options, refreshReading);
+  const structure = reading.structure && structureNote(reading.structure, textarea, reading.excerpt, workflow);
   let selectedPassage;
   const profile=quality(reading,textarea,openPassage,row => {
     selectedPassage = row;
@@ -579,47 +853,13 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
       quote.hidden = shared;
       line.querySelector("a").hidden = !shared;
     }
-  });
+  }, workflow);
   if (structure) structure.open = expandStructure;
   const count = reading.paragraphCount;
   const scopeLine = el("p", count + (count === 1 ? " paragraph" : " paragraphs") + " submitted. " +
     (reading.excerpt ? "The ratings apply only to this excerpt." : "The ratings describe this draft and cite selected passages."), "reading-scope");
   container.classList.add("has-editor-desk");
-  let desk = editorDesk(reading, textarea, (original, revised, edit, wording) => {
-      textarea.value = revised;
-      const change=revisionPassages(original,revised,edit,wording);
-      onEdit({fromPlan:true,change,revised});
-      const receipt = el("section", null, "editor-desk");
-      const title = el("h3", "Your revision");
-      title.tabIndex = -1;
-      receipt.append(title);
-      if (change?.kind === "move") receipt.append(paragraphMovePreview(change));
-      else receipt.append(el("p", "Your draft now reads:"), el("blockquote", wording));
-      receipt.append(el("p", "The earlier ratings describe the previous draft."));
-      const undo = button("Undo this change", "link-button");
-      undo.addEventListener("click", () => {
-        if (textarea.value !== revised) {
-          const feedback = el("p", "You edited the draft again. Undo would replace your newer wording.");
-          feedback.setAttribute("role", "status");
-          undo.replaceWith(feedback);
-          return;
-        }
-        textarea.value = original;
-        onEdit({restored:true});
-        showArticle(container, reading, textarea, onEdit, options);
-        container.querySelector(".editor-desk h3")?.focus();
-      });
-      if (reviewAgain) {
-        const next = button("Review this revision", "note-button");
-        next.addEventListener("click", () => reviewAgain());
-        receipt.append(next);
-      }
-      receipt.append(undo);
-      container.replaceChildren(receipt);
-      container.classList.remove("has-editor-desk");
-      title.focus({preventScroll:true});
-      receipt.scrollIntoView({block:"start"});
-    }, id => {
+  const desk = editorDesk(reading, textarea, workflow, id => {
       const choice = profile.querySelector('[data-axis="' + id + '"].quality-row');
       profile.open = true;
       choice.click();
@@ -628,7 +868,9 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
       evidence.focus();
     }, previous, options.revision);
   const facts=el("details",null,"review-section fact-panel");
-  const lines = paragraphs(textarea.value);
+  const scoreVersion = el("p", "These scores describe the draft you submitted. Reread the revision when you finish editing.", "review-version");
+  scoreVersion.hidden = true;
+  desk.querySelector(".draft-score-summary").append(scoreVersion);
   const summary=el("summary"), status=el("span",null,"fact-status");
   summary.append(el("span","Fact check")," ",status);
   let scope = "No independent source was checked. Add a reporting record to verify a claim.";
@@ -708,34 +950,37 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
     status.textContent=parts.join(" · ");
     status.classList.toggle("incomplete", !!reading.factCheckIncomplete);
     status.classList.toggle("has-conflict",conflicts > 0);
-    if (desk?.querySelector(".review-check")) showOpenReporting(desk,reading,lines,openPassage);
-    const revisionPanel=desk?.querySelector(".revision-reporting");
-    if (revisionPanel) revisionReporting(revisionPanel,options.revision.change,reading,openPassage);
+    showOpenReporting(desk,reading,paragraphs(textarea.value),openPassage,workflow);
+    for (const [index, panel] of Array.from(desk.querySelectorAll(".revision-reporting")).entries()) {
+      const change = options.revision.changes?.[index] ?? options.revision.change;
+      revisionReporting(panel,change,reading,openPassage);
+    }
     if(!count) list.append(el("li", reading.factCheckIncomplete
       ? "The reader could not identify specific claims to check. Review the draft passages against your reporting."
       : "This reading identified no checkable claims."));
   }
-  selectNote=showWritingNotes(notes,textarea.value,reading.findings,{textarea,recordText:reading.recordText,paginate:true,
-    onDecision:updateFacts,onEdit:()=>{
-      if (manual) manual.open = false;
-      structure?.remove();
-      for (const row of reading.profile) row.kept = false;
-      scopeLine.textContent = "These notes refer to the submitted version.";
-      profile.replaceChildren(el("summary","Quality profile"),el("p","The draft has changed. Review it again for current ratings."));
-      profile.open=true;
-      desk?.replaceWith(overview);
-      desk = null;
-      container.classList.remove("has-editor-desk");
-      updateFacts(); onEdit();
-    }});
-  updateFacts();
+  function refreshReading(rebuildNotes = true) {
+    if (manual && rebuildNotes) manual.open = false;
+    scoreVersion.hidden = !workflow.draft.edits.size;
+    if (rebuildNotes) {
+      const index = Array.from(notes.querySelectorAll(".writing-note")).findIndex(card => !card.hidden);
+      selectNote = showWritingNotes(notes,textarea.value,reading.findings,{
+        textarea,recordText:reading.recordText,sourceRecords:reading.sourceRecords,paginate:true,
+        passageControls:workflow.controls, onDecision:() => { updateFacts(); workflow.refresh(); }});
+      if (index >= 0) selectNote?.(reading.findings[index]);
+    }
+    updateFacts();
+  }
+  refreshReading();
   const overview = el("div", null, "editor-overview");
   overview.append(scopeLine, facts, profile);
   desk.querySelector(".review-body").append(overview);
+  desk.append(workflow.ledger);
   container.append(desk);
   if (structure) container.append(structure);
   if (decisions) {
     decisions.append(el("summary","Review passage decisions (" + reading.findings.length + ")"),title,notes);
     container.append(decisions);
   } else if (reading.findings.length) container.append(title,notes);
+  workflow.refresh();
 }

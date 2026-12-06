@@ -198,7 +198,7 @@ function excerpt(draft, { start, end, quote }) {
   return block;
 }
 
-export function showWritingNotes(container, draft, findings, { textarea, onEdit, onDecision, paginate = false, recordText = "" } = {}) {
+export function showWritingNotes(container, draft, findings, { textarea, onEdit, onDecision, passageControls, paginate = false, recordText = "", sourceRecords } = {}) {
   container.replaceChildren();
   const refreshCards = [];
   for (const item of findings) {
@@ -211,7 +211,8 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     const controls = element("div", "", "note-actions");
     const edit = button("Edit passage");
     const keep = button("Keep as written");
-    controls.append(edit, keep);
+    if (passageControls) controls.append(passageControls(item));
+    else controls.append(edit, keep);
 
     const editor = element("div", "", "passage-editor");
     editor.hidden = true;
@@ -226,8 +227,10 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
     let sourceActions, reconsider;
     if (item.kind) {
       const detail = element("details", "", "review-options");
+      const record = sourceRecords?.find(row => row.name === item.evidence?.name);
       detail.append(element("summary", recordText ? "Full record and editor’s note" : "Editor’s note"));
-      if (recordText) detail.append(element("p", recordText, "excerpt"));
+      if (record) detail.append(element("strong",record.name),element("p",record.text,"excerpt"));
+      else if (recordText) detail.append(element("p", recordText, "excerpt"));
       if (item.evidence) {
         const source = element("div", "", "note-passage");
         const sourceHeading = item.game?.sourceHeading?.name;
@@ -286,7 +289,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
         const pending = !edited && item.sourceMatch === "pending";
         sourceActions.hidden = !pending;
         reconsider.hidden = edited || pending;
-        controls.hidden = (pending && item.kind !== "viewpoint") || !editor.hidden;
+        controls.hidden = (!passageControls && pending && item.kind !== "viewpoint") || !editor.hidden;
       }
       passage.replaceChildren(excerpt(draft, item));
       if (item.evidence) passage.prepend(element("strong", item.kind === "advice" ? "Your advice" : "Your passage"));

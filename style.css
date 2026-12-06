@@ -703,3 +703,32 @@ textarea:focus {
 .page-material small { display: block; }
 .page-material li p { white-space: pre-line; }
 .component-scope { font-size: .9em; }
+
+/* A writer acts at a passage and keeps a separate record of those choices. */
+.passage-decision { min-width:0; width:100%; }
+.passage-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.35rem; margin-block:.35rem .15rem; }
+.passage-actions button, .passage-receipt > button, .decision-ledger button { min-height:32px; }
+.passage-actions .link-button { margin:0; padding:.25rem .55rem; }
+.passage-actions [aria-pressed="true"] { background:var(--surface); outline:1px solid currentColor; border-radius:.25rem; }
+.passage-actions button:disabled { opacity:.55; cursor:default; }
+.passage-decision .decision-status:empty { display:none; }
+.passage-decision .adapt-wording label { display:block; }
+.adapt-wording textarea, .adapt-wording select, .copy-control textarea, .selected-handoff textarea { display:block; width:100%; margin:.3rem 0; font:inherit; }
+.adapt-wording[hidden], .copy-control textarea[hidden], .selected-handoff textarea[hidden], .decision-ledger [hidden] { display:none; }
+.adapt-wording .link-button { margin-inline-start:.55rem; }
+.passage-receipt { margin:.4rem 0; padding:.55rem .65rem; border-left:3px solid var(--accent); background:var(--bg); scroll-margin-top:.4rem; }
+.passage-receipt h4, .passage-receipt p, .passage-receipt blockquote { margin:.25rem 0; }
+.passage-receipt blockquote { font:inherit; }
+.decision-ledger { clear:both; border-top:1px solid var(--border); margin-top:1rem; padding-top:.8rem; }
+.decision-ledger ul { padding-inline-start:1.35rem; }
+.decision-ledger li { margin:.5rem 0; overflow-wrap:anywhere; }
+.decision-ledger .copy-control { display:inline-block; margin:.4rem .65rem .4rem 0; }
+.decision-ledger .decision-status { margin-inline-start:.4rem; }
+.selected-handoff summary { cursor:pointer; }
+.selected-handoff label { display:block; margin:.5rem 0; overflow-wrap:anywhere; }
+.selected-handoff input { width:auto; }
+.review-version { width:100%; padding-inline-start:.5rem; border-inline-start:2px solid var(--accent); }
+.first-reading h4 .opening-location { margin-inline-start:.3rem; white-space:nowrap; }
+.first-reading .passage-actions .finding-note:not([open]) { margin:0 0 0 auto; }
+.first-reading .passage-actions .finding-note[open] { flex-basis:100%; }
+.first-reading .suggested-wording { border-inline-start:2px solid var(--border); padding-inline-start:.5rem; }

@@ -20,12 +20,12 @@
         <a href="quality-profile.html" target="_blank" rel="noopener" aria-label="Quality profile (opens in a new tab)">Quality profile</a>
         <a href="faq.html" target="_blank" rel="noopener" aria-label="FAQ (opens in a new tab)">FAQ</a>
       </div>
-      <a href="index.html" aria-current="page" class="editor-link">Review a draft</a>
+      <a href="#content" aria-current="page" class="editor-link">Review a draft</a>
     </nav><!-- installation-owner -->
   </header>
 
   <main id="main" class="container editor-main">
-    <p class="editor-deck">Get a second editorial read before you file. Paste your article to see which passages to change, what to keep and which claims still need reporting. You decide what goes into the story.</p>
+    <p class="editor-deck">Get a second read before you file. You decide what to change, keep or check.</p>
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
@@ -89,7 +89,7 @@
         <button id="import-complete" type="button" class="link-button" hidden>I’ve checked the whole article</button>
       </div>
       <div id="import-material"></div>
-      <textarea id="content" name="content" rows="8" placeholder="Paste your article, a passage, or a public article link."></textarea>
+      <textarea id="content" name="content" rows="6" placeholder="Paste your article, a passage, or a public article link."></textarea>
       <div class="draft-meta"><div class="char-count" id="char-count">0 words</div>
         <label for="article-genre">Article type <select id="article-genre">
           <option value="Auto">Identify from my draft</option><option>Report</option><option>Explainer</option>
@@ -97,23 +97,38 @@
           <option>Essay</option><option>Fiction or satire</option><option>Other</option>
         </select></label>
       </div>
-      <section class="source-entry" aria-labelledby="source-summary">
-        <h3 id="source-summary">Reporting source (optional)</h3>
-        <p id="private-draft-eligibility" class="form-help" hidden></p>
-        <label for="source-text">Passage from the record</label>
-        <textarea id="source-text" rows="2" placeholder="Paste an excerpt from a notice, interview or other reporting record."></textarea>
-        <label for="source-name">Name of the record</label>
-        <input id="source-name" type="text" maxlength="180" placeholder="For example, April 9 library gate log">
-        <p class="form-help">The reviewer receives this excerpt with your draft. Include dates, places and qualifications. For a sports schedule, put both teams above the venue, kickoff time and TV network for each game.</p>
-      </section>
-      <p class="form-help" id="provider-disclosure"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s public page. You can edit the article before sending it for review.</p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
-      <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route allowance-summary">Review my draft</button>
-      <a id="example-button" class="example-link" href="article-example.html" target="_blank" rel="noopener">Explore a full article review</a>
-      <a class="example-link" href="faq.html#whole-article" target="_blank" rel="noopener">Reviewing a long article?</a>
+      <div class="draft-actions">
+        <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route allowance-summary">Review my draft</button>
+        <a id="example-button" class="example-link" href="article-example.html" target="_blank" rel="noopener">Explore a full article review</a>
+        <a class="example-link" href="#source-name">Add reporting</a>
+      </div>
+      <p class="form-help" id="provider-disclosure"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
       <p id="status" class="status" role="status"></p>
       <noscript>Enable JavaScript in your browser to review a draft.</noscript>
+      <section class="source-entry" aria-labelledby="source-summary">
+        <h3 id="source-summary">Reporting source (optional)</h3>
+        <p class="form-help">Add a passage from a notice, interview or other record to compare its words with a claim in your article.</p>
+        <p id="private-draft-eligibility" class="form-help" hidden></p>
+        <div id="reporting-records">
+          <fieldset class="reporting-record">
+            <legend class="visually-hidden">Reporting record 1</legend>
+            <label for="source-name">Name of the record</label>
+            <input id="source-name" data-record-name type="text" maxlength="180" placeholder="For example, April 9 library gate log">
+            <label for="source-text">Passage from the record</label>
+            <textarea id="source-text" data-record-text rows="2" placeholder="Include dates, places and qualifications."></textarea>
+          </fieldset>
+        </div>
+        <button type="button" class="link-button" id="add-reporting-record">Add another reporting record</button>
+        <p class="form-help" id="schedule-source-help" hidden>For each game, include both teams with the venue, kickoff time and TV network.</p>
+      </section>
+      <div class="assignment-entry">
+        <label for="reader-assignment">Audience and publication (optional)</label>
+        <textarea id="reader-assignment" rows="2" maxlength="4000" aria-describedby="reader-help" placeholder="What would you like a second eye on?"></textarea>
+        <p class="form-help" id="reader-help">Tell the reviewer who will read this, or name a question about the draft.</p>
+      </div>
+      <a class="example-link" href="faq.html#whole-article" target="_blank" rel="noopener">Reviewing a long article?</a>
     </section>
 
     <section class="result" id="result-section" aria-labelledby="result-heading" hidden>
@@ -138,11 +153,6 @@
 
     <details class="review-options" id="review-settings">
       <summary>Review options</summary>
-      <div class="form-row">
-        <label for="reader-assignment">Audience and publication (optional)</label>
-        <textarea id="reader-assignment" rows="2" maxlength="4000" aria-describedby="reader-help" placeholder="For example, a transit newsletter for passengers choosing a route"></textarea>
-        <p class="form-help" id="reader-help">Who will read this, and where might they start? This note goes to the writing reviewer with your draft. It stays outside the article.</p>
-      </div>
       <button type="button" id="local-button" class="note-button">Check wording on this device</button>
       <p class="form-help">Looks for common English phrases that can hide a result, a source, or the point of a sentence. Your draft stays in this browser during this check.</p>
       <fieldset class="mode-fieldset">

@@ -1,5 +1,6 @@
 import { paragraphs, locate, parsedReview, draftFindings, recordFindings, decisionEvidenceInstruction, uncheckedLeadComparison, checkPublicationPriority, checkCaptionFrequency, UnreadableReview } from "./writer-review.mjs";
 import { gameIndex } from "./game-listings.mjs";
+import { checkedReporting, reportingInput, reportingRecords } from "./reporting-sources.mjs";
 import { ballotInvitation, ballotLimits, ballotNextStep, checkedCoverage, coverageLength, passageScope } from "./article-coverage.mjs";
 import { axes, editorialPlan, editorialRubric, pointValue, pointRanges, storyAverage } from "./article-edits.mjs";
 export { axes };
@@ -40,8 +41,10 @@ export async function sha256(text) {
 // Bind the saved reading to the submitted draft, brief and source, including any
 // provenance label removed from the judge’s copy of the brief.
 export function inputDigest(input) {
-  const fields = [input.draft, input.genre ?? "Auto", input.assignment ?? null,
-    input.source?.name.trim() ?? null, input.source?.text ?? null];
+  const records = reportingRecords(input);
+  const fields = [input.draft, input.genre ?? "Auto", input.assignment ?? null];
+  if (records.length > 1) fields.push(records.map(record => [record.name.trim(),record.text]));
+  else fields.push(records[0]?.name.trim() ?? null, records[0]?.text ?? null);
   if (input.excerpt) fields.push("excerpt");
   if (input.coverage) fields.push(checkedCoverage(input.coverage));
   return sha256(JSON.stringify(fields));
@@ -78,6 +81,7 @@ export const editorialInstructions = [
   "Assess value for the audience the piece actually serves. A local feature can earn Strong by helping readers understand a person or decision in their own community. Do not require it to give instructions, a call to action or a lesson for a wider audience.",
   "findings is an array of up to three specific editorial notes, strongest first. Each has " + citation + ", reason, and action chosen from describe-action, show-outcome, name-source, identify-actor, explain-link, define-term, introduce-reference, trim. Whenever a conclusion goes beyond its evidence, flag that inference and explain the missing link. Otherwise preserve precise or deliberate writing. An empty array is valid.",
   "facts is a separate array of up to six material checkable claims. Each has " + citation + ", kind and reason. The only allowed kind values are " + [...factKinds].join(", ") + ". Use only the separate reporting record to propose supported or contradicted; also give evidence:{paragraph,quote} from that record. For a missing, irrelevant or silent source choose unconfirmed and name what a reporter could check. Never claim to have searched or checked outside sources. A source in the draft cannot corroborate itself.",
+  "When the writer supplies several named reporting records, each begins at paragraph 1. For each citation include evidence:{name,paragraph,quote}, using the name of the exact record that contains the quoted words. Check that it concerns this claim. If the records disagree about the same detail, keep the claim open and explain the disagreement to the reporter.",
   "Choose the claims that would change the reader’s understanding most if wrong. Start with the central factual inference in the headline or lead, even when its supporting detail comes later. Check what or whom the record counts, the comparison periods and what the record establishes about cause. Include an unconfirmed inference alongside any source-backed underlying numbers. A supported detail alone cannot verify the conclusion.",
   decisionEvidenceInstruction,
   "Check subject, place, time and units. Do not turn a wish into a factual dispute. Split a schedule and a person's preference into separate passages. For an attributed preference choose viewpoint and copy speaker from the draft; only testimony about that person's view can establish the attribution. Ignore fictional premises and jokes as facts, check real-world factual premises. If there are no material checkable claims, facts is [].",
@@ -90,7 +94,7 @@ export const editorialInstructions = [
 ].join("\n");
 
 export function articleSize(input) {
-  return input.draft.length + (input.source?.text.length ?? 0) + (input.source?.name.length ?? 0) +
+  return input.draft.length + reportingRecords(input).reduce((n,r) => n+r.text.length+r.name.length,0) +
     (input.assignment?.length ?? 0) + coverageLength(input.coverage);
 }
 
@@ -98,21 +102,15 @@ export function articleInput(input) {
   if (!countWords(input?.draft)) throw new UnreadableReview("Paste a draft to review.");
   const genre = input.genre ?? "Auto";
   if (!genres.includes(genre)) throw new UnreadableReview("Choose a listed article type.");
-  let source = null;
-  if (input.source != null) {
-    if (!countWords(input.source.name) || !countWords(input.source.text) || input.source.name.length > 180) {
-      throw new UnreadableReview("Name the reporting record and paste its text.");
-    }
-    if (comparable(input.source.text) === comparable(input.draft)) throw new UnreadableReview("Use an independent reporting record.");
-    // Evidence offsets refer to the exact string supplied by the caller.
-    source = {name:input.source.name.trim(), text:input.source.text};
-  }
+  let reporting;
+  try { reporting = reportingInput(checkedReporting(input)); }
+  catch (error) { throw new UnreadableReview(error.message); }
   if (input.assignment != null && (!countWords(input.assignment) || input.assignment.length > 4000)) {
     throw new UnreadableReview("Provide a writing assignment of 1 to 4,000 characters.");
   }
   if (input.excerpt !== undefined && typeof input.excerpt !== "boolean") throw new UnreadableReview("Identify an excerpt with true or false.");
   const coverage = checkedCoverage(input.coverage);
-  return {draft:input.draft, genre, source, ...(coverage ? {coverage} : {}), ...(input.assignment ? {assignment:input.assignment} : {}),
+  return {draft:input.draft, genre, ...reporting, ...(coverage ? {coverage} : {}), ...(input.assignment ? {assignment:input.assignment} : {}),
     ...(input.excerpt ? {excerpt:true} : {})};
 }
 
@@ -146,20 +144,22 @@ export function reviewerAssignment(brief) {
   const label = /^\s*(?:authorship\s*:\s*)?(?:(?:human|staff|model|ai)[- ](?:written|drafted)|(?:ai|model)[- ](?:assisted|generated))\s*[.!]?\s*$/iu;
   return brief.split(/\r?\n/u).filter(line => !label.test(line)).join("\n").trim() || undefined;
 }
-export function articleRequest({draft, genre, source, assignment:brief, excerpt, coverage}) {
+export function articleRequest(input) {
+  const {draft, genre, assignment:brief, excerpt, coverage} = input;
+  const records = reportingRecords(input);
   const assignment = reviewerAssignment(brief);
   const submitted = articleForReader(draft, assignment);
   const continuous = Array.isArray(submitted) && submitted.length > 1;
   const games = gameIndex(paragraphs(draft));
   return {systemPrompt:editorialInstructions, userPrompt:JSON.stringify({
     genre:genre === "Auto" ? "Identify the genre" : genre, draft:submitted,
-    ...(games.length ? {gameListings:{draft:games, record:source ? gameIndex(paragraphs(source.text)) : []}} : {}),
+    ...(games.length ? {gameListings:{draft:games, record:records.flatMap(record => gameIndex(paragraphs(record.text)).map(game => ({...game,record:record.name})))}} : {}),
     ...(excerpt ? {scope:"The writer submitted an excerpt. Rate only these words. Leave the opening, ending or reporting outside this excerpt unjudged."} : {}),
     ...(continuous ? {readingSequence:"Read these numbered paragraphs in order unless the assignment identifies another entry point. Before flagging a missing reference, locate its first use in the paragraphs this reader sees. If the writer defines the term, keep that definition and its later callbacks. If a different fact is missing, quote those different words. A request for the history or purpose of an already defined term belongs in another dimension when relevant."} : {}),
     ...(coverage ? {publishedPage:coverage} : {}),
     ...(assignment ? {assignment} : {}),
-    source:source ? {name:source.name, paragraphs:numbered(source.text)} : null,
-  }), userContent:[draft, ...(source ? [source.name,source.text] : []), ...(assignment ? [assignment] : [])].join("\n"), maxTokens:8192};
+    ...reportingInput(records.map(record => ({name:record.name,paragraphs:numbered(record.text)}))),
+  }), userContent:[draft, ...records.flatMap(record => [record.name,record.text]), ...(assignment ? [assignment] : [])].join("\n"), maxTokens:8192};
 }
 
 function readRating(value) {
@@ -211,19 +211,20 @@ function anchoredStructure(raw, lines) {
 }
 
 async function checkArticleFacts(article, lines, raw, genre) {
+  const records = reportingRecords(article);
   const isList = Array.isArray(raw);
   const candidates = isList ? raw : raw?.quote ? [raw] : [];
   let incomplete = !isList;
   const claims = candidates.map(candidate => {
     const usable = isList && factKinds.has(candidate?.kind) && countWords(candidate.reason);
     if (!usable) incomplete = true;
-    if (usable && (article.source || candidate.kind === "viewpoint")) return candidate;
+    if (usable && (records.length || candidate.kind === "viewpoint")) return candidate;
     // An anchored claim can still be checked by a journalist. A failed verdict
     // contributes neither its purported evidence nor its explanation.
     return { paragraph: candidate?.paragraph, quote: candidate?.quote, kind: "fact-to-check" };
   });
-  const factual = article.source
-    ? await recordFindings(article.draft, article.source, { findings: claims }, lines, undefined, genre !== "Fiction or satire")
+  const factual = records.length
+    ? await recordFindings(article.draft, records, { findings: claims }, lines, undefined, genre !== "Fiction or satire")
     : draftFindings(lines, { findings: claims }, 6);
   return { ...factual, factCheckIncomplete: incomplete || factual.omitted > 0 || factual.unmatchedEvidence > 0 };
 }
@@ -253,9 +254,10 @@ export async function readArticle(input, analyze) {
   const genre = article.genre === "Auto" ? inferred : article.genre;
   const factual = await checkArticleFacts(article, lines, reply.facts, genre);
   const factualNotes = factual.findings.filter(note => note.kind && note.kind !== "strength");
-  const priority = checkPublicationPriority(lines, factualNotes, {source:article.source, genre});
+  const records = reportingRecords(article);
+  const priority = checkPublicationPriority(lines, factualNotes, {source:records.length > 0, genre});
   const facts = checkCaptionFrequency(lines, priority, genre);
-  const checkReporting = article.source && genre !== "Fiction or satire";
+  const checkReporting = records.length > 0 && genre !== "Fiction or satire";
   const comparison = checkReporting ? uncheckedLeadComparison(lines, facts) : null;
   if (comparison) facts.unshift(comparison);
   const overlappingFact = passage => facts.find(f => passage.start < f.end && f.start < passage.end);
@@ -273,7 +275,7 @@ export async function readArticle(input, analyze) {
     notes.push({start, end, quote:ballot.quote, original:ballot.quote, kind:"editorial", decision:"open",
       title:"Check the reader’s ballot", reason:ballotLimits, revision:ballotNextStep});
   }
-  const material = [article.draft, article.source?.text].filter(Boolean).map(text => comparable(text).toLowerCase());
+  const material = [article.draft, ...records.map(record => record.text)].map(text => comparable(text).toLowerCase());
   for (const note of notes.filter(note => note.category === "reader-context")) {
     note.revision = groundedContextAdvice(note.revision, material) ?? "Ask the author for the missing detail and include it here.";
   }

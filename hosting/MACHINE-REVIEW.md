@@ -53,7 +53,9 @@ curl --fail-with-body -H "Authorization: Bearer ${SLOPCHECK_API_TOKEN}" \
   --data-binary @article.json http://127.0.0.1:8080/v1/reviews
 ```
 
-The [OpenAPI document](schema/openapi.json), [request schema](schema/review-input.json), [result schema](schema/review-result.json), [metadata schema](schema/review-meta.json) and [error schema](schema/review-error.json) also live under `/v1/schema/` on an enabled installation. They use the same bearer authentication. The combined draft, source, source name and assignment limit is 48,000 UTF-16 code units.
+The [OpenAPI document](schema/openapi.json), [request schema](schema/review-input.json), [result schema](schema/review-result.json), [metadata schema](schema/review-meta.json) and [error schema](schema/review-error.json) also live under `/v1/schema/` on an enabled installation. They use the same bearer authentication. The total limit is 48,000 UTF-16 code units across the draft, assignment, page material and all reporting names and texts.
+
+Supply a single `source` or a `sources` array of up to 32 records, each with a distinct `name` and its original `text`. Each record starts at paragraph 1. To locate a factual citation, find the input record whose name equals `evidence.name`, then use its paragraph or slice its text with `evidence.start` and `evidence.end`. An evidence quote without a matching named record leaves the claim open. All records travel in one review request.
 
 ## Read the result
 

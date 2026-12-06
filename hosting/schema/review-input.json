@@ -102,33 +102,35 @@
       "minLength": 1,
       "maxLength": 4000
     },
+    "sources": {
+      "description": "Named independent reporting records. Each citation uses that record’s name and paragraph numbers starting at 1. Use this field or a single source.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": {"$ref": "#/$defs/reportingRecord"}
+    },
     "source": {
       "anyOf": [
         {
           "type": "null"
         },
-        {
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 180
-            },
-            "text": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "name",
-            "text"
-          ],
-          "additionalProperties": false
-        }
+        {"$ref": "#/$defs/reportingRecord"}
       ]
     }
   },
+  "$defs": {
+    "reportingRecord": {
+      "type": "object",
+      "properties": {
+        "name": {"type":"string","minLength":1,"maxLength":180,"pattern":"\\S"},
+        "text": {"type":"string","minLength":1,"pattern":"\\S"}
+      },
+      "required": ["name","text"],
+      "additionalProperties": false
+    }
+  },
+  "if": {"required":["sources"]},
+  "then": {"properties":{"source":{"type":"null"}}},
   "required": [
     "draftId",
     "draft"

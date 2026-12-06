@@ -18,6 +18,7 @@ export function requestFor(row) {
   if(row.excerpt !== undefined) input.excerpt=row.excerpt;
   if(row.coverage !== undefined) input.coverage=row.coverage;
   if(row.source != null) input.source=row.source;
+  if(row.sources != null) input.sources=row.sources;
   return input;
 }
 function sorted(value) {
@@ -38,7 +39,7 @@ function validatedRows(rows) {
     if(ids.has(row.draftId)) throw new Error("Duplicate draftId on input row "+(i+1)+".");
     ids.add(row.draftId);
     const input=reviewInput(requestFor(row));
-    const assignment=hash([input.assignment??"",input.genre,input.source??null,Boolean(input.excerpt),input.coverage??null]);
+    const assignment=hash([input.assignment??"",input.genre,input.sources??input.source??null,Boolean(input.excerpt),input.coverage??null]);
     if(assignments.has(row.caseId)&&assignments.get(row.caseId)!==assignment)
       throw new Error("Drafts in case "+row.caseId+" differ in assignment, genre, source record, page material or excerpt status.");
     assignments.set(row.caseId,assignment);

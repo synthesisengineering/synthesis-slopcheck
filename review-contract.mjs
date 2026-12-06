@@ -1,10 +1,11 @@
 import { articleInput, articleCharacterLimit, articleSize, editorialInstructions, inputDigest, ratingDecision, ratings, sha256 } from "./article-review.mjs";
 import { locate, paragraphs } from "./writer-review.mjs";
+import { reportingRecords } from "./reporting-sources.mjs";
 import { editorialRubric } from "./article-edits.mjs";
 
 export const schemaVersion = "1.0";
 export const rubricVersion = "whole-article-9";
-export const reviewEngineVersion = "1.8";
+export const reviewEngineVersion = "1.9";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 let artifactIdentity;
 export function sharedEditorialRubric() {
@@ -13,7 +14,7 @@ export function sharedEditorialRubric() {
     .then(digest => Object.freeze({version:editorialRubric.version, sha256:digest}));
   return artifactIdentity;
 }
-const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment", "excerpt", "coverage"]);
+const allowedInput = new Set(["draftId", "draft", "genre", "source", "sources", "assignment", "excerpt", "coverage"]);
 
 export function reviewInput(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
@@ -61,7 +62,8 @@ function passage(record, lines, original) {
 export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   const input = reviewInput(raw);
   const draftLines = paragraphs(input.draft);
-  const sourceLines = input.source ? paragraphs(input.source.text) : [];
+  const records = reportingRecords(input);
+  const sourceLines = new Map(records.map(record => [record.name, paragraphs(record.text)]));
   const draftPassage = row => passage(row, draftLines, input.draft);
   const profile = reading.profile.map(row => {
     const rank = ratings.indexOf(row.rating);
@@ -72,9 +74,10 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   const claims = reading.facts.map(note => {
     let evidence = null;
     if (note.evidence) {
-      const anchored = locate(sourceLines, note.evidence);
+      const lines = sourceLines.get(note.evidence.name);
+      const anchored = lines && locate(lines, note.evidence);
       if (!anchored) throw new Error("A factual citation does not match the reporting record.");
-      evidence = { name: input.source.name, paragraph: note.evidence.paragraph, ...anchored };
+      evidence = {name:note.evidence.name, paragraph:note.evidence.paragraph, ...anchored};
     }
     return { ...draftPassage(note), kind: note.kind, reason: note.reason, evidence,
       ...(note.componentScope ? {componentScope:note.componentScope} : {}),
@@ -83,8 +86,8 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
       speaker: note.speaker ?? null, independentClaim: note.independentClaim === true };
   });
   const incomplete = reading.factCheckIncomplete === true;
-  const factCheck = { status: !input.source ? "no-source" : incomplete ? "partial" : "complete",
-    incomplete, sourceName: input.source?.name ?? null, claims };
+  const factCheck = {status:!records.length ? "no-source" : incomplete ? "partial" : "complete",
+    incomplete, sourceName:records.length ? records.map(record => record.name).join(" · ") : null, claims};
   const findings = reading.findings.filter(note => note.kind === "editorial").map(note => ({
     ...draftPassage(note), reason: note.reason, nextStep: note.revision ?? null,
     ...(note.componentScope ? {componentScope:note.componentScope} : {}),

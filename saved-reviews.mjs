@@ -1,4 +1,5 @@
 import { factLabels, passageToKeep, reportingPriority } from "./article-view.mjs";
+import { reportingRecords } from "./reporting-sources.mjs";
 
 const endpoint = new URL("api/saved-reviews", import.meta.url);
 const pageUrl = new URL("saved-view.html", import.meta.url);
@@ -91,7 +92,8 @@ function cmsReference() {
 }
 
 function reportingChoice(form, copy) {
-  if (!copy.input.source) return () => ({mode:"none"});
+  const records = reportingRecords(copy.input);
+  if (!records.length) return () => ({mode:"none"});
   const choices = element("fieldset");
   choices.className = "saved-reporting";
   choices.append(element("legend", "Reporting to save"),
@@ -119,11 +121,11 @@ function reportingChoice(form, copy) {
   const seen = new Set();
   for (const {evidence} of copy.facts) {
     if (!evidence?.quote) continue;
-    const key = JSON.stringify([evidence.paragraph, evidence.quote]);
+    const key = JSON.stringify([evidence.name,evidence.paragraph,evidence.quote]);
     if (seen.has(key)) continue;
     seen.add(key);
-    const box = option("checkbox", "Paragraph " + evidence.paragraph + " · “" + evidence.quote + "”", excerpts);
-    entries.push({box, passage:{paragraph:evidence.paragraph,quote:evidence.quote}});
+    const box = option("checkbox", (records.length > 1 ? evidence.name + " · " : "") + "Paragraph " + evidence.paragraph + " · “" + evidence.quote + "”", excerpts);
+    entries.push({box, passage:{...(records.length > 1 ? {name:evidence.name} : {}),paragraph:evidence.paragraph,quote:evidence.quote}});
   }
   if (entries.length) {
     addMode("excerpts", "Choose quoted excerpts");
@@ -159,7 +161,7 @@ export function offerPrivateSave(container, copy) {
   }
   const standalone = copy.settings.mode === "standalone";
   container.hidden = false;
-  if (standalone && copy.input.source) {
+  if (standalone && reportingRecords(copy.input).length) {
     container.replaceChildren(element("p","This reading used a reporting attachment. You can read it here or copy a finding. This installation saves only drafts reviewed without an attachment."));
     return;
   }
@@ -389,8 +391,8 @@ function ownerView(record) {
   section.append(items);
   const original = element("details");
   original.append(element("summary", "Read the reviewed article"), element("p", record.input.draft, "saved-draft"));
-  if (record.input.source) {
-    original.append(element("h3",record.input.source.name),element("p",record.input.source.text,"saved-draft"));
+  for (const source of reportingRecords(record.input)) {
+    original.append(element("h3",source.name),element("p",source.text,"saved-draft"));
   }
   const remove = element("div");
   const deleteButton = button("Delete saved review");
