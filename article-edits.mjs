@@ -90,9 +90,18 @@ export function revisionPassages(original, revised, edit, wording = edit.replace
       after:span(wording,covered[0].i+1,edit.start,covered.at(-1).i+1)};
   }
   const destination=edit.beforeParagraph-(edit.paragraph<edit.beforeParagraph?1:0);
-  const before=paragraphs(original)[edit.paragraph-1], after=paragraphs(revised)[destination-1];
+  const revisedLines = paragraphs(revised);
+  const before=paragraphs(original)[edit.paragraph-1], after=revisedLines[destination-1];
   if (!before || !after || before.text!==after.text) return null;
-  return {kind:"move",before:span(before.text,edit.paragraph,before.start),after:span(after.text,destination,after.start)};
+  return {
+    kind: "move",
+    before: span(before.text, edit.paragraph, before.start),
+    after: {
+      ...span(after.text, destination, after.start),
+      precedingText: revisedLines[destination - 2]?.text,
+      followingText: revisedLines[destination]?.text,
+    },
+  };
 }
 
 export function changedReviewConditions(previous,current) {

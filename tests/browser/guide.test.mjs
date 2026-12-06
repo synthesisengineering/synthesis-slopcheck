@@ -682,6 +682,12 @@ test("the editor's full-article example opens a usable offline reading without r
   await page.getByText("Original draft and review restored.",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Practice draft").inputValue(), libraryStory.input.draft);
   assert.equal(await page.locator(".quality-row").count(),5);
+  await page.getByRole("button",{name:"Try this move"}).click();
+  const placement=page.getByRole("group",{name:"Paragraph in its new position"});
+  assert.ok(await placement.isVisible());
+  assert.equal(await placement.locator("q").last().textContent(),"The man at the scanner had come straight from work.");
+  await page.getByRole("button",{name:"Undo this change"}).click();
+  assert.equal(await page.getByLabel("Practice draft").inputValue(), libraryStory.input.draft);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal(await original.inputValue(),"Copy still being reported.");
   assert.deepEqual(requests,[]);
@@ -1576,8 +1582,26 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     assert.equal(await field.inputValue(),draft);
     const move=desk.locator(".draft-edits > li").last();
     await move.getByRole("button",{name:"Try this move"}).click();
-    assert.equal((await field.inputValue()).split(/\n\s*\n/)[2],draft.split(/\n\s*\n/)[4]);
+    const revisedParagraphs=(await field.inputValue()).split(/\n\s*\n/);
+    assert.equal(revisedParagraphs[2],draft.split(/\n\s*\n/)[4]);
+    const placement=page.getByRole("group",{name:"Paragraph in its new position"});
+    assert.ok(await placement.isVisible(),"the new paragraph order is visible before another review");
+    assert.match(await placement.innerText(),/from paragraph 5 to paragraph 3/);
+    assert.match(await placement.innerText(),/End of paragraph 2/);
+    assert.match(await placement.innerText(),/Start of paragraph 4/);
+    const neighbors=await placement.locator("q").allTextContents();
+    assert.equal(neighbors[0],"What it knows about the first Thursday depends on which side of the front door you were standing.");
+    assert.equal(neighbors[1],"The man at the scanner had come straight from work.");
+    assert.ok(revisedParagraphs[1].endsWith(neighbors[0].replace(/^…/u,"")));
+    assert.ok(revisedParagraphs[3].startsWith(neighbors[1].replace(/…$/u,"")));
+    assert.equal(await placement.locator("blockquote").textContent(),revisedParagraphs[2]);
+    assert.equal(requests.length,1);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await placement.screenshot({
+      path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"move-preview-"+viewport.width+".png")
+    });
     await page.getByRole("button",{name:"Undo this change"}).click();
+    assert.equal(await field.inputValue(),draft);
     await first.getByText("Try my own wording").click();
     await first.getByLabel("Your version").fill("The gate counted entries, including repeat visits.");
     await first.getByRole("button",{name:"Use my version"}).click();
@@ -1749,9 +1773,11 @@ test("a reporter retries a paragraph move, compares the available dimensions and
   await page.getByRole("button",{name:"Review this revision"}).click();
   const change=page.getByRole("region",{name:"Your revision comparison"});
   await change.getByText(/revised review did not finish/).waitFor();
+  assert.match(await change.innerText(),/Start of paragraph 4/);
   await page.getByRole("button",{name:"Try review again"}).click();
   await change.getByText(/4 of five dimensions have point scores/).waitFor();
   assert.match(await change.innerText(),/moved from paragraph 5 to paragraph 3/);
+  assert.match(await change.innerText(),/End of paragraph 2/);
   assert.match(await change.innerText(),/no source match for the moved passage/);
   assert.equal(await change.locator("blockquote").first().textContent(),draft.split(/\n\s*\n/u)[4]);
   assert.equal(await page.locator(".component-scores li").filter({hasText:"Engagement"}).locator("small").textContent(),"no paired point score");
