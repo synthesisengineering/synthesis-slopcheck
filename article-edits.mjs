@@ -81,3 +81,37 @@ export function applySuggestion(current, submitted, item, wording = item.replace
   }
   return revised + current.slice(from);
 }
+
+// A pair describes only the single edit the writer chose on this particular draft.
+export function revisionPassages(original, revised, edit, wording = edit.replacement) {
+  if (revised===original || applySuggestion(original,original,edit,wording)!==revised) return null;
+  const span=(text,paragraph,start,endParagraph=paragraph)=>({text,paragraph,endParagraph,start,end:start+text.length});
+  if (edit.kind==="replace") {
+    const revisedLines=paragraphs(revised);
+    const covered=revisedLines.map((line,i)=>({line,i})).filter(({line})=>line.start<edit.start+wording.length && line.start+line.text.length>edit.start);
+    return {kind:"replace",before:span(edit.quote,edit.paragraph,edit.start),
+      after:span(wording,covered[0].i+1,edit.start,covered.at(-1).i+1)};
+  }
+  const destination=edit.beforeParagraph-(edit.paragraph<edit.beforeParagraph?1:0);
+  const before=paragraphs(original)[edit.paragraph-1], after=paragraphs(revised)[destination-1];
+  if (!before || !after || before.text!==after.text) return null;
+  return {kind:"move",before:span(before.text,edit.paragraph,before.start),after:span(after.text,destination,after.start)};
+}
+
+export function changedReviewConditions(previous,current) {
+  const differences=[], left=previous.reviewer,right=current.reviewer;
+  const identified=r=>typeof r?.provider==="string" && r.provider.trim() && typeof r.model==="string" && r.model.trim();
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if (!identified(left) || !identified(right)) differences.push("reviewer identity unavailable");
+  else {
+    const settings=r=>Object.entries(r.settings??{}).sort(([a],[b])=>a<b?-1:a>b?1:0);
+    if(left.provider!==right.provider || left.model!==right.model || !same(settings(left),settings(right)))
+      differences.push("reviewer or settings");
+  }
+  const earlier=previous.input, revised=current.input;
+  if (!same(earlier.source,revised.source)) differences.push("reporting record");
+  if (earlier.genre!==revised.genre) differences.push("genre");
+  if (earlier.assignment!==revised.assignment) differences.push("assignment");
+  if (earlier.excerpt!==revised.excerpt || !same(earlier.coverage,revised.coverage)) differences.push("review scope");
+  return differences;
+}

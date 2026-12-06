@@ -1,8 +1,9 @@
 import { genreGuides, ratingDecision, ratings } from "./article-review.mjs";
-import { currentFinding, paragraphs } from "./writer-review.mjs";
-import { findingNote, passageNote, showWritingNotes, sourceReason } from "./writer-view.mjs";
+import { currentFinding, paragraphs, locate } from "./writer-review.mjs";
+import { findingNote, passageNote, showWritingNotes, sourceReason, markChangedWords } from "./writer-view.mjs";
 import {materialPanel} from "./material-view.mjs";
-import { applySuggestion } from "./article-edits.mjs";
+import { applySuggestion, revisionPassages } from "./article-edits.mjs";
+import {changedWords, levelComparison} from "./comparison-core.mjs";
 
 function el(tag, text, name) {
   const node=document.createElement(tag);
@@ -346,7 +347,84 @@ function showOpenReporting(desk, reading, lines, inspect) {
   }
 }
 
-function editorDesk(reading, textarea, onChange, showAxis, previous) {
+function revisionReporting(panel,change,reading,inspect) {
+  panel.replaceChildren();
+  if (!reading.sourceName) { panel.append(el("p","No reporting record was supplied for the revised draft."));return; }
+  const lines=paragraphs(reading.recordText);
+  const matches=reading.facts.filter(note=>{
+    const evidence=note.evidence;
+    return note.start>=change.after.start && note.end<=change.after.end &&
+      change.after.text.slice(note.start-change.after.start,note.end-change.after.start)===note.quote &&
+      evidence?.name===reading.sourceName && locate(lines,evidence);
+  });
+  if (reading.factCheckIncomplete) panel.append(el("p","The fact check for this revision is incomplete."));
+  if (!matches.length) {
+    const passage=change.kind==="move"?"the moved passage":"the changed wording";
+    panel.append(el("p","This reading supplied no source match for "+passage+". Its accuracy remains an open question."));
+    const record=el("details");
+    record.append(el("summary","Read the supplied reporting · "+reading.sourceName),el("blockquote",reading.recordText));
+    panel.append(record);
+    return;
+  }
+  for(const note of matches) {
+    const kind=currentFinding(note).kind;
+    const heading=note.sourceMatch==="confirmed" && kind==="supported" ? "You confirmed support for this claim" :
+      note.sourceMatch==="confirmed" && kind==="contradicted" ? "You confirmed a conflict for this claim" :
+      "Compare this claim with the reporting";
+    const group=el("div",null,"revision-citation");
+    group.append(el("h5",heading),el("blockquote",note.quote),el("p",note.evidence.name+" · Paragraph "+note.evidence.paragraph,"edit-location"),
+      el("blockquote",note.evidence.quote,"source-citation"));
+    const check=button(note.sourceMatch==="confirmed"?"Revisit the source match":"Review this source match","link-button");
+    check.addEventListener("click",()=>inspect(note));group.append(check);panel.append(group);
+  }
+}
+
+export function revisionComparison(change,conditions,earlier,reading,restore) {
+  const box=el("section",null,"revision-comparison");box.setAttribute("aria-label","Your revision comparison");
+  box.append(el("h3","What changed in your draft"));
+  if(change.kind==="move") {
+    box.append(el("p","This passage moved from paragraph "+change.before.paragraph+" to paragraph "+change.after.paragraph+". Its wording is unchanged."),
+      el("blockquote",change.after.text));
+  } else {
+    const pair=el("div",null,"revision-pair"),words=changedWords(change.before.text,change.after.text);
+    for(const [side,label] of [["before","Earlier wording"],["after","Revised wording"]]) {
+      const location=change[side], range=location.endParagraph===location.paragraph ? "Paragraph "+location.paragraph :
+        "Paragraphs "+location.paragraph+"–"+location.endParagraph;
+      const item=el("div");item.append(el("h4",label+" · "+range),
+        markChangedWords(el("blockquote"),words,side));pair.append(item);
+    }
+    box.append(pair);
+  }
+  if(!reading) box.append(el("p","The revised review did not finish. The earlier scores apply only to the earlier draft."));
+  else if(conditions.length) {
+    const known=conditions.filter(value=>value!=="reviewer identity unavailable");
+    let reason=known.length ? " The "+new Intl.ListFormat("en").format(known)+" changed.":"";
+    if(conditions.includes("reviewer identity unavailable")) reason+=" The reviewer could not be identified for both readings.";
+    box.append(el("p","Score changes cannot be compared across these readings."+reason));
+  } else {
+    const pairs=levelComparison(earlier.profile,reading.profile,{points:true})
+      .filter(row=>Number.isInteger(row.left?.points) && Number.isInteger(row.right?.points));
+    const rise=pairs.filter(row=>row.outcome==="increase").map(row=>row.label);
+    const fall=pairs.filter(row=>row.outcome==="decrease").map(row=>row.label);
+    if(rise.length || fall.length) {
+      const list=new Intl.ListFormat("en");
+      const differences=[rise.length?list.format(rise)+" rose":"",fall.length?list.format(fall)+" fell":""].filter(Boolean);
+      box.append(el("p",differences.join(". ")+". These ratings describe each whole draft."));
+    } else if(pairs.length===5) box.append(el("p","All five scores stayed the same. Compare the words"+(reading.sourceName?" and the reporting":"")+" to decide which version to keep."));
+    else if(pairs.length) box.append(el("p","The available paired scores stayed the same."));
+    if(pairs.length<5) box.append(el("p","Only "+pairs.length+" of five dimensions have point scores from both readings."));
+  }
+  if(reading) box.append(el("div",null,"revision-reporting"));
+  const actions=el("div",null,"revision-choices"),notice=el("span",null,"decision-status");notice.setAttribute("role","status");
+  const moved=change.kind==="move", keep=button(moved?"Keep this order":"Keep this wording","note-button"),
+    undo=button(moved?"Restore earlier order":"Restore earlier wording","link-button");
+  keep.addEventListener("click",()=>{notice.textContent=moved?"The new paragraph order is in your draft.":"Your revised wording is in the draft.";});
+  undo.addEventListener("click",()=>{if(!restore()) notice.textContent="Your draft changed again. Your newer edits are still in place.";});
+  actions.append(keep,undo,notice);box.append(actions);
+  return box;
+}
+
+function editorDesk(reading, textarea, onChange, showAxis, previous, revision) {
   const box = el("section", null, "editor-desk");
   box.setAttribute("aria-label", "Your editing plan");
   const summary = el("div", null, "draft-score-summary");
@@ -371,7 +449,9 @@ function editorDesk(reading, textarea, onChange, showAxis, previous) {
     jump.addEventListener("click", () => showAxis(row.id));
     item.append(jump);
     const before = previous?.profile.find(previousRow => previousRow.id === row.id)?.points;
-    if (before != null && row.points != null && before !== row.points) item.append(el("small", "was " + before));
+    if (before != null && row.points != null && before !== row.points) item.append(el("small", "was " + before +
+      (revision?" · "+(row.points>before?"up ":"down ")+Math.abs(row.points-before):"")));
+    else if(previous && revision) item.append(el("small",before!=null && row.points!=null?"unchanged":"no paired point score"));
     scoreList.append(item);
   }
   summary.append(scoreList);
@@ -387,7 +467,9 @@ function editorDesk(reading, textarea, onChange, showAxis, previous) {
   body.append(actions);
   actions.append(remaining);
   const material = materialPanel(reading.coverage,textarea.value,reading.sourceName);
-  box.append(summary, firstRead);
+  box.append(summary);
+  if(revision) box.append(revisionComparison(revision.change,revision.conditions,previous,reading,revision.restore));
+  box.append(firstRead);
   if (material) box.append(material);
   box.append(body);
   if (!changes.length) return box;
@@ -468,7 +550,8 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
   container.classList.add("has-editor-desk");
   let desk = editorDesk(reading, textarea, (original, revised, edit, wording) => {
       textarea.value = revised;
-      onEdit({fromPlan:true});
+      const change=revisionPassages(original,revised,edit,wording);
+      onEdit({fromPlan:true,change,revised});
       const receipt = el("section", null, "editor-desk");
       const title = el("h3", "Your revision");
       title.tabIndex = -1;
@@ -490,7 +573,7 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
       });
       if (reviewAgain) {
         const next = button("Review this revision", "note-button");
-        next.addEventListener("click", () => reviewAgain(reading));
+        next.addEventListener("click", () => reviewAgain());
         receipt.append(next);
       }
       receipt.append(undo);
@@ -504,7 +587,7 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
       const evidence = profile.querySelector(".quality-evidence");
       evidence.tabIndex = -1;
       evidence.focus();
-    }, previous);
+    }, previous, options.revision);
   const facts=el("details",null,"review-section fact-panel");
   const lines = paragraphs(textarea.value);
   const summary=el("summary"), status=el("span",null,"fact-status");
@@ -587,6 +670,8 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
     status.classList.toggle("incomplete", !!reading.factCheckIncomplete);
     status.classList.toggle("has-conflict",conflicts > 0);
     if (desk?.querySelector(".review-check")) showOpenReporting(desk,reading,lines,openPassage);
+    const revisionPanel=desk?.querySelector(".revision-reporting");
+    if (revisionPanel) revisionReporting(revisionPanel,options.revision.change,reading,openPassage);
     if(!count) list.append(el("li", reading.factCheckIncomplete
       ? "The reader could not identify specific claims to check. Review the draft passages against your reporting."
       : "This reading identified no checkable claims."));
