@@ -1079,6 +1079,136 @@ test("a stopped link preview keeps the address and offers the next editorial ste
   assert.deepEqual(submissions, []);
 });
 
+test("link recovery preserves the reporter's work and can review a selected passage on a phone", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const submissions = [];
+  await page.route("**/api/review", route => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({json:{installation:"public",provider:"Test reviewer",maxCharacters:48000,
+        allowance:{limit:100,remaining:84,resetsAt:new Date(Date.now()+3600000).toISOString()}}});
+    }
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.route("**/api/import", route => route.fulfill({status:403,json:{
+    code:"subscriber_only",error:"The publisher marked this story as subscriber-only."
+  }}));
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  const address = "https://news.example.org/walking-guide";
+  await page.getByLabel("Name of the record").fill(guide.input.source.name);
+  await page.getByLabel("Passage from the record").fill(guide.input.source.text);
+  await draft.fill(address);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const feedback = page.getByRole("region",{name:"The publisher marks this story as subscriber-only"});
+  await feedback.waitFor({timeout:4000});
+  assert.ok(await feedback.getByRole("heading").evaluate(node => node === document.activeElement));
+  assert.match(await feedback.innerText(),/public editor/i);
+  assert.match(await feedback.innerText(),/internal tools directory/i);
+  assert.equal(await draft.inputValue(),address);
+  assert.equal(await page.getByLabel("Passage from the record").inputValue(),guide.input.source.text);
+  assert.equal(submissions.length,0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-phone.png"),animations:"disabled"});
+  }
+  await feedback.getByRole("button",{name:"Paste a passage",exact:true}).press("Enter");
+  assert.deepEqual(await draft.evaluate(node => [document.activeElement === node,node.selectionStart,node.selectionEnd]),
+    [true,0,address.length]);
+  await page.keyboard.insertText(guide.input.draft);
+  const review = page.getByRole("button",{name:"Review this excerpt",exact:true});
+  assert.equal(submissions.length,0);
+  await review.press("Enter");
+  await page.getByRole("heading",{name:"Your excerpt review",exact:true}).waitFor();
+  assert.equal(submissions.length,1);
+  assert.equal(submissions[0].excerpt,true);
+  assert.equal(await page.locator(".quality-row").count(),5);
+});
+
+test("link recovery explains the failure and retries into an explicitly incomplete preview", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:1280,height:800}});
+  let cause = "refused";
+  let imports = 0;
+  let scores = 0;
+  const address = "https://news.example.org/bridge";
+  const failures = [
+    ["refused","The publisher declined the request"],
+    ["missing","Check the article address"],
+    ["unsupported","This page could not be imported"],
+    ["temporary","The page did not finish loading"]
+  ];
+  await page.route("**/api/import", route => {
+    imports++;
+    return cause ? route.fulfill({status:422,json:{code:cause}})
+      : route.fulfill({json:{url:address,title:"Footbridge update",text:guide.input.draft,
+        excerpt:true,warning:"The ending could not be verified."}});
+  });
+  page.on("request", req => { if (req.method() === "POST" && req.url().endsWith("/api/review")) scores++; });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(address);
+  for (const [code,title] of failures) {
+    cause = code;
+    await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+    const feedback = page.getByRole("region",{name:title,exact:true});
+    await feedback.waitFor({timeout:4000});
+    assert.match(await feedback.innerText(),/this installation/i);
+    assert.equal(await draft.inputValue(),address);
+    assert.equal(await feedback.getByRole("link",{name:"Help with article links"}).getAttribute("href"),"faq.html#link-preview-help");
+    if (code === "refused") {
+      assert.match(await feedback.innerText(),/may.*automated/i);
+      assert.doesNotMatch(await feedback.innerText(),/subscriber.only/i);
+    }
+  }
+  const last = page.getByRole("region",{name:failures.at(-1)[1]});
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-desktop.png"),animations:"disabled"});
+  }
+  cause = null;
+  await last.getByRole("button",{name:"Retry link",exact:true}).press("Enter");
+  await page.getByRole("button",{name:"Review this excerpt",exact:true}).waitFor();
+  assert.match(await page.locator("#import-preview").innerText(),/excerpt/i);
+  assert.ok((await draft.inputValue()).includes(guide.input.draft));
+  assert.equal(imports,5);
+  assert.equal(scores,0);
+});
+
+test("a missing article link can be corrected or replaced with a whole draft", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const posted = [];
+  await page.route("**/api/import", route => route.fulfill({status:404,json:{code:"missing"}}));
+  await page.route("**/api/review", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    posted.push(route.request().postDataJSON());
+    return route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.goto(url+"/faq.html#link-preview-help");
+  const answer = page.getByRole("region",{name:/Why did my article link/});
+  assert.match(await answer.innerText(),/nine paragraphs.*two/s);
+  assert.match(await answer.innerText(),/Previewing and retrying use no sponsored reviews/);
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill("https://news.example.org/old-address");
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const feedback = page.getByRole("region",{name:"Check the article address"});
+  await feedback.getByRole("button",{name:"Check link",exact:true}).press("Enter");
+  await page.keyboard.insertText("https://news.example.org/new-address");
+  assert.equal(await feedback.isVisible(),false);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  await feedback.getByRole("button",{name:"Paste article text",exact:true}).press("Enter");
+  assert.equal(await draft.inputValue(),"https://news.example.org/new-address");
+  await page.keyboard.insertText(guide.input.draft);
+  assert.equal(posted.length,0);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.equal(posted.length,1);
+  assert.ok(!posted[0].excerpt);
+  assert.equal(await page.locator(".quality-row").count(),5);
+});
+
 test("an unavailable browser check explains that the article was never sent", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage();

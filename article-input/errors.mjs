@@ -1,6 +1,18 @@
+const messages = {
+  subscriber_only: "The publisher identifies this article as subscriber-only. Paste a copy you can use, or select a passage in your browser.",
+  refused: "The publisher declined SlopCheck’s request. Some sites limit automated readers. Open the page in your browser and paste text you can use.",
+  temporary: "SlopCheck could not finish fetching the page. Try the link again or paste the article text.",
+  missing: "The publisher says this page is missing or has been removed. Check the link or paste the article text.",
+  unsupported: "This link did not return an HTML article page. Paste the article text or a passage you can use.",
+  browser_check: "The browser check did not complete, so SlopCheck did not request the article. Try again or paste the article text.",
+  invalid_link: "Use a public article link beginning with https:// or http://.",
+  unreadable: "SlopCheck could not find readable article text on this page. Paste the article or select a passage in your browser."
+};
+
 export class ImportProblem extends Error {
-  constructor(message, status = 422) {
+  constructor(code, status = 422, message = messages[code]) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }

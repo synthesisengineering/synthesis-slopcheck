@@ -39,9 +39,22 @@
           <button type="button" class="link-button" id="check-allowance">Check availability again</button>
         </div>
       </div>
+      <section id="link-recovery" class="import-preview link-recovery" aria-labelledby="link-recovery-title" hidden>
+        <h3 id="link-recovery-title" tabindex="-1"></h3>
+        <p id="link-recovery-detail"></p>
+        <div class="recovery-actions">
+          <button type="button" id="retry-import">Retry link</button>
+          <button type="button" id="edit-import-link">Check link</button>
+          <button type="button" id="paste-import-article">Paste article text</button>
+          <button type="button" id="paste-import-passage">Paste a passage</button>
+        </div>
+        <p id="link-access-guidance"></p>
+        <a href="faq.html#link-preview-help">Help with article links</a>
+      </section>
       <div id="import-preview" class="import-preview" hidden>
         <p>Imported from <a id="import-site" target="_blank" rel="noopener noreferrer"></a></p>
         <p id="import-guidance"></p>
+        <a id="excerpt-help" href="faq.html#link-preview-help" hidden>Why is this an excerpt?</a>
         <button id="import-complete" type="button" class="link-button" hidden>I’ve checked the whole article</button>
       </div>
       <div id="import-material"></div>
