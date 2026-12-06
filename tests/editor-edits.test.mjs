@@ -2,7 +2,61 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { editorialPlan, applySuggestion, pointValue, storyAverage } from "../article-edits.mjs";
 import { paragraphs } from "../writer-review.mjs";
-import {revisionPassages, changedReviewConditions} from "../article-edits.mjs";
+import {revisionPassages, changedReviewConditions, DraftDecisions} from "../article-edits.mjs";
+import {libraryTrial} from "../library-reading.mjs";
+
+test("a reporter can undo the first of two library edits while keeping an independent scene", () => {
+  const original = libraryTrial.input.draft;
+  const lines = paragraphs(original);
+  const [lead, dinner, move] = editorialPlan(libraryTrial.reply.plan, lines);
+  const row = libraryTrial.reply.profile.find(item => item.id === "engagement");
+  const start = original.indexOf(row.quote, lines[row.paragraph - 1].start);
+  const ending = {...row, start, end:start + row.quote.length};
+  const draft = new DraftDecisions(original);
+  draft.keep(ending);
+  assert.ok(draft.apply(original, lead));
+  const adapted = "Someone who returned after dinner made two entries.";
+  assert.ok(draft.apply(draft.text, dinner, adapted));
+  assert.equal(draft.text, original.replace(lead.quote, lead.replacement).replace(dinner.quote, adapted));
+  assert.equal(draft.changes.length, 2);
+  assert.ok(draft.undo(draft.text, lead));
+  assert.equal(draft.text, original.replace(dinner.quote, adapted));
+  assert.ok(draft.isKept(ending));
+  assert.equal(draft.changes[0].after.text, adapted);
+  assert.equal(draft.text.slice(draft.range(ending).start, draft.range(ending).end), ending.quote);
+  assert.ok(draft.apply(draft.text, move));
+  assert.ok(paragraphs(draft.text)[2].text.includes(adapted));
+  assert.equal(draft.changes[0].after.paragraph, 3);
+  assert.ok(draft.undo(draft.text, dinner));
+  assert.equal(draft.text, applySuggestion(original, original, move));
+  assert.ok(draft.undo(draft.text, move));
+  assert.equal(draft.text, original);
+  assert.ok(draft.isKept(ending));
+});
+
+test("passage decisions keep duplicate wording anchored, refuse overlap and protect newer typing", () => {
+  const original = "  Same wording. 📝\r\n\r\n  Same wording. 📝  \n\nFin.";
+  const rows = paragraphs(original);
+  const [first, second, shared] = editorialPlan([
+    {paragraph:1,quote:"Same wording.",replacement:"One."},
+    {paragraph:2,quote:"Same wording.",replacement:"Two."},
+    {paragraph:2,quote:"wording.",replacement:"phrase."},
+  ].map(row => ({...row,kind:"replace",direction:"Try this wording."})), rows);
+  const draft = new DraftDecisions(original);
+  draft.keep(second);
+  assert.ok(draft.apply(original, second, "Line.\n\nNew line."));
+  assert.equal(draft.isKept(second), false);
+  assert.equal(draft.range(shared).changed, true);
+  assert.equal(draft.apply(draft.text, shared), false);
+  assert.ok(draft.apply(draft.text, first));
+  assert.equal(draft.changes[0].after.endParagraph, 3);
+  const typed = draft.text + " Another sentence.";
+  assert.equal(draft.undo(typed, first), false);
+  assert.ok(draft.undo(draft.text, second));
+  assert.equal(draft.isKept(second), true);
+  assert.equal(draft.text, original.replace(first.quote, "One."));
+  assert.equal(draft.range(shared).changed, false);
+});
 
 test("a revision remembers the exact wording or paragraph that was moved, even when other text repeats",()=>{
   const draft="First word.\n\nKeep the word.\n\nMove this paragraph.\n\nA final line.";

@@ -2,6 +2,8 @@ import { readArticle, articleSize } from "./article-review.mjs";
 import { showArticle, revisionComparison } from "./article-view.mjs";
 import { changedReviewConditions } from "./article-edits.mjs";
 import { setupArticleIntake, isArticleLink } from "./draft-intake.mjs";
+import { setupReportingIntake } from "./reporting-intake.mjs";
+import { reportingRecords } from "./reporting-sources.mjs";
 import { installPageCapture } from "./page-capture.mjs";
 import { receiveComparisonDraft, sendToComparison } from "./compare-transfer.mjs";
 import "./providers.js";
@@ -26,12 +28,14 @@ let currentTier = "hosted";
 let activeRun = null;
 let sourcedReading = null;
 let pendingRevision = null;
+let keptDraft = null;
 let sponsor = null;
 let sponsorRead = null;
 let refreshTimer;
 let availabilityRead = false;
 let fundingPausedUntil = 0;
 let articleIntake;
+let reportingIntake;
 let comparisonDraftId;
 const reviewUrl = new URL("api/review", import.meta.url);
 async function refreshSponsor() {
@@ -197,7 +201,17 @@ function init() {
     if (activeRun || !el.resultSection.hidden) abandonReview();
   });
   setupCharCount();
+  document.querySelector("a.editor-link").addEventListener("click",event => {
+    if (event.button || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+    event.preventDefault();
+    el.content.focus({preventScroll:true});
+    el.content.scrollIntoView({block:"nearest"});
+  });
+  reportingIntake = setupReportingIntake(() => {
+    if (activeRun || !el.resultSection.hidden) abandonReview();
+  });
   articleIntake = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,
+    reporting:reportingIntake,
     configuration:() => sponsor,usingHosted:() => currentTier === "hosted",
     chooseHosted:() => document.querySelector('input[name="tier"][value="hosted"]').click(),
     onSourceChange:updateSourceControls,clearReview:abandonReview,fetchPreview:async (url,signal) => {
@@ -221,18 +235,11 @@ function init() {
     if (input.excerpt) articleIntake.markSelection();
     if (input.coverage) articleIntake.showCoverage(input.coverage);
     $("article-genre").value = input.genre || "Auto";
-    $("source-name").value = input.source?.name || "";
-    $("source-text").value = input.source?.text || "";
-    $("source-text").dispatchEvent(new Event("input",{bubbles:true}));
+    reportingIntake.replace(reportingRecords(input));
     $("reader-assignment").value = input.assignment ?? "";
     comparisonDraftId = input.draftId;
     setStatus("Draft loaded from the comparison. Review it when you’re ready.");
   });
-  for (const id of ["source-name", "source-text"]) {
-    $(id).addEventListener("input", () => {
-      if (activeRun || !el.resultSection.hidden) abandonReview();
-    });
-  }
   setupAnalyze();
   setupResultActions();
 }
@@ -434,6 +441,7 @@ function updateDraftCount() {
 function setupCharCount() {
   el.content.addEventListener("input", () => {
     if(pendingRevision && el.content.value!==pendingRevision.revised) pendingRevision=null;
+    if (keptDraft && keptDraft.text !== el.content.value) keptDraft = null;
     if (activeRun || !el.resultSection.hidden) {
       abandonReview();
       setStatus("Draft changed. Review it again when you’re ready.");
@@ -524,7 +532,8 @@ function restoreEarlierRevision(prior) {
   el.content.value=prior.input.draft;
   pendingRevision=null;
   abandonReview();updateDraftCount();updateReviewButton();
-  setStatus(prior.change.kind==="move"?"Earlier paragraph order restored.":"Earlier wording restored.");
+  setStatus(prior.changes?.length > 1 ? "Earlier draft restored." :
+    prior.change.kind === "move" ? "Earlier paragraph order restored." : "Earlier wording restored.");
   el.content.focus();
   el.content.setSelectionRange(prior.change.before.start,prior.change.before.end);
   return true;
@@ -568,13 +577,9 @@ async function runAnalysis(kind) {
     setStatus("Choose your own provider key for a detailed editorial report.", true);
     return;
   }
-  const sourceText = $("source-text").value.trim();
-  const sourceName = $("source-name").value.trim();
-  if (sourceText && !sourceName) {
-    setStatus("Give the record a name so the writer can trace the evidence.", true);
-    $("source-name").focus();
-    return;
-  }
+  let reporting;
+  try { reporting = reportingIntake.input(); }
+  catch (error) { setStatus(error.message,true); return; }
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   const model = el.model.value;
   const apiKey = tier === "byok" ? el.apiKey.value.trim() : "";
@@ -590,7 +595,7 @@ async function runAnalysis(kind) {
   const assignment = [audience.trim(), kind === "detailed" && mode === "full-response"
     ? "Read the complete conversation reply, including its introduction and sign-off, for how well it addresses the reader’s request." : ""].filter(Boolean).join("\n");
   const coverage = articleIntake.coverage;
-  const inputLength = articleSize({draft, source:sourceText ? {text:sourceText,name:sourceName} : null, assignment, coverage});
+  const inputLength = articleSize({draft, ...reporting, assignment, coverage});
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
     const sizeHelp = publisher ? "Try a shorter reporting attachment or ask your installation operator about the article limit."
       : "Try a shorter source or use a provider key under Review options for a longer draft.";
@@ -612,7 +617,7 @@ async function runAnalysis(kind) {
 
   try {
     setStatus("Reading your draft…");
-    const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
+    const input = {draft, genre:$("article-genre").value, ...reporting};
     if (articleIntake.isExcerpt) input.excerpt = true;
     if (coverage) input.coverage = coverage;
     if (assignment) input.assignment = assignment;
@@ -664,7 +669,7 @@ async function runAnalysis(kind) {
       const answer = await response.json();
       reviewer = answer.reviewer || null;
       if (!publisher && config.installation === "self-hosted" && config.history?.enabled === true) {
-        if (typeof answer.saveReceipt === "string" || (config.history.mode === "standalone" && input.source)) {
+        if (typeof answer.saveReceipt === "string" || (config.history.mode === "standalone" && reportingRecords(input).length)) {
           privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
         }
       }
@@ -697,8 +702,15 @@ async function runAnalysis(kind) {
       $("record-scope").textContent = scope.join(" ");
     }
     const conditions = prior ? changedReviewConditions(prior, {reviewer, input}) : null;
+    const reviewedSnapshot = structuredClone(review);
+    const keptPassages = keptDraft?.text === input.draft && keptDraft.edition === edition ? keptDraft.passages : [];
     pendingRevision = null;
     showArticle(el.result,review,el.content,(decision)=>{
+      if (decision?.keptPassages) keptDraft = {text:el.content.value, edition, passages:decision.keptPassages};
+      if (decision?.decisionOnly) {
+        if (pendingRevision) pendingRevision.keptPassages = decision.keptPassages;
+        return;
+      }
       updateDraftCount();
       if (decision?.restored) {
         pendingRevision = null;
@@ -710,18 +722,22 @@ async function runAnalysis(kind) {
         return;
       }
       if (decision?.fromPlan) {
-        pendingRevision = decision.change ? {input, reading: review, reviewer, edition, change: decision.change, revised: decision.revised} : null;
+        pendingRevision = decision.change ? {
+          input, reading:reviewedSnapshot, reviewer, edition, change:decision.change,
+          changes:decision.changes, revised:decision.revised, keptPassages:decision.keptPassages,
+        } : null;
         sourcedReading = null;
         $("reading-record").hidden = true;
       } else {
         pendingRevision = null;
       }
-      el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
+      el.summary.textContent = "Your edits are in the draft. The scores describe the version you submitted.";
       $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
       setStatus("Edit saved to your draft.");
     }, {
       previous: conditions?.length === 0 ? prior.reading : null,
-      revision: prior ? {change: prior.change, conditions, restore: () => restoreEarlierRevision(prior)} : null,
+      revision: prior ? {change:prior.change, changes:prior.changes, conditions, restore:() => restoreEarlierRevision(prior)} : null,
+      keptPassages,
       reviewAgain: () => runAnalysis("writing"),
     });
     if (!publisher) el.result.append(reporterFeedback(rubricVersion,sponsor));
@@ -740,7 +756,8 @@ async function runAnalysis(kind) {
     }
     compare.textContent = "Compare a revision";
     compare.hidden = Boolean(publisher);
-    compare.onclick = publisher ? null : () => sendToComparison({...input,draftId:comparisonDraftId},review,reviewer)
+    compare.onclick = publisher ? null : () => sendToComparison({...input,draftId:comparisonDraftId},reviewedSnapshot,reviewer,
+      pendingRevision?.revised)
       .catch(error=>setStatus(error.message,true));
     setStatus("");
     focusArticleReview();
@@ -776,7 +793,7 @@ async function runAnalysis(kind) {
       el.resultSection.hidden = false;
       el.resultHeading.textContent = "Your review couldn’t finish";
       el.summary.textContent = notice + " Your draft is still in this tab.";
-      if(prior) el.result.append(revisionComparison(prior.change,[],null,null,()=>restoreEarlierRevision(prior)));
+      if (prior) el.result.append(revisionComparison(prior.changes ?? [prior.change], [], null, null, () => restoreEarlierRevision(prior)));
       el.retryButton.hidden = tier === "hosted" &&
         ["daily_allowance_exhausted","sponsor_funding_paused"].includes(error.code);
       el.resultHeading.focus();

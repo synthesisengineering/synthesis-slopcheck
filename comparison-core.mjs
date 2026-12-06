@@ -1,5 +1,6 @@
 import {axes, ratings} from "./article-review.mjs";
 import {checkedCoverage} from "./article-coverage.mjs";
+import {checkedReporting,reportingInput} from "./reporting-sources.mjs";
 import {pointValue, storyAverage} from "./article-edits.mjs";
 import {paragraphs} from "./writer-review.mjs";
 
@@ -20,10 +21,8 @@ export function portableDraft(input, review) {
   if (input.excerpt === true) article.excerpt = true;
   if (input.coverage) article.coverage = checkedCoverage(input.coverage);
   if (input.assignment) article.assignment = input.assignment;
-  if (input.source) {
-    if (typeof input.source.name !== "string" || typeof input.source.text !== "string") throw new Error("The source needs a name and text.");
-    article.source = {name:input.source.name, text:input.source.text};
-  }
+  const sources = checkedReporting(input);
+  if (sources.length) Object.assign(article,reportingInput(sources));
   if (!review) return {format:portableFormat,input:article,review:null};
   const lines = paragraphs(article.draft);
   if (review.schemaVersion !== "1.0" || !Array.isArray(review.profile) || review.profile.length !== axes.length ||
@@ -39,8 +38,11 @@ export function portableDraft(input, review) {
   if (review.editing && review.editing.mean !== storyAverage(review.profile)) throw new Error("The story score disagrees with the five dimensions.");
   for (const claim of review.factCheck.claims) {
     if (!passageMatches(article.draft,claim,lines)) throw new Error("A fact-check passage does not match this draft.");
-    if (claim.evidence && (!article.source || !passageMatches(article.source.text,claim.evidence,paragraphs(article.source.text))))
-      throw new Error("A source quotation does not match the supplied reporting record.");
+    if (claim.evidence) {
+      const source = sources.find(record => record.name === claim.evidence.name);
+      if (!source || !passageMatches(source.text,claim.evidence,paragraphs(source.text)))
+        throw new Error("A source quotation does not match the supplied reporting record.");
+    }
   }
   return {format:portableFormat,input:article,review};
 }

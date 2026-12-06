@@ -28,18 +28,22 @@ async function normalize(input,reading,reviewer) {
   const raw={draftId:input.draftId || crypto.randomUUID(), draft:input.draft,genre:input.genre||"Auto"};
   if(input.excerpt)raw.excerpt=true;
   if(input.coverage)raw.coverage=input.coverage;
-  if(input.source)raw.source=input.source;if(input.assignment)raw.assignment=input.assignment;
+  if(input.source)raw.source=input.source;
+  if(input.sources)raw.sources=input.sources;
+  if(input.assignment)raw.assignment=input.assignment;
   const identity=reviewer?.model&&reviewer?.provider?reviewer:{provider:"unknown",model:"Reviewer not recorded",settings:{}};
   const review=reading.schemaVersion?reading:await serializeReview(raw,reading,identity);
   return checkedPacket(portableDraft(raw,review));
 }
-export async function sendToComparison(input,reading,reviewer) {
-  if(returnTarget && !returnTarget.opener.closed){
+export async function sendToComparison(input,reading,reviewer,revised) {
+  const paired = typeof revised === "string" && revised !== input.draft;
+  if(!paired && returnTarget && !returnTarget.opener.closed){
     const packet=await normalize(input,reading,reviewer);
     returnTarget.opener.postMessage({type:type("return-review"),request:returnTarget.request,packet},origin);
     returnTarget.opener.focus();return;
   }
-  const existing=!!(comparison&&!comparison.closed);
+  // A pair opens an empty comparison and leaves any other drafts the writer has open intact.
+  const existing=!paired && !!(comparison&&!comparison.closed);
   if(!existing)comparison=window.open(new URL("compare.html#receive",location.href),"_blank");
   if(!comparison)throw new Error("Allow SlopCheck to open the comparison in another tab.");
   const target=comparison;
@@ -54,7 +58,10 @@ export async function sendToComparison(input,reading,reviewer) {
   });
   try{
     const [packet]=await Promise.all([normalize(input,reading,reviewer),ready]);
-    target.postMessage({type:type("add-review"),packet},origin);
+    if (paired) {
+      const revision = portableDraft({...packet.input, draftId:crypto.randomUUID(), draft:revised}, null);
+      target.postMessage({type:type("add-pair"), earlier:packet, revision},origin);
+    } else target.postMessage({type:type("add-review"),packet},origin);
     target.focus();
   } finally {clearTimeout(timer);window.removeEventListener("message",listener);}
 }
@@ -70,6 +77,11 @@ export function connectComparison(onPacket,onFailure) {
     if(event.source===opener&&opener){
       if(message?.type===type("ping"))opener.postMessage({type:type("ready")},origin);
       if(message?.type===type("add-review"))accept(message.packet,null);
+      if(message?.type===type("add-pair")) {
+        Promise.all([checkedPacket(message.earlier), checkedPacket(message.revision)])
+          .then(async ([earlier, revision]) => { await onPacket(earlier,null); await onPacket(revision,null); })
+          .catch(error => onFailure(error.message));
+      }
     }
     const item=pending.get(event.source);
     if(!item)return;

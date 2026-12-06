@@ -1,5 +1,6 @@
 import {createHash} from "node:crypto";
 import {axes,reviewerAssignment} from "../article-review.mjs";
+import {reportingRecords} from "../reporting-sources.mjs";
 import {pointCounts,pointScorecard,recordPointPair} from "./point-scores.mjs";
 
 const digest = (...parts) => createHash("sha256").update(JSON.stringify(parts)).digest("hex");
@@ -47,7 +48,8 @@ export function makeBlindStudy(rows,seed,runId) {
       })),scorecard:pointScorecard(row.review.profile),factCheck:row.review.factCheck}:null});
     }
     const exemplar=entries[0];
-    cases.push({id,assignment:exemplar.assignment??"",genre:exemplar.genre??"Auto",source:exemplar.source??null,
+    cases.push({id,assignment:exemplar.assignment??"",genre:exemplar.genre??"Auto",
+      ...(exemplar.sources ? {sources:exemplar.sources} : {source:exemplar.source??null}),
       ...(exemplar.excerpt?{excerpt:true}:{}),drafts});
     key.cases.push({id,caseId,drafts:draftKeys});
   }
@@ -64,7 +66,7 @@ export function editorBallot(study) {
     cases:study.cases.map(c=>({
       id:c.id,assignment:reviewerAssignment(c.assignment)??"",genre:c.genre,
       ...(c.excerpt?{excerpt:true}:{}),
-      source:c.source?{text:c.source.text}:null,
+      ...(c.sources ? {sources:c.sources.map(record => ({text:record.text}))} : {source:c.source?{text:c.source.text}:null}),
       drafts:c.drafts.map(({label,draft})=>({label,draft}))
     }))
   };
@@ -86,7 +88,7 @@ function ballotsFor(study,ballot) {
       if(!["unassessed","sound","concern","insufficient record"].includes(verdict))
         throw new Error("The editor file contains an unknown source judgment.");
       if(d.factQuote && !source.draft.includes(d.factQuote)) throw new Error("An editor's factual claim could not be found in the draft.");
-      if(d.sourceQuote && !c.source?.text.includes(d.sourceQuote)) throw new Error("An editor's supporting passage could not be found in the source.");
+      if(d.sourceQuote && !reportingRecords(c).some(record => record.text.includes(d.sourceQuote))) throw new Error("An editor's supporting passage could not be found in the source.");
       for(const axis of axes){
         const human=d.ratings?.[axis.id]??null;
         if(human!==null && !(Number.isInteger(human)&&human>=1&&human<=5)) throw new Error("An editor rating is outside the five-level scale.");

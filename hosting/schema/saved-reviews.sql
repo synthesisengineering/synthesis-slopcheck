@@ -52,6 +52,16 @@ CREATE TABLE IF NOT EXISTS standalone_saved_reviews (
 );
 CREATE INDEX IF NOT EXISTS standalone_saved_reviews_expiry ON standalone_saved_reviews (expires_at);
 CREATE INDEX IF NOT EXISTS standalone_saved_reviews_owner ON standalone_saved_reviews (scope,owner_subject,saved_at DESC,id DESC);
+-- New and existing standalone installations both enforce source-free storage.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint
+    WHERE conrelid='standalone_saved_reviews'::regclass AND conname='standalone_no_reporting_records') THEN
+    ALTER TABLE standalone_saved_reviews ADD CONSTRAINT standalone_no_reporting_records
+      CHECK (NOT (input ? 'sources'));
+  END IF;
+END;
+$$;
 CREATE TABLE IF NOT EXISTS standalone_saved_review_receipts (
   scope text NOT NULL,
   id uuid NOT NULL,

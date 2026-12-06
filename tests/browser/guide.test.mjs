@@ -232,8 +232,9 @@ test("a reporter can share one finding and their own comment without sending the
   assert.ok(await fact.getByLabel("Selected note to copy").evaluate(field => field === document.activeElement &&
     field.selectionStart === 0 && field.selectionEnd === field.value.length));
   assert.deepEqual(submissions,[["POST",url+"/api/review"]]);
-  await first.getByRole("button",{name:"Use this wording"}).click();
-  assert.equal(await page.locator(".finding-note:visible").count(),0);
+  await first.getByRole("button",{name:"Use",exact:true}).click();
+  assert.ok(await desk.locator(".review-change").isVisible());
+  assert.ok(await desk.getByRole("button",{name:"Undo this change"}).isVisible());
 });
 
 async function openSite(t, env={}, engine=chromium) {
@@ -252,12 +253,142 @@ async function openSite(t, env={}, engine=chromium) {
   return {browser, url: "http://127.0.0.1:" + port};
 }
 
+test("a reporter can see the real submit and worked example on the first editor screen", async t => {
+  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
+  const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
+  t.after(() => page.close());
+  await page.goto(url);
+  const heading = page.getByRole("heading",{name:"Your draft",exact:true});
+  await heading.waitFor();
+  await page.waitForFunction(() => !document.getElementById("allowance-summary").textContent.includes("Checking"));
+  const bounds = await page.evaluate(() => {
+    const view = window.visualViewport;
+    const rect = id => {
+      const box = document.getElementById(id).getBoundingClientRect();
+      return {top:box.top, bottom:box.bottom};
+    };
+    return {height:view?.height ?? window.innerHeight,submit:rect("analyze-button"),example:rect("example-button")};
+  });
+  for (const control of [bounds.submit,bounds.example]) {
+    assert.ok(control.top >= 0 && control.bottom <= bounds.height,JSON.stringify(bounds));
+  }
+  assert.ok(await page.getByRole("link",{name:"Add reporting",exact:true}).isVisible());
+  const assignment = page.getByLabel("Audience and publication (optional)");
+  assert.ok(await assignment.isVisible());
+  assert.equal(await assignment.evaluate(field=>field.closest("details")),null);
+});
+
+test("a reporter can file the full library story after two edits, a Keep and an independent Undo", async t => {
+  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const {browser, url} = await openSite(t, {}, phone ? webkit : chromium);
+  const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
+  t.after(() => page.close());
+  page.setDefaultTimeout(8000);
+  const activate = button => phone ? button.tap() : button.press("Enter");
+  const actions = (area, name) => area.getByRole("button", {name, exact:true});
+  const {draft, source} = libraryTrial.input;
+  const [log, notice] = source.text.split("\n\n");
+  const sources = [{name:"Branch gate log",text:log}, {name:"Library board trial notice",text:notice}];
+  const [lead, dinner] = libraryTrial.reply.plan;
+  const ending = libraryTrial.reply.profile.find(row => row.id === "engagement").quote;
+  const adaptation = "Someone who came back after dinner went through the gate twice.";
+  const reply = structuredClone(libraryTrial.reply);
+  for (const fact of reply.facts) {
+    if (!fact.evidence) continue;
+    const record = sources.find(record => record.text.includes(fact.evidence.quote));
+    fact.evidence = {...fact.evidence, name:record.name, paragraph:1};
+  }
+  const requests = [];
+  await page.route("**/api/review", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({json:{text:JSON.stringify(reply), reviewer:{provider:"test",model:"library"}}});
+  });
+  await page.goto(url);
+  const field = page.getByRole("textbox",{name:"Your draft",exact:true});
+  await field.fill(draft);
+  await page.getByLabel("Name of the record",{exact:true}).fill(sources[0].name);
+  await page.getByLabel("Passage from the record",{exact:true}).fill(log);
+  await activate(actions(page, "Add another reporting record"));
+  await page.getByLabel("Name of record 2",{exact:true}).fill(sources[1].name);
+  await page.getByLabel("Passage from record 2",{exact:true}).fill(notice);
+  await field.focus();
+  const start = draft.indexOf(lead.quote);
+  await field.evaluate((node,[start,end]) => node.setSelectionRange(start,end), [start,start+lead.quote.length]);
+  await activate(page.getByRole("link",{name:"Review a draft",exact:true}));
+  assert.ok(await field.evaluate(node => document.activeElement === node));
+  assert.deepEqual(await field.evaluate(node => [node.selectionStart,node.selectionEnd]), [start,start+lead.quote.length]);
+  assert.equal(await field.inputValue(),draft);
+  assert.match(await page.locator("#char-count").innerText(),/553 words.*9 paragraphs/);
+  assert.equal(requests.length,0);
+  await activate(actions(page,"Review my draft"));
+  const desk = page.getByRole("region",{name:"Your editing plan"});
+  await desk.waitFor();
+  assert.deepEqual(requests.map(request => request.sources), [sources]);
+  const change = desk.locator(".review-change"), keep = desk.locator(".review-keep");
+  assert.ok((await keep.innerText()).includes(ending));
+  const second = desk.locator(".draft-edits > li").filter({hasText:dinner.direction});
+  for (const passage of [change, keep, second]) {
+    for (const label of ["Use","Adapt","Keep"]) assert.ok(await actions(passage,label).isVisible(),label);
+  }
+  const ledger = page.getByRole("region",{name:"Your editing decisions"});
+  await activate(actions(keep,"Keep"));
+  await activate(actions(change,"Use"));
+  await activate(actions(second,"Adapt"));
+  await second.getByLabel("Your version").fill(adaptation);
+  await activate(actions(second,"Use my version"));
+  assert.equal(await field.inputValue(),draft.replace(lead.quote,lead.replacement).replace(dinner.quote,adaptation));
+  assert.equal(await actions(keep,"Keep").getAttribute("aria-pressed"),"true");
+  await activate(actions(ledger,"Undo edit in paragraph 2"));
+  const revised = draft.replace(dinner.quote,adaptation);
+  assert.equal(await field.inputValue(),revised);
+  assert.equal(await actions(keep,"Keep").getAttribute("aria-pressed"),"true");
+  assert.ok((await ledger.innerText()).includes(ending));
+  assert.equal(await actions(ledger,"Undo edit in paragraph 5").count(),1);
+  assert.ok(await page.locator(".review-version").isVisible());
+  assert.ok(await desk.locator(".review-check").isVisible());
+  assert.equal(await page.getByLabel("Passage from the record",{exact:true}).inputValue(),log);
+  assert.equal(await page.getByLabel("Passage from record 2",{exact:true}).inputValue(),notice);
+  assert.equal(await page.getByLabel("Name of the record",{exact:true}).inputValue(),sources[0].name);
+  assert.equal(await page.getByLabel("Name of record 2",{exact:true}).inputValue(),sources[1].name);
+
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    const device = phone ? "phone" : "desktop";
+    await ledger.scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"decisions-"+device+".png")});
+    await change.scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"passages-"+device+".png")});
+  }
+  // The manual copy path is deterministic in both engines and exposes the exact outgoing text.
+  await page.evaluate(() => Object.defineProperty(navigator,"clipboard",{configurable:true,value:undefined}));
+  await activate(actions(ledger,"Copy revised story"));
+  assert.equal(await ledger.getByLabel("Copy revised story manually").inputValue(),revised);
+  await activate(ledger.locator(".selected-handoff summary"));
+  const chosen = ledger.getByRole("checkbox",{name:/Kept in paragraph 9/});
+  await chosen.check();
+  await activate(actions(ledger,"Copy selected notes"));
+  const handoff = await ledger.getByLabel("Copy selected notes manually").inputValue();
+  assert.ok(handoff.includes(ending));
+  for (const excluded of [lead.quote, adaptation, log, notice]) assert.ok(!handoff.includes(excluded));
+  const popup = page.waitForEvent("popup");
+  await activate(actions(page,"Compare the reviewed draft with a revision"));
+  const comparison = await popup;
+  await comparison.waitForFunction(text => [...document.querySelectorAll("#versions textarea")]
+    .some(field => field.value === text),revised,{timeout:8000});
+  assert.deepEqual(await comparison.locator("#versions textarea").evaluateAll(fields => fields.map(field=>field.value)),[draft,revised]);
+  assert.equal(await comparison.getByText(/Review attached/).count(),1);
+  await comparison.close();
+  assert.equal(requests.length,1);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
 test("a phone tap shows both surrounding sentences without scrolling", async t => {
   const engine = process.env.SLOPCHECK_TEST_BROWSER === "webkit" ? webkit : chromium;
   const {browser, url} = await openSite(t, {}, engine);
   const page = await browser.newPage(devices["iPhone 13"]);
   await page.goto(url + "/article-example.html");
-  const move = page.getByRole("button", {name:"Try this move", exact:true});
+  const move = page.locator(".draft-edits > li").filter({hasText:"Move before paragraph"}).getByRole("button",{name:"Use",exact:true});
   await move.waitFor();
   const draft = page.getByLabel("Practice draft");
   const original = await draft.inputValue();
@@ -544,7 +675,7 @@ test("clarity opens the missing reference without opening the source decision", 
   assert.match(await card.innerText(),/when to file/);
   assert.match(await card.innerText(),/2–3 p.m./);
   assert.equal(await facts.getAttribute("open"),null);
-  await card.getByRole("button",{name:"Keep as written",exact:true}).click();
+  await card.getByRole("button",{name:"Keep",exact:true}).click();
   assert.equal(await facts.getAttribute("open"),null);
   await facts.locator("summary").first().click();
   assert.match(await facts.innerText(),/source match/i);
@@ -698,19 +829,20 @@ test("the editor's full-article example opens a usable offline reading without r
   const unsupported = page.locator(".fact-link").filter({hasText:"twice as many people"});
   await unsupported.click();
   const card = page.locator(".writing-note:visible");
-  await card.getByRole("button",{name:"Keep as written"}).click();
+  await card.getByRole("button",{name:"Keep",exact:true}).click();
   assert.match(await unsupported.innerText(), /Insufficient evidence/);
-  await card.getByRole("button",{name:"Edit passage"}).click();
-  await card.getByRole("textbox").fill("coincided with twice as many gate entries");
-  await card.getByRole("button",{name:"Save edit to draft"}).click();
+  await card.getByRole("button",{name:"Adapt",exact:true}).click();
+  await card.getByLabel("Your version").fill("coincided with twice as many gate entries");
+  await card.getByRole("button",{name:"Use my version",exact:true}).click();
   assert.match(await page.getByLabel("Practice draft").inputValue(), /coincided with twice as many gate entries/);
-  assert.equal(await page.locator(".structure-note").count(),0);
-  assert.equal(await page.locator(".quality-row").count(),0);
+  assert.equal(await page.locator(".structure-note").count(),1);
+  assert.equal(await page.locator(".quality-row").count(),5);
+  assert.ok(await page.locator(".review-version").isVisible());
   await page.getByRole("button",{name:"Restart practice review"}).click();
   await page.getByText("Original draft and review restored.",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Practice draft").inputValue(), libraryStory.input.draft);
   assert.equal(await page.locator(".quality-row").count(),5);
-  await page.getByRole("button",{name:"Try this move"}).click();
+  await page.locator(".draft-edits > li").filter({hasText:"Move before paragraph"}).getByRole("button",{name:"Use",exact:true}).click();
   const placement=page.getByRole("group",{name:"Paragraph in its new position"});
   assert.ok(await placement.isVisible());
   assert.equal(await placement.locator("q").last().textContent(),"The man at the scanner had come straight from work.");
@@ -739,7 +871,7 @@ test("a writer can inspect the selected criterion and challenge a reading while 
     assert.equal(await guide.locator("#"+id+" h3").innerText(),label);
     await guide.close();
   }
-  await evidence.getByRole("button",{name:"Keep this wording"}).click();
+  await evidence.getByRole("button",{name:"Keep",exact:true}).click();
   assert.equal(await page.getByLabel("Practice draft").inputValue(),original);
   await page.goto(url+"/faq.html#challenge-reading");
   const answer = page.locator('[aria-labelledby="challenge-reading"]');
@@ -754,11 +886,11 @@ test("a writer can keep a chart passage or edit its exact words without confirmi
   const evidence = page.getByRole("region",{name:"Passage behind the rating"});
   const factStatus = page.locator(".fact-panel > summary");
   const before = await factStatus.innerText();
-  assert.equal(await evidence.getByRole("button",{name:"Keep this wording"}).count(),1);
-  await evidence.getByRole("button",{name:"Keep this wording"}).click();
+  assert.equal(await evidence.getByRole("button",{name:"Keep",exact:true}).count(),1);
+  await evidence.getByRole("button",{name:"Keep",exact:true}).click();
   await page.getByRole("button",{name:"Engagement Standout (94/100)"}).click();
   await page.getByRole("button",{name:"Clarity Developing (48/100)"}).click();
-  assert.equal(await evidence.getByRole("button",{name:"Wording kept"}).getAttribute("aria-pressed"),"true");
+  assert.equal(await evidence.getByRole("button",{name:"Keep",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await factStatus.innerText(),before);
   await evidence.getByRole("button",{name:"Edit in draft"}).click();
   const draft = page.getByLabel("Practice draft");
@@ -769,7 +901,7 @@ test("a writer can keep a chart passage or edit its exact words without confirmi
   await page.getByRole("button",{name:"Restart practice review"}).click();
   await page.getByText("Original draft and review restored.",{exact:true}).waitFor();
   assert.equal(await draft.inputValue(),libraryStory.input.draft);
-  assert.ok(await evidence.getByRole("button",{name:"Keep this wording"}).isVisible());
+  assert.ok(await evidence.getByRole("button",{name:"Keep",exact:true}).isVisible());
 });
 
 test("a reporter's own complete story reaches sponsored review, with genre, record and ending intact", async t => {
@@ -910,7 +1042,7 @@ test("a reporter can learn, rehearse a review and return to an untouched draft",
   await advice.click();
   const card = page.locator(".writing-note:visible");
   assert.deepEqual(await card.locator("mark").allTextContents(), ["Leave ten minutes earlier than usual.", "Allow ten extra minutes on foot."]);
-  await card.getByRole("button", {name:"Keep as written"}).click();
+  await card.getByRole("button", {name:"Keep",exact:true}).click();
   assert.match(await advice.innerText(), /Advice kept/);
   const hours = page.locator(".fact-link").filter({hasText:"Between 7 a.m. and noon"});
   await hours.click();
@@ -922,9 +1054,9 @@ test("a reporter can learn, rehearse a review and return to an untouched draft",
   assert.match(await route.innerText(), /Insufficient evidence/);
   assert.match(await hours.innerText(), /Supported/);
   await advice.click();
-  await card.getByRole("button", {name:"Edit passage"}).click();
-  await card.getByRole("textbox").fill("Allow ten extra minutes on foot.");
-  await card.getByRole("button", {name:"Save edit to draft"}).click();
+  await card.getByRole("button", {name:"Adapt",exact:true}).click();
+  await card.getByLabel("Your version").fill("Allow ten extra minutes on foot.");
+  await card.getByRole("button", {name:"Use my version",exact:true}).click();
   assert.match(await draft.inputValue(), /Allow ten extra minutes on foot\.$/);
   await page.getByRole("button", {name:"Restart practice review"}).click();
   assert.equal(await draft.inputValue(), guide.input.draft);
@@ -988,9 +1120,9 @@ test("a journalist can inspect all five ratings and both outstanding claims afte
     const claim = facts.getByRole("button", { name: fact.quote + " Needs checking" });
     await claim.click();
     assert.equal(await page.locator(".writing-note:visible mark").first().innerText(), fact.quote);
-    assert.ok(await page.getByRole("button", { name: "Keep as written" }).isVisible());
+    assert.ok(await page.locator(".writing-note:visible").getByRole("button",{name:"Keep",exact:true}).isVisible());
   }
-  await page.getByRole("button", { name: "Keep as written" }).click();
+  await page.locator(".writing-note:visible").getByRole("button",{name:"Keep",exact:true}).click();
   assert.match(await factSummary.innerText(), /2 claims to check/);
   assert.equal(calls, 1);
   assert.equal(await draft.inputValue(), guide.input.draft);
@@ -1022,7 +1154,8 @@ test("a journalist can verify the hours and route independently and compare the 
   const variants = JSON.parse(await readFile(new URL("../footbridge-facts.json", import.meta.url), "utf8"));
   let facts;
   const {page, draft, submit} = await openGuide(t, () => ({...guide.reply,facts}));
-  for (facts of variants) {
+  for (const [index, variant] of variants.entries()) {
+    facts = variant;
     const received = page.waitForResponse(r => r.url().endsWith("/api/review") && r.request().method() === "POST");
     await submit.click();
     await received;
@@ -1047,9 +1180,16 @@ test("a journalist can verify the hours and route independently and compare the 
     const advice = check("Leave ten minutes earlier than usual.");
     await advice.click();
     assert.deepEqual(await card.locator("mark").allTextContents(), ["Leave ten minutes earlier than usual.", "Allow ten extra minutes on foot."]);
-    assert.ok(await card.getByRole("button",{name:"Edit passage"}).isVisible());
-    await card.getByRole("button",{name:"Keep as written"}).click();
+    assert.ok(await card.getByRole("button",{name:"Adapt",exact:true}).isVisible());
+    const keepAdvice = card.getByRole("button", {name:"Keep", exact:true});
+    if (index === 0) {
+      assert.equal(await keepAdvice.getAttribute("aria-pressed"), "false");
+      await keepAdvice.click();
+    }
+    assert.equal(await keepAdvice.getAttribute("aria-pressed"), "true");
     assert.match(await advice.innerText(), /Advice kept/);
+    assert.match(await time.innerText(), /Supported/);
+    assert.match(await route.innerText(), /Insufficient evidence/);
     assert.equal(await draft.inputValue(), guide.input.draft);
     assert.equal(await page.locator(".quality-row").count(),5);
   }
@@ -1602,14 +1742,14 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     const originalBox=await desk.locator(".review-change blockquote").boundingBox();
     assert.ok(originalBox.y>=-1 && originalBox.y+originalBox.height<=viewport.height,JSON.stringify({viewport,originalBox}));
     if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"editor-"+viewport.width+".png")});
-    await first.getByRole("button",{name:"Keep my draft"}).click();
+    await first.getByRole("button",{name:"Keep",exact:true}).click();
     assert.equal(await field.inputValue(),draft);
-    await first.getByRole("button",{name:"Use this wording"}).click();
+    await first.getByRole("button",{name:"Use",exact:true}).click();
     assert.ok((await field.inputValue()).includes(libraryTrial.reply.plan[0].replacement));
     await page.getByRole("button",{name:"Undo this change"}).click();
     assert.equal(await field.inputValue(),draft);
     const move=desk.locator(".draft-edits > li").last();
-    await move.getByRole("button",{name:"Try this move"}).click();
+    await move.getByRole("button",{name:"Use",exact:true}).click();
     const revisedParagraphs=(await field.inputValue()).split(/\n\s*\n/);
     assert.equal(revisedParagraphs[2],draft.split(/\n\s*\n/)[4]);
     const placement=page.getByRole("group",{name:"Paragraph in its new position"});
@@ -1630,7 +1770,7 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     });
     await page.getByRole("button",{name:"Undo this change"}).click();
     assert.equal(await field.inputValue(),draft);
-    await first.getByText("Try my own wording").click();
+    await first.getByRole("button",{name:"Adapt",exact:true}).click();
     await first.getByLabel("Your version").fill("The gate counted entries, including repeat visits.");
     await first.getByRole("button",{name:"Use my version"}).click();
     assert.equal(requests.length,1);
@@ -1676,7 +1816,7 @@ test("the full library revision shows the actual repair with flat scores and req
     await page.getByLabel("Passage from the record").fill(source.text);
     await page.getByRole("button",{name:"Review my draft",exact:true}).click();
     const first=page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})});
-    await first.getByRole("button",{name:"Use this wording"}).click();
+    await first.getByRole("button",{name:"Use",exact:true}).click();
     const revised=draft.replace(edit.quote,edit.replacement);
     assert.equal(await field.inputValue(),revised);
     await page.getByRole("button",{name:"Review this revision"}).click();
@@ -1724,7 +1864,7 @@ test("revision retry preserves the text pair, while changed reporting withholds 
   await field.fill(draft);await page.getByLabel("Name of the record").fill(source.name);
   await page.getByLabel("Passage from the record").fill(source.text);
   await page.getByRole("button",{name:"Review my draft",exact:true}).click();
-  await page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})}).getByRole("button",{name:"Use this wording"}).click();
+  await page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})}).getByRole("button",{name:"Use",exact:true}).click();
   await page.getByRole("button",{name:"Review this revision"}).click();
   const change=page.getByRole("region",{name:"Your revision comparison"});
   await change.getByText(/revised review did not finish/).waitFor();
@@ -1760,7 +1900,7 @@ test("a funding pause before a revision preserves both wordings without sending 
   const field=page.getByRole("textbox",{name:"Your draft",exact:true});
   await field.fill(draft);
   await page.getByRole("button",{name:"Review my draft",exact:true}).click();
-  await page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})}).getByRole("button",{name:"Use this wording"}).click();
+  await page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})}).getByRole("button",{name:"Use",exact:true}).click();
   paused=true;
   await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
   await page.locator("#review-availability").getByText("Sponsored reviews are paused.",{exact:true}).waitFor();
@@ -1796,7 +1936,7 @@ test("a reporter retries a paragraph move, compares the available dimensions and
   await input.fill(draft);await page.getByLabel("Name of the record").fill(source.name);
   await page.getByLabel("Passage from the record").fill(source.text);
   await page.getByRole("button",{name:"Review my draft",exact:true}).click();
-  await page.getByRole("button",{name:"Try this move"}).click();
+  await page.locator(".draft-edits > li").filter({hasText:"Move before paragraph"}).getByRole("button",{name:"Use",exact:true}).click();
   const moved=await input.inputValue();
   await page.getByRole("button",{name:"Review this revision"}).click();
   const change=page.getByRole("region",{name:"Your revision comparison"});
@@ -2132,7 +2272,7 @@ test("a reporter can revise the library lead within its authorized publisher edi
   await page.getByLabel("Passage from the record").fill(source.text);
   await page.getByRole("button",{name:"Review my draft",exact:true}).click();
   const initialEdit=page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})});
-  await initialEdit.getByRole("button",{name:"Use this wording"}).click();
+  await initialEdit.getByRole("button",{name:"Use",exact:true}).click();
   await page.getByRole("button",{name:"Review this revision"}).click();
   const comparison=page.getByRole("region",{name:"Your revision comparison"});
   await comparison.getByText(/All five scores stayed the same/u).waitFor();

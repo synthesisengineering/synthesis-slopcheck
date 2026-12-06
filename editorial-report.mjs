@@ -46,7 +46,7 @@ function reportSections(review) {
     add("blockquote", fact.quote);
     add("p", fact.reportingQuestion || fact.proposal?.reason || fact.reason);
     if (fact.evidence) {
-      add("p", "From the reporting record");
+      add("p", "From the reporting record · " + fact.evidence.name + " · Paragraph " + fact.evidence.paragraph);
       add("blockquote", fact.evidence.quote);
     }
   }
