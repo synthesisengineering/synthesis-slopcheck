@@ -76,6 +76,14 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm test
       - run: npx --no-install wrangler deploy --dry-run --outdir /tmp/email-worker-bundle
+      - name: Compile the public editor with the repository's locked compiler
+        working-directory: .
+        env:
+          SLOPCHECK_REVIEW_DATABASE_ID: 00000000-0000-4000-8000-000000000100
+          SLOPCHECK_SITE_KEY: fixture-site-key
+          SLOPCHECK_DAILY_LIMIT: '5'
+          WRANGLER_SEND_METRICS: 'false'
+        run: bash scripts/build-pages.sh "$RUNNER_TEMP/slopcheck-pages"
 
   usage-database:
     runs-on: ubuntu-latest

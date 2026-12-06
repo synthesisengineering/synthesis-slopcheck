@@ -1,12 +1,13 @@
 #!/bin/bash
 set -euo pipefail
+if [[ $# -ne 0 ]]; then
+  echo "Usage: bash scripts/publish-site.sh" >&2
+  echo "For a local build, run bash scripts/build-pages.sh EMPTY_OUTPUT_DIRECTORY." >&2
+  exit 2
+fi
 SITE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$SITE_ROOT"
-bash build.sh cloudflare
-WRANGLER="$(command -v wrangler || true)"
-if [[ -z "$WRANGLER" ]]; then WRANGLER="$SITE_ROOT/workers/email-in/node_modules/.bin/wrangler"; fi
-if [[ ! -x "$WRANGLER" ]]; then echo "Install the repository's Wrangler development dependency." >&2; exit 1; fi
 stage="$(mktemp -d)"
-python3 scripts/prepare_pages.py "$stage"
+bash scripts/build-pages.sh "$stage"
 cd "$stage"
-"$WRANGLER" pages deploy public --project-name=slopcheck --branch=main
+"$SITE_ROOT/workers/email-in/node_modules/.bin/wrangler" pages deploy public --project-name=slopcheck --branch=main
