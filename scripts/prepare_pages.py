@@ -1,5 +1,6 @@
 """Assemble a deployable Pages project with operator-owned, non-secret settings."""
 import argparse
+import hashlib
 import os
 import re
 import shutil
@@ -50,10 +51,16 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
     (public / "provenance-policy.json").write_text('{"schema":"slopcheck.provenance-policy/1","available":{}}\n')
     if installation_config:
         subprocess.run(["node", str(ROOT / "scripts/brand-pages.mjs"), str(installation_config), str(public)], check=True)
+    # Give each stylesheet revision a new browser cache key on the first visit after an update.
+    styles = {css.name: hashlib.sha256(css.read_bytes()).hexdigest()[:16] for css in public.glob("*.css")}
     # Pages normally redirects HTML filenames to root-relative URLs. Serve the
     # canonical asset in place so a site mounted at /slopcheck/ retains its prefix.
     rewrites = []
     for page in sorted(public.glob("*.html")):
+        html = page.read_text(encoding="utf-8")
+        for name, version in styles.items():
+            html = html.replace(f'href="{name}"', f'href="{name}?v={version}"')
+        page.write_text(html, encoding="utf-8")
         target = "/" if page.name == "index.html" else "/" + page.stem
         rewrites.append(f"/{page.name} {target} 200")
     (public / "_redirects").write_text("\n".join(rewrites) + "\n")

@@ -1,4 +1,5 @@
 """Check the informational site's links against what both installations ship."""
+import hashlib
 import shlex
 import json
 import re
@@ -33,6 +34,20 @@ class PageLinks(HTMLParser):
 
 
 class LearningSiteTest(unittest.TestCase):
+    def test_public_pages_request_stylesheets_by_their_content_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            prepare(out, "00000000-0000-0000-0000-000000000000", "2", "test")
+            public = out / "public"
+            for page in public.glob("*.html"):
+                links = [urlsplit(link) for link in PageLinks(page.read_text()).links]
+                styles = [link for link in links if link.path.endswith(".css")]
+                self.assertIn("learn.css", [link.path for link in styles], page.name)
+                for style in styles:
+                    with self.subTest(page=page.name, style=style.path):
+                        digest = hashlib.sha256((public / style.path).read_bytes()).hexdigest()
+                        self.assertEqual(style.query, "v=" + digest[:16])
+
     def test_public_evidence_page_has_a_local_declaration_and_no_verifier_or_probability(self):
         settings = ("00000000-0000-0000-0000-000000000000", "2", "test")
         with tempfile.TemporaryDirectory() as temp:
