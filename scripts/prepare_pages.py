@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,8 +19,6 @@ PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mj
 
 
 def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public", installation_config=None, involvement_profile=None):
-    if involvement_profile:
-        raise ValueError("The public package does not publish an origin estimate. Configure a validated reference on a private installation.")
     if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", database_id):
         raise ValueError("Set the public installation's SLOPCHECK_REVIEW_DATABASE_ID.")
     if not daily_limit.isascii() or not daily_limit.isdecimal() or not 0 < int(daily_limit) <= 2**53 - 1:
@@ -33,12 +32,21 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
             raise ValueError("Invalid model or provider setting.")
     if out.exists() and any(out.iterdir()):
         raise ValueError("Choose an empty output directory.")
+    reference = b"null\n"
+    if involvement_profile:
+        with tempfile.TemporaryDirectory() as temp:
+            exported = Path(temp) / "reference.json"
+            result = subprocess.run(["node", str(ROOT / "evaluation/build-involvement-reference.mjs"), "--export",
+                                     str(involvement_profile), str(exported)], capture_output=True)
+            if result.returncode:
+                raise ValueError("Supply a readable, validated aggregate drafting reference for this installation.")
+            reference = exported.read_bytes()
     public = out / "public"
     public.mkdir(parents=True)
     for name in PUBLIC:
         (public / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, public / name)
-    (public / "involvement-profile.json").write_text("null\n")
+    (public / "involvement-profile.json").write_bytes(reference)
     (public / "provenance-policy.json").write_text('{"schema":"slopcheck.provenance-policy/1","available":{}}\n')
     if installation_config:
         subprocess.run(["node", str(ROOT / "scripts/brand-pages.mjs"), str(installation_config), str(public)], check=True)
