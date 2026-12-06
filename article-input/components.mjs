@@ -47,10 +47,97 @@ function kindOf(el) {
   return null;
 }
 
+function cellSpan(cell, attribute, maximum) {
+  const digits = /^\s*\+?(\d+)/u.exec(cell.getAttribute(attribute) ?? "");
+  return digits ? Math.min(Number(digits[1]),maximum) : 1;
+}
+
+function cellRange(name,first,last) {
+  return first === last ? name+" "+first : name+"s "+first+"–"+last;
+}
+
+const peripheral = "nav,footer,form,[role=navigation],[role=banner],[role=contentinfo],[hidden],[inert],[aria-hidden=true],template,noscript";
+const promotionalMarker = /(?:^|\s)(?:ad|advert|advertisement|ad[-_](?:slot|unit|wrapper)|sponsored[-_](?:content|links)|related[-_](?:articles|stories)|newsletter[-_]signup|recirculation)(?:\s|$)/i;
+const promotionalLabel = /^(?:advertisements?|advertising|sponsored (?:links|content)|related (?:articles|stories)|newsletter sign[- ]?up|most (?:read|popular))$/i;
+
+function containingEditorialSidebar(table,root) {
+  if (table.matches('[role="presentation"],[role="none"]') || table.closest(peripheral)) return null;
+  let sidebar = null;
+  for (let el = table; el && el !== root; el = el.parentElement) {
+    if (/(?:display\s*:\s*none|visibility\s*:\s*(?:hidden|collapse))/i.test(el.getAttribute("style") || "")) return null;
+    if (promotionalMarker.test([el.id,el.getAttribute("class")].join(" ")) ||
+        promotionalLabel.test(compact(el.getAttribute("aria-label")))) return null;
+    if (el.tagName === "ASIDE") {
+      if (el.firstElementChild?.matches("header,h1,h2,h3,h4,h5,h6") &&
+          promotionalLabel.test(visibleText(el.firstElementChild))) return null;
+      sidebar = el;
+    }
+  }
+  return sidebar;
+}
+
+function isDataTable(table) {
+  if (table.matches('[role="table"],[aria-label],[aria-labelledby]') || table.querySelector("caption,th,thead,td[headers]")) return true;
+  if (table.querySelector("a,img,button,input,table")) return false;
+  const rows = [...table.querySelectorAll("tr")];
+  return rows.filter(row => [...row.children].filter(cell => cell.tagName === "TD" && visibleText(cell)).length >= 2).length >= 2;
+}
+
+// Readability discards an aside and all its descendants. Move only its data
+// tables into the article flow before both the inventory and the text read.
+export function retainSidebarTables(root) {
+  if (!root) return;
+  const bySidebar = new Map();
+  for (const table of root.querySelectorAll("aside table")) {
+    const sidebar = containingEditorialSidebar(table,root);
+    if (!sidebar || table.parentElement?.closest("table") || !isDataTable(table)) continue;
+    if (!bySidebar.has(sidebar)) bySidebar.set(sidebar,[]);
+    bySidebar.get(sidebar).push(table);
+  }
+  for (const [sidebar,tables] of bySidebar) sidebar.replaceWith(...tables);
+}
+
 export function tableRows(table) {
-  return [...table.querySelectorAll("tr")].filter(row => row.closest("table") === table && !row.closest(excluded))
-    .map(row => [...row.children].filter(cell => /^(TD|TH)$/.test(cell.tagName) && !cell.matches(excluded))
-      .map(visibleText).join(" | ")).filter(Boolean);
+  const rows = [...table.querySelectorAll("tr")].filter(row => row.closest("table") === table && !row.closest(excluded));
+  const lines = [];
+  let hasContent = false;
+  // Keep each cell's words once. Repeating a merged value in every slot can
+  // turn one count into several, and dropping its range moves a heading.
+  for (let first = 0; first < rows.length;) {
+    let end = first + 1;
+    while (end < rows.length && rows[end].parentElement === rows[first].parentElement) end++;
+    let carried = [];
+    for (let row = first; row < end; row++) {
+      carried = carried.filter(span => span.lastRow >= row);
+      const cells = [];
+      let column = 1, nextSpan = 0;
+      for (const cell of rows[row].children) {
+        if (!/^(TD|TH)$/.test(cell.tagName) || cell.matches(excluded)) continue;
+        while (nextSpan < carried.length && carried[nextSpan].firstColumn <= column) {
+          column = Math.max(column,carried[nextSpan++].lastColumn+1);
+        }
+        const width = Math.max(1,cellSpan(cell,"colspan",1000));
+        // HTML rowspan=0 extends only to the end of this row group.
+        const height = Math.min(cellSpan(cell,"rowspan",65534) || end-row,end-row);
+        const text = visibleText(cell);
+        if (text) hasContent = true;
+        cells.push({text,firstColumn:column,lastColumn:column+width-1,lastRow:row+height-1});
+        column += width;
+      }
+      const needsPositions = carried.length > 0 || cells.some(cell => cell.firstColumn !== cell.lastColumn || cell.lastRow !== row);
+      const words = cells.map(cell => {
+        if (!needsPositions) return cell.text;
+        const ranges = [cellRange("column",cell.firstColumn,cell.lastColumn)];
+        if (cell.lastRow > row) ranges.push(cellRange("row",row+1,cell.lastRow+1));
+        return (cell.text || "Empty cell")+" ("+ranges.join(", ")+")";
+      }).join(" | ");
+      if (words) lines.push(words);
+      const continuing = cells.filter(cell => cell.lastRow > row);
+      if (continuing.length) carried = [...carried,...continuing].sort((a,b)=>a.firstColumn-b.firstColumn);
+    }
+    first = end;
+  }
+  return hasContent ? lines : [];
 }
 
 function descriptor(el,kind,near) {
@@ -59,7 +146,10 @@ function descriptor(el,kind,near) {
   const label = compact(el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("alt") ||
     visibleText(el.querySelector("legend,title")) || caption || (el.tagName === "A" ? visibleText(el) : ""));
   let text;
-  if (kind === "table") text = [caption,...tableRows(el)].filter(Boolean).join("\n");
+  if (kind === "table") {
+    const rows = tableRows(el);
+    text = rows.length ? [caption,...rows].filter(Boolean).join("\n") : "";
+  }
   else if (kind === "image" || kind === "graphic" && el.tagName === "SVG") {
     text = [...new Set([el.getAttribute("alt"),visibleText(el.querySelector("desc")),caption].filter(Boolean))].join(" · ");
   } else if (["IFRAME","VIDEO","AUDIO","CANVAS"].includes(el.tagName)) text = caption || visibleText(el);

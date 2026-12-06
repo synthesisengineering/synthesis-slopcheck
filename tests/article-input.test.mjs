@@ -4,11 +4,103 @@ import {editorialRecord} from "../writer-review.mjs";
 import {sponsoredReview} from "../hosting/sponsored-review.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import {onRequest as pagesPreview} from "../functions/api/import.js";
 import {extractArticle} from "../article-input/extract.mjs";
-import {previewArticle, checkedUrl, isPublicAddress, readBounded} from "../article-input/import.mjs";
+import {importResponse, previewArticle, checkedUrl, isPublicAddress, readBounded} from "../article-input/import.mjs";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 import * as capture from "../page-capture.mjs";
+import {boardVote, choiceNote, ferryInvitation, ferryPage, ferryQuestion, sidebarEnding, sidebarIntro, sidebarPage, timetablePage} from "./interactive-feature.mjs";
+import {componentReference, passageScope} from "../article-coverage.mjs";
+
+test("an editorial sidebar retains a source table between its paragraphs and excludes unrelated sidebars", () => {
+  const inline = extractArticle(sidebarPage("body"),address);
+  const sidebar = extractArticle(sidebarPage(),address);
+  assert.equal(sidebar.text,inline.text);
+  assert.deepEqual(sidebar.coverage,inline.coverage);
+  assert.deepEqual(sidebar.coverage.components.map(item=>item.kind),["table"]);
+  const [table] = sidebar.coverage.components;
+  assert.equal(table.label,"Weekend departures");
+  assert.equal(table.near,sidebarIntro);
+  assert.match(table.text,/Saturday \(columns 1–2\) \| Sunday \(column 3\)/);
+  assert.match(table.text,/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
+  assert.ok(sidebar.text.indexOf(sidebarIntro)<sidebar.text.indexOf("Weekend departures"));
+  assert.ok(sidebar.text.indexOf("9 a.m.")<sidebar.text.indexOf(sidebarEnding));
+  assert.equal(sidebar.text.match(/8 a\.m\./g).length,1);
+  assert.doesNotMatch(JSON.stringify(sidebar),/other updates here|Advertising|45 credits|mailing list/i);
+  const unmarked = extractArticle(sidebarPage().replace("<article>","<div>").replace("</article>","</div>"),address);
+  assert.equal(unmarked.coverage.components[0].label,table.label);
+  assert.match(unmarked.text,/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
+});
+
+test("a named but unreadable sidebar table can be checked in the original without inventing rows", () => {
+  for (const [placement,expected] of [["aside",true],["absent",false]]) {
+    const preview = extractArticle(sidebarPage(placement,false),address);
+    const item = preview.coverage?.components.find(part=>part.kind==="table");
+    assert.equal(Boolean(item),expected);
+    if (item) { assert.equal(item.label,"Weekend departures"); assert.equal(item.text,""); }
+    assert.doesNotMatch(preview.text,/8 a\.m\.|45 credits/);
+    assert.equal(componentReference(sidebarIntro,preview.coverage),"table");
+    assert.match(passageScope(sidebarIntro,preview.coverage),/could not read.*rows/i);
+  }
+  assert.equal(componentReference("A long table stood by the ticket counter."),undefined);
+  const blanks = sidebarPage("aside",false).replace("Weekend departures</caption>","Weekend departures</caption><tr><td></td><td></td></tr>");
+  const empty = extractArticle(blanks,address);
+  assert.equal(empty.coverage.components[0].text,"");
+  assert.doesNotMatch(empty.text,/\n\s*\|\s*\n/);
+});
+
+test("a direct ballot invitation gets an anchored editorial check when the reviewer skips the poll", async () => {
+  const preview = extractArticle(ferryPage,"https://news.example.org/ferry");
+  assert.equal(preview.coverage,undefined);
+  const input = {draft:preview.text,genre:"Report"};
+  const response = () => JSON.stringify({genre:"Report",facts:[],findings:[],
+    profile:axes.map(({id})=>({id,rating:"Strong",paragraph:1,quote:boardVote,reason:"The date places the decision."}))});
+  const reading = await readArticle(input,response);
+  assert.equal(reading.profile.length,5);
+  assert.deepEqual(reading.facts,[]);
+  const note = reading.findings.find(item=>item.quote===ferryInvitation);
+  assert.ok(note,"The invitation needs an editorial check even when the model says nothing about it.");
+  assert.equal(input.draft.slice(note.start,note.end),ferryInvitation);
+  assert.match(note.reason,/ballot|choices/i);
+  assert.match(note.revision,/result|tally/i);
+  const result = await serializeReview({...input,draftId:"ferry"},reading,{model:"fixture",provider:"test"});
+  assert.equal(result.findings[0].quote,ferryInvitation);
+  assert.equal(result.factCheck.claims.length,0);
+  const mixed = boardVote + " " + ferryQuestion + " " + ferryInvitation;
+  assert.equal(passageScope(mixed,undefined,boardVote),undefined);
+  assert.match(passageScope(mixed,undefined,ferryQuestion),/poll|ballot/i);
+  assert.equal(componentReference("Vote below!"),"poll");
+  assert.equal(componentReference("Cast your ballot at the harbor office."),undefined);
+  assert.equal(componentReference("Cast your vote below deck before the vessel docks."),undefined);
+  assert.equal(componentReference(boardVote),undefined);
+  const ballot = '<form class="reader-poll"><fieldset><legend>Choose a departure</legend><label><input type="radio">Dawn</label><label><input type="radio">Evening</label></fieldset></form>';
+  const readable = extractArticle(ferryPage.replace(ferryInvitation+"</p>",ferryInvitation+"</p>"+ballot),"https://news.example.org/ferry");
+  assert.match(readable.coverage.components[0].text,/Dawn.*Evening/);
+  const withBallot = await readArticle({...input,draft:readable.text,coverage:readable.coverage},response);
+  assert.ok(!withBallot.findings.some(note=>note.reason.includes("did not come through")));
+});
+
+test("a named observation of ballot choices can verify the choices while a poll result needs its own evidence", async () => {
+  const choices = "The ferry ballot offered four choices.";
+  const outcome = "Morning departures won the reader poll.";
+  const input = {draft:[choices,outcome,ferryInvitation].join("\n\n"),genre:"Report"};
+  const review = (record,citation) => readArticle({...input,source:record},() => JSON.stringify({
+    genre:"Report",profile:axes.map(({id})=>({id,rating:"Strong",paragraph:1,quote:choices,reason:"It gives the number of choices."})),
+    findings:[],facts:[choices,outcome].map((quote,i)=>({paragraph:i+1,quote,kind:"supported",reason:"The model proposes this citation.",
+      evidence:{paragraph:i===0?1:citation.paragraph,quote:i===0?choiceNote.text:citation.quote}}))}));
+  const observed = await review(choiceNote,{paragraph:1,quote:choiceNote.text});
+  assert.equal(observed.facts[0].evidence.name,choiceNote.name);
+  assert.equal(observed.facts[1].kind,"unconfirmed");
+  assert.equal(observed.facts[1].proposal,undefined);
+  const count = "At closing, morning departures led with 31 of 50 votes.";
+  const tallied = await review({name:"Ballot observation and closing tally",text:choiceNote.text+"\n\n"+count},{paragraph:2,quote:count});
+  assert.equal(tallied.facts[1].proposal.kind,"supported");
+  assert.equal(tallied.facts[1].evidence.quote,count);
+  const announced = "Morning was the most popular choice among the four options.";
+  const declared = await review({name:"Organizer’s closing statement",text:choiceNote.text+"\n\n"+announced},{paragraph:2,quote:announced});
+  assert.equal(declared.facts[1].proposal.kind,"supported");
+});
 
 const address = "https://news.example.org/library";
 const start = "The library counted entries over two Thursday evenings.";
@@ -16,6 +108,130 @@ const quote = "“The same person can enter twice,” the clerk said.";
 const end = "Before locking the door, the librarian put the brass key in her cardigan pocket.";
 const content = `<!doctype html><html><head><title>Thursday after six</title><meta property="og:site_name" content="Example Gazette"></head><body><nav>Section directory. Newsletter. Subscribe.</nav><main><h1>Thursday after six</h1><p class="standfirst">A six-week trial gives readers two more hours.</p><article><p>${start}</p><blockquote><p>${quote}</p></blockquote><h2>The closing shift</h2><p>${end}</p></article></main><footer>Weather and advertising</footer></body></html>`;
 const response = (body=content, options={}) => new Response(body,{headers:{"Content-Type":"text/html; charset=utf-8"},...options});
+
+function importRequest(url=address) {
+  return new Request("https://desk.example.org/api/import",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+}
+
+async function assertProblem(result, code, status=422) {
+  assert.equal(result.status,status);
+  const body = await result.json();
+  assert.deepEqual(Object.keys(body).sort(),["code","error"]);
+  assert.equal(body.code,code);
+  assert.equal(typeof body.error,"string");
+  assert.ok(body.error.trim());
+  assert.doesNotMatch(body.error,/private fixture detail/);
+  return body.error;
+}
+
+test("publisher restrictions require an explicit notice or article metadata", async () => {
+  const notice = "<dialog open><p><a href='/subscribe'>Subscribe</a> to continue reading.</p></dialog>";
+  const marked = content.replace("</head>",'<script type="application/ld+json">{"@type":"NewsArticle","hasPart":{"@type":"WebPageElement","isAccessibleForFree":false}}</script></head>');
+  const tier = content.replace("</head>",'<meta property="article:content_tier" content="paid"></head>');
+  const message = "<html><body><main>This story is for subscribers only.</main></body></html>";
+  const exclusive = "<html><body><main>This article is only available to subscribers.</main></body></html>";
+  for (const [html,status] of [[content.replace("</main>",notice+"</main>"),200],[marked,200],[tier,200],[exclusive,200],[message,200],[message,403]]) {
+    const result = await importResponse(importRequest(),async()=>response(html,{status}));
+    assert.match(await assertProblem(result,"subscriber_only"),/subscriber|subscription/i);
+  }
+  const signIn = "<html><body><article><h1>The library</h1><p>Sign in to continue reading.</p></article></body></html>";
+  const gated = await importResponse(importRequest(),async()=>response(signIn));
+  assert.doesNotMatch(await assertProblem(gated,"refused"),/paywall|subscri/i);
+});
+
+test("reported subscription language, a footer offer and hidden subscription prompts leave the article readable", async () => {
+  const reported = "The clerk counted 14 subscriptions to the reading room's quarterly bulletin.";
+  const quotation = "Subscribe to continue reading.";
+  const html = content.replace("<blockquote>",`<p>${reported}</p><blockquote><p>${quotation}</p></blockquote><blockquote>`)
+    .replace("</article>","<div hidden><p>Subscribe to continue reading.</p></div></article>")
+    .replace("</footer>","<aside>Subscribe to continue reading.</aside></footer>")
+    .replace("</head>",'<meta property="article:content_tier" content="unlocked"></head>');
+  const result = await importResponse(importRequest(),async()=>response(html));
+  assert.equal(result.status,200);
+  const preview = await result.json();
+  assert.equal(preview.excerpt,undefined);
+  assert.equal(preview.warning,"");
+  assert.ok(preview.text.includes(reported));
+  assert.ok(preview.text.includes(quotation));
+  assert.ok(preview.text.endsWith(end));
+});
+
+test("publisher refusals, missing pages, temporary responses and unsupported formats have distinct recovery codes", async () => {
+  for (const [status,code] of [[401,"refused"],[402,"refused"],[403,"refused"],[404,"missing"],[410,"missing"],
+    [408,"temporary"],[429,"temporary"],[503,"temporary"]]) {
+    const result = await importResponse(importRequest(),async()=>response("<html><body>private fixture detail</body></html>",{status}));
+    const message = await assertProblem(result,code);
+    if (code==="refused") assert.doesNotMatch(message,/paywall|subscri/i);
+  }
+  const result = await importResponse(importRequest(),async()=>response("private fixture detail",{headers:{"Content-Type":"application/pdf"}}));
+  await assertProblem(result,"unsupported");
+  const empty = await importResponse(importRequest(),async()=>response("<html><body></body></html>"));
+  await assertProblem(empty,"unreadable");
+  const interrupted = new ReadableStream({start(controller) { controller.error(new Error("private fixture detail")); }});
+  const missing = await importResponse(importRequest(),async()=>response(interrupted,{status:404}));
+  await assertProblem(missing,"missing");
+});
+
+test("timeouts and broken transfers identify a connection problem without exposing the upstream error", async () => {
+  const detail = "private fixture detail";
+  for (const error of [new DOMException(detail,"TimeoutError"),new TypeError(detail)]) {
+    const result = await importResponse(importRequest(),async()=>{throw error;});
+    await assertProblem(result,"temporary");
+  }
+  const broken = new ReadableStream({start(controller) { controller.error(new TypeError(detail)); }});
+  const result = await importResponse(importRequest(),async()=>response(broken));
+  await assertProblem(result,"temporary");
+});
+
+test("input validation and the browser check can stop a preview before the publisher is contacted", async () => {
+  let calls = 0;
+  const publisher = async()=>{calls++;return response();};
+  const invalid = await importResponse(importRequest("not an article link"),publisher);
+  await assertProblem(invalid,"invalid_link",400);
+  for (const check of [async()=>false,async()=>{throw new Error("private fixture detail");}]) {
+    const result = await importResponse(importRequest(),publisher,check);
+    assert.match(await assertProblem(result,"browser_check",403),/browser/i);
+  }
+  assert.equal(calls,0);
+});
+
+test("the Pages route checks the browser before requesting the publisher without credentials", async t => {
+  const calls = [];
+  t.mock.method(globalThis,"fetch",async (url,options)=>{
+    calls.push(String(url));
+    if (String(url) === "https://challenges.cloudflare.com/turnstile/v0/siteverify") return Response.json({success:true});
+    assert.equal(String(url),address);
+    assert.equal(options.redirect,"manual");
+    assert.equal(options.credentials,"omit");
+    assert.equal(new Headers(options.headers).has("X-Turnstile-Token"),false);
+    return response("private fixture detail",{status:403});
+  });
+  const env = {TURNSTILE_SECRET_KEY:"fixture"};
+  const request = importRequest();
+  await assertProblem(await pagesPreview({request,env}),"browser_check",403);
+  assert.deepEqual(calls,[]);
+  const verified = importRequest();
+  verified.headers.set("X-Turnstile-Token","fixture");
+  await assertProblem(await pagesPreview({request:verified,env}),"refused");
+  assert.deepEqual(calls,["https://challenges.cloudflare.com/turnstile/v0/siteverify",address]);
+});
+
+test("a multipage story, a marked ending and a partial response retain editable text as an excerpt", async () => {
+  const next = content.replace("</head>",'<link rel="next" href="/part-two"></head>');
+  const abrupt = content.replace(end,"At the doorway, the librarian reached for…");
+  const short = "<html><body><article><p>"+start+" "+quote+"</p></article></body></html>";
+  const brief = "<html><body><article><p>"+start+"</p></article></body></html>";
+  const length = content.replace("</head>",'<script type="application/ld+json">{"@type":"NewsArticle","wordCount":900}</script></head>');
+  for (const [html,status] of [[next,200],[abrupt,200],[short,200],[brief,200],[length,200],[content,206]]) {
+    const result = await importResponse(importRequest(),async()=>response(html,{status}));
+    assert.equal(result.status,200);
+    const preview = await result.json();
+    assert.equal(preview.excerpt,true);
+    assert.match(preview.warning,/excerpt/i);
+    assert.ok(preview.text.includes(start));
+  }
+});
 
 test("preview retains the real story, introduction, section break, quoted attribution and ending", () => {
   const preview = extractArticle(content,address);
@@ -133,6 +349,36 @@ test("bookmark and extension send a full selection without putting its words in 
   assert.deepEqual(calls[1],[selected,"https://tools.synthesiswriting.org/slopcheck/"]);
   const manifest = JSON.parse(await readFile(new URL("../extensions/chrome/manifest.json",import.meta.url)));
   assert.ok(!manifest.permissions.includes("storage"));
+});
+
+test("a merged timetable keeps the middle departure under the right day in both versions of the preview", () => {
+  const timetable = headers => extractArticle(timetablePage(headers),"https://news.example.org/timetable");
+  const saturday = timetable('<th colspan="2">Saturday</th><th>Sunday</th>');
+  const sunday = timetable('<th>Saturday</th><th colspan="2">Sunday</th>');
+  assert.notEqual(saturday.text,sunday.text);
+  for (const [preview,row] of [[saturday,"Saturday (columns 1–2) | Sunday (column 3)"],
+                               [sunday,"Saturday (column 1) | Sunday (columns 2–3)"]]) {
+    const table = preview.coverage.components.find(item=>item.kind === "table");
+    for (const text of [preview.text,table.text]) {
+      assert.ok(text.includes(row),text);
+      assert.ok(text.includes("7 a.m. | 8 a.m. | 9 a.m."),text);
+    }
+  }
+  const first = timetable("<th></th><th>Saturday</th><th>Sunday</th>");
+  const last = timetable("<th>Saturday</th><th>Sunday</th><th></th>");
+  assert.notEqual(first.text,last.text);
+  assert.notEqual(first.coverage.components[0].text,last.coverage.components[0].text);
+});
+
+test("a row header continues through its row group without displacing the next group's first column", () => {
+  const table = '<table><caption>Ferry docks</caption><tbody><tr><th rowspan="0">Outer harbor</th><td>7 a.m.</td></tr>' +
+    '<tr><td>8 a.m.</td></tr></tbody><tbody><tr><th>Inner harbor</th><td>9 a.m.</td></tr></tbody></table>';
+  const preview = extractArticle(content.replace("<blockquote>",table+"<blockquote>"),address);
+  for (const text of [preview.text,preview.coverage.components.find(item=>item.kind==="table").text]) {
+    assert.match(text,/Outer harbor \(column 1, rows 1–2\) \| 7 a\.m\. \(column 2\)/);
+    assert.match(text,/8 a\.m\. \(column 2\)/);
+    assert.match(text,/Inner harbor \| 9 a\.m\./);
+  }
 });
 
 test("published components retain readable material and point to what still needs inspection", () => {

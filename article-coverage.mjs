@@ -36,7 +36,25 @@ const cue = /\b(?:this|our|the|accompanying|embedded|following|linked)\s+(?:(?:r
 const cueKinds = {survey:"poll", calculator:"tool", toolkit:"tool", chart:"graphic", map:"graphic", recording:"audio", photo:"image"};
 const categoryCue = /\b(?:below|above|alongside|accompanying|embedded|linked|shows?|illustrates?|displays?|reports?|results?|votes?|choose|click|watch|listen|play|explore|according to)\b/i;
 
-export function componentReference(words, coverage) {
+// A direction to a ballot on this page can survive extraction without the ballot.
+// Require a reader-facing command and a page location. Reporting a vote is ordinary prose.
+const ballotCommand = /(?:^|[.!?][”’"']?\s+)((?:please\s+)?(?:cast\s+your\s+(?:vote|ballot)|submit\s+your\s+vote|vote(?:\s+for\s+your\s+favou?rite)?)\s+(?:in\s+(?:the|our)\s+(?:reader\s+)?(?:poll|ballot|survey)\s+)?(?:below|above|here)(?:[.!?](?=\s|$)|(?=\s*$)|(?=\s+(?:to|and)\s)))/iu;
+export const ballotLimits = "The ballot choices and vote tally did not come through with this invitation.";
+export const ballotNextStep = "Check the choices on the published page. If the story reports a result, cite a tally that shows the outcome.";
+export const missingTableRows = "SlopCheck could not read the table rows. To check a figure, open the published table. Under Reporting source, name the table and paste the relevant row with its column headings.";
+
+export function ballotInvitation(words, coverage) {
+  const match = ballotCommand.exec(words);
+  if (!match) return undefined;
+  const quote = match[1];
+  const start = match.index + match[0].length - quote.length;
+  const readable = coverage?.components.some(item => item.kind === "poll" && item.text &&
+    item.near && (words.includes(item.near) || item.near.includes(words))) ?? false;
+  return {quote, start, end:start + quote.length, readable};
+}
+
+function namedReference(words, coverage) {
+  if (/\b(?:sidebar\s+(?:data\s+)?(?:table|timetable)|(?:table|timetable)\s+in\s+(?:the|this|our)\s+sidebar)\b/iu.test(words)) return "table";
   const match = cue.exec(words);
   if (!match || !categoryCue.test(words)) return undefined;
   const name = match[1].toLowerCase();
@@ -47,19 +65,31 @@ export function componentReference(words, coverage) {
   return kind;
 }
 
+export function componentReference(words, coverage) {
+  return namedReference(words, coverage) || (ballotCommand.test(words) ? "poll" : undefined);
+}
+
 export function passageScope(words, coverage, quote = words) {
   // A single paragraph can give a poll result and an unrelated meeting time.
   const index = words.indexOf(quote);
   if (index < 0) return undefined;
+  const invitation = ballotInvitation(words,coverage);
+  const end = index + quote.length;
+  // The immediately preceding question belongs to the invitation. A different
+  // sentence in the same paragraph (for example, the board's meeting) does not.
+  const aboutBallot = invitation && ((index < invitation.end && end > invitation.start) ||
+    (end <= invitation.start && /^[^.!?]*\?\s*$/u.test(words.slice(index,invitation.start))));
+  if (aboutBallot && !invitation.readable) return "Poll. " + ballotLimits;
   const before = words.slice(0,index).split(/[.!?](?:[”’"']*)\s+/u).at(-1);
-  const after = words.slice(index+quote.length).split(/[.!?](?:[”’"']*)\s+/u)[0];
-  const kind = componentReference(before + quote + after,coverage) ||
+  const after = /[.!?][”’"']*$/u.test(quote) ? "" : words.slice(end).split(/[.!?](?:[”’"']*)\s+/u)[0];
+  const kind = (aboutBallot ? "poll" : componentReference(before + quote + after,coverage)) ||
     (quote===words ? componentReference(words,coverage) : undefined);
   if (!kind) return undefined;
   const available = coverage?.components.filter(item => item.kind === kind) ?? [];
   const matches = available.filter(item => item.near && (words.includes(item.near) || item.near.includes(words.trim())));
   const related = matches.length === 1 ? matches[0] : available.length === 1 ? available[0] : null;
   const name = components[kind][0];
+  if (kind === "table" && (!available.length || (related && !related.text))) return "Table. " + missingTableRows;
   if (!related) return available.length
     ? name + ": check which item this passage refers to on the published page. " + components[kind][1]
     : name + ": the submitted words refer to material the reviewer could not inspect directly. " + components[kind][1];

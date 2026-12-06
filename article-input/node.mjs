@@ -16,7 +16,7 @@ async function fetchPublic(url, signal) {
   try { addresses = await Promise.race([lookup(url.hostname,{all:true,verbatim:true}),aborted]); }
   finally { signal.removeEventListener("abort",cancelLookup); }
   if (!addresses.length || addresses.some(item => !isPublicAddress(item.address))) {
-    throw new ImportProblem("This link does not point to a public publisher. Paste the article or select a passage.",400);
+    throw new ImportProblem("invalid_link",400,"This link does not point to a public publisher. Paste the article or select a passage.");
   }
   signal.throwIfAborted();
   // Keep the original hostname for TLS and Host, and connect only to a checked address.
