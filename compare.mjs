@@ -1,5 +1,5 @@
-import {storyAverage} from "./article-edits.mjs";
-import {reportingRecords} from "./reporting-sources.mjs";
+import {changedReviewConditions, storyAverage} from "./article-edits.mjs";
+import {writerQuestionPanel} from "./article-view.mjs";
 import {changedParagraphs, changedWords, levelComparison, portableDraft} from "./comparison-core.mjs";
 import {checkedPacket, connectComparison} from "./compare-transfer.mjs";
 import {demoCases, workedJudge} from "./evaluation/library-pair.mjs";
@@ -153,12 +153,25 @@ function draw() {
   if(packets.every(p=>p.review)){
     result.append(el("h2","What the two reviews found"));
     const [a,b]=packets;
-    const same=typeof a.review.fingerprint==="string" && a.review.fingerprint===b.review.fingerprint &&
-      a.review.reviewer?.provider && a.review.reviewer.provider!=="unknown" &&
-      a.input.assignment===b.input.assignment&&a.input.genre===b.input.genre&&JSON.stringify(reportingRecords(a.input))===JSON.stringify(reportingRecords(b.input))&&
-      a.input.excerpt===b.input.excerpt && JSON.stringify(a.input.coverage)===JSON.stringify(b.input.coverage);
+    const [earlier,later] = packets.map(({input,review}) => ({input,
+      reviewer:review.reviewer?.provider === "unknown" ? null : review.reviewer}));
+    const differences = changedReviewConditions(earlier,later);
+    const matchedReviewer = typeof a.review.fingerprint === "string" && a.review.fingerprint === b.review.fingerprint;
+    if (!matchedReviewer && !differences.some(change => change.startsWith("reviewer"))) differences.push("review configuration");
+    const same = !differences.length;
     result.append(el("p",same?("The same reviewer ("+a.review.reviewer.model+") used the same five criteria for both drafts. Each row shows the earlier rating first, then the revised rating. Open a row to read both passages."):
-      "Each row shows the earlier rating first, then the revised rating. The reviews may differ in reviewer, assignment, reporting source, page material or excerpt status. Open the row to read the reasons for each judgment.","caption"));
+      "Read both passages before comparing the scores. Differences to take into account include " + differences.join(", ") + ".","caption"));
+    if (a.input.question || b.input.question) {
+      result.append(el("h3","Your question across drafts"));
+      const columns = el("div",null,"comparison-columns");
+      for (const [i,packet] of packets.entries()) {
+        const column = el("div");
+        column.append(el("h4",names[i]));
+        column.append(packet.review.writerAnswer ? writerQuestionPanel(packet.review.writerAnswer) : el("p","No question was asked about this draft."));
+        columns.append(column);
+      }
+      result.append(columns);
+    }
     if (same) {
       const before=storyAverage(a.review.profile), after=storyAverage(b.review.profile);
       if (before != null && after != null) result.append(el("p","Story quality · "+before+"/100 → "+after+"/100"));

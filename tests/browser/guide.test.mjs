@@ -279,6 +279,65 @@ test("a reporter can see the real submit and worked example on the first editor 
   assert.equal(await assignment.evaluate(field=>field.closest("details")),null);
 });
 
+test("a reporter asks about the lead from the first editor screen and can inspect both quotations", async t => {
+  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
+  const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
+  const {draft,source} = libraryTrial.input;
+  const question = "Does the gate log support saying twice as many people came?";
+  const quote = "brought twice as many people";
+  const evidence = "24 entries from 5 p.m. to the 8 p.m. close.";
+  const requests = [];
+  let recordName = "Gate log";
+  await page.route("**/api/review", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    requests.push(route.request().postDataJSON());
+    const writerAnswer = {kind:"needs-reporting",text:"The log counts entries. A returning visitor can count twice.",
+      passage:{paragraph:2,quote},evidence:{name:recordName,paragraph:1,quote:evidence}};
+    return route.fulfill({json:{text:JSON.stringify({...libraryTrial.reply,writerAnswer}),reviewer:{provider:"test",model:"library"}}});
+  });
+  await page.goto(url);
+  const field = page.getByRole("textbox",{name:"Your draft",exact:true});
+  const ask = page.getByRole("textbox",{name:"Your question for the reviewer (optional)"});
+  assert.equal(await ask.isVisible(),false);
+  await field.fill("https://example.org/published-story");
+  assert.equal(await ask.isVisible(),false);
+  await field.fill(draft);
+  await ask.fill(question);
+  await page.getByLabel("Name of the record",{exact:true}).fill("Gate log");
+  await page.getByLabel("Passage from the record",{exact:true}).fill(source.text.split(/\n\s*\n/u)[0]);
+  assert.equal(requests.length,0);
+  const submit = page.getByRole("button",{name:"Review my draft",exact:true});
+  await submit.click();
+  const answer = page.getByRole("region",{name:"Your editorial question"});
+  await answer.waitFor();
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].question,question);
+  assert.equal(requests[0].draft,draft);
+  assert.equal(await answer.locator(".writer-question-text").textContent(),question);
+  assert.deepEqual(await answer.locator("blockquote").allTextContents(),[quote,evidence]);
+  assert.equal(await answer.getByRole("heading",{name:"Gate log · paragraph 1"}).count(),1);
+  assert.equal(await page.locator(".component-scores button").count(),5);
+  const facts = page.locator("details.fact-panel");
+  await facts.locator(":scope > summary").click();
+  assert.ok(await facts.locator(".fact-list li").first().isVisible());
+  await answer.getByRole("button",{name:"Find this passage in my draft"}).click();
+  assert.equal(await field.evaluate(node=>node.value.slice(node.selectionStart,node.selectionEnd)),quote);
+  recordName = "A different record";
+  await ask.fill("What does this count establish?");
+  await submit.click();
+  await answer.getByText("Question still open",{exact:true}).waitFor();
+  assert.equal(await page.locator(".component-scores button").count(),5);
+  assert.ok(!(await answer.innerText()).includes(evidence));
+  assert.equal(requests.length,2);
+  await ask.fill("");
+  await submit.click();
+  await page.getByRole("region",{name:"Your editing plan"}).waitFor();
+  assert.equal(await answer.count(),0);
+  assert.equal(requests.length,3);
+  assert.ok(!Object.hasOwn(requests[2],"question"));
+});
+
 test("a reporter can file the full library story after two edits, a Keep and an independent Undo", async t => {
   const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
   const {browser, url} = await openSite(t, {}, phone ? webkit : chromium);

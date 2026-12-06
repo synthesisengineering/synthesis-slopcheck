@@ -142,7 +142,7 @@ function attributionEvidence(note, citation, lines, name) {
   if (candidates.length === 1) return candidates[0];
 }
 
-function citationRecord(records, citation) {
+export function citationRecord(records, citation) {
   if (!citation) return;
   return citation.name == null && records.length === 1 ? records[0] : records.find(record => record.name === citation.name);
 }
@@ -690,6 +690,7 @@ export function editorialRecord(reading) {
       : "Compared only with the named reporting record. The editor decides whether it applies.",
     factCheckIncomplete: reading.factCheckIncomplete,
     sourceName: reading.sourceName, takeaway: reading.takeaway, omitted: reading.omitted,
+    ...(reading.writerAnswer ? {writerAnswer:reading.writerAnswer} : {}),
     ...(reading.coverage ? {coverage:reading.coverage} : {}),
     unmatchedEvidence: reading.unmatchedEvidence, reportedMiss: reading.reportedMiss || "",
     keptWording: reading.profile?.filter(row => row.kept).map(row => ({
