@@ -5,11 +5,12 @@ import { privateAdmissions } from "./private-usage.mjs";
 import { readInstallation, renderInstallation, operatorFeedbackUrl } from "./installation.mjs";
 import { sponsoredReview, providerSettings, maxCharacters, json, generateReading, reviewerIdentity } from "./sponsored-review.mjs";
 import { publicReference } from "../involvement.mjs";
+import { provenanceService } from "./provenance-service.mjs";
 import { dailyLimit } from "./usage.mjs";
 
 // Serve only public UI assets. Configuration, source records and host files are private.
 const assets = new Set(["index.html","estimate.html","involvement.mjs","involvement-view.mjs","faq.html","about.html","tutorial.html","article-example.html","library-reading.mjs","quality-profile.html",
-  "style.css","learn.css","tutorial.mjs","footbridge-reading.mjs","app.js","article-review.mjs","article-edits.mjs","article-view.mjs",
+  "provenance.html","provenance.mjs","provenance-view.mjs","style.css","learn.css","tutorial.mjs","footbridge-reading.mjs","app.js","article-review.mjs","article-edits.mjs","article-view.mjs",
   "writer-review.mjs","writer-view.mjs","game-listings.mjs","providers.js","model-api.mjs","passes.js","orchestrator.js","LICENSE",
   "review-contract.mjs","compare.html","compare.mjs","compare.css","comparison-core.mjs","compare-transfer.mjs",
   "evaluation/library-pair.mjs","evaluation/recorded-pair.mjs","evaluation/recordings/library-before.json",
@@ -37,8 +38,10 @@ const admissions = await privateAdmissions(process.env);
 const installation = await readInstallation(process.env.SLOPCHECK_INSTALLATION_CONFIG);
 let originReference = null;
 if (process.env.SLOPCHECK_INVOLVEMENT_PROFILE) {
-  const ref = JSON.parse(await readFile(process.env.SLOPCHECK_INVOLVEMENT_PROFILE,"utf8"));
-  originReference=publicReference(ref);
+  try {
+    const ref = JSON.parse(await readFile(process.env.SLOPCHECK_INVOLVEMENT_PROFILE,"utf8"));
+    originReference=publicReference(ref);
+  } catch { console.error("The optional drafting reference is unavailable."); }
 }
 const articleTimeout = dailyLimit(process.env.SLOPCHECK_REVIEW_TIMEOUT_MS ?? (localModel ? "300000" : "85000"));
 if (!articleTimeout || articleTimeout > 3600000) throw new Error("Set an article review timeout of 1 to 3,600,000 milliseconds.");
@@ -59,6 +62,7 @@ if (token !== undefined) {
 const authConfigured=Object.keys(process.env).some(key=>key==="SLOPCHECK_IAP_AUDIENCE" || (key.startsWith("SLOPCHECK_AUTH_") && key!=="SLOPCHECK_AUTH_MODE"));
 const auth=authConfigured || (process.env.SLOPCHECK_AUTH_MODE ?? "off")!=="off"
   ? (await import("./google-access.mjs")).googleAccess(process.env, {installation}) : null;
+const provenance=provenanceService(process.env,{authenticated:auth?.mode==="google" || auth?.mode==="iap"});
 let history, historyStore, historyConfig;
 if (Object.keys(process.env).some(key=>key.startsWith("SLOPCHECK_HISTORY_"))) {
   historyConfig=(await import("./history-access.mjs")).historySettings(process.env);
@@ -99,6 +103,12 @@ const server=createServer(async (req,res)=>{
       const ready = await admissions.ready().catch(() => false) && (!receipts || await receipts.ready().catch(() => false))
         && (!historyStore || await historyStore.ready().catch(() => false));
       response = json({ready}, ready ? 200 : 503);
+    }
+    else if(path==="/provenance-policy.json" || path.startsWith("/api/provenance/")) {
+      const controller=new AbortController();
+      res.once("close",()=>{if(!res.writableEnded) controller.abort();});
+      const body=["GET","HEAD"].includes(req.method)?{}:{body:Readable.toWeb(req),duplex:"half"};
+      response=await provenance(new Request(url,{method:req.method,headers:req.headers,signal:controller.signal,...body}),auth?.identity(req));
     }
     else if (history && (path==="/api/saved-reviews" || path.startsWith("/api/saved-reviews/"))) {
       const body=["GET","HEAD"].includes(req.method)?{}:{body:Readable.toWeb(req),duplex:"half"};

@@ -13,7 +13,7 @@ from scripts.prepare_pages import prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ("about.html", "tutorial.html", "article-example.html", "quality-profile.html", "faq.html", "index.html", "developers.html", "compare.html", "estimate.html")
+PAGES = ("about.html", "tutorial.html", "article-example.html", "quality-profile.html", "faq.html", "index.html", "developers.html", "compare.html", "estimate.html", "provenance.html")
 
 
 class PageLinks(HTMLParser):
@@ -33,6 +33,24 @@ class PageLinks(HTMLParser):
 
 
 class LearningSiteTest(unittest.TestCase):
+    def test_public_evidence_page_has_a_local_declaration_and_no_verifier_or_probability(self):
+        settings = ("00000000-0000-0000-0000-000000000000", "2", "test")
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            prepare(out, *settings)
+            public = out / "public"
+            self.assertEqual(json.loads((public / "provenance-policy.json").read_text()), {
+                "schema": "slopcheck.provenance-policy/1", "available": {}})
+            self.assertIsNone(json.loads((public / "involvement-profile.json").read_text()))
+            self.assertIn('href="provenance.html"', (public / "index.html").read_text())
+            for asset in ["provenance.html", "provenance-view.mjs", "provenance.mjs"]:
+                self.assertTrue((public / asset).is_file())
+            self.assertFalse((out / "functions/api/provenance").exists())
+            self.assertFalse(list(out.rglob("provenance-service.mjs")))
+            self.assertFalse(list(out.rglob("provenance-file.py")))
+            with self.assertRaisesRegex(ValueError, "public package"):
+                prepare(out / "other", *settings, involvement_profile=out / "operator-private-reference.json")
+
     def test_pages_packages_the_article_reader_and_its_relative_imports(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp).resolve()
