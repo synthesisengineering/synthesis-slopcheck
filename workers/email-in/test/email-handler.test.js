@@ -1,11 +1,13 @@
 // Email-in worker tests. Run: npm test
 import { describe, it, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import worker from "../email-handler.js";
 import PostalMime from "postal-mime";
 import { EmailMessage } from "cloudflare:email";
 
 const realFetch = globalThis.fetch;
+const reading = (quote, advice) => JSON.stringify({change: null, keep: {quote, advice}, checks: []});
 
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -77,7 +79,7 @@ describe("guards", () => {
     let fetched = false;
     globalThis.fetch = async () => {
       fetched = true;
-      return new Response(JSON.stringify({ text: "x" }));
+      return Response.json({text: reading("Hello world", "Keep the greeting.")});
     };
     const kv = makeKV();
     // Pre-fill every plausible key is brittle; instead drive 10 sends then 1.
@@ -120,7 +122,7 @@ describe("body handling", () => {
     let seenBody = null;
     globalThis.fetch = async (url, opts) => {
       seenBody = JSON.parse(opts.body);
-      return new Response(JSON.stringify({ text: "analysis" }));
+      return Response.json({text: reading("Hello world", "Keep the greeting.")});
     };
     const kv = makeKV();
     const { message, replies } = makeMessage({
@@ -129,16 +131,32 @@ describe("body handling", () => {
     await worker.email(message, makeEnv(kv), {});
     assert.match(seenBody.userPrompt, /Hello world/);
     assert.doesNotMatch(seenBody.userPrompt, /evil\(\)/);
-    assert.match(replies[0], /Slopcheck analysis:/);
+    assert.match(replies[0], /SlopCheck writing review/);
   });
 });
 
 describe("happy path", () => {
+  it("reviews the actual email passage and keeps reporting questions separate", async () => {
+    const example = JSON.parse(readFileSync(new URL("../../../tests/integration-passage.json", import.meta.url)));
+    let payload;
+    globalThis.fetch = async (url, options) => {
+      payload = JSON.parse(options.body);
+      return Response.json({text: JSON.stringify(example.response)});
+    };
+    const {message, replies} = makeMessage({raw: "Content-Type: text/plain; charset=utf-8\r\n\r\n" + example.draft});
+    await worker.email(message, makeEnv(makeKV()), {});
+    assert.equal(payload.userContent, example.draft);
+    assert.match(payload.systemPrompt, /synthesis-editorial-rubric\/1/);
+    assert.doesNotMatch(payload.userPrompt, /provenance verdict/i);
+    assert.match(replies[0], /What to change[\s\S]*twice as many riders[\s\S]*What to keep[\s\S]*hooked a lantern[\s\S]*What still needs checking/);
+    assert.ok(replies[0].includes(example.response.checks[0].question));
+    assert.match(replies[0], /No separate reporting record/i);
+  });
   it("proxies with the internal key and replies with analysis", async () => {
     let seen = null;
     globalThis.fetch = async (url, opts) => {
       seen = { url, opts };
-      return new Response(JSON.stringify({ text: "VERDICT: human" }));
+      return Response.json({text: reading("Hello world", "Keep the greeting.")});
     };
     const kv = makeKV();
     const { message, replies } = makeMessage();
@@ -148,7 +166,7 @@ describe("happy path", () => {
       "https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze"
     );
     assert.equal(seen.opts.headers["X-Internal-Proxy-Key"], "test-key");
-    assert.match(replies[0], /VERDICT: human/);
+    assert.match(replies[0], /Keep the greeting/);
     assert.match(replies[0], /not stored/);
     assert.equal([...kv.store.values()][0], "1");
   });
@@ -158,7 +176,7 @@ describe("happy path", () => {
     const seen = [];
     globalThis.fetch = async (url, opts) => {
       seen.push({ url, opts });
-      return new Response(JSON.stringify({text: "A saved reading."}));
+      return Response.json({text: reading("Hello world", "Keep the greeting.")});
     };
     const { message } = makeMessage();
     await worker.email(message, env, {});
@@ -174,5 +192,13 @@ describe("happy path", () => {
     const { message, replies } = makeMessage();
     await worker.email(message, makeEnv(kv), {});
     assert.match(replies[0], /encountered an error/);
+  });
+
+  it("does not present an old authorship verdict as a writer's review", async () => {
+    globalThis.fetch = async () => Response.json({text: "VERDICT: human"});
+    const {message, replies} = makeMessage();
+    await worker.email(message, makeEnv(makeKV()), {});
+    assert.match(replies[0], /encountered an error/);
+    assert.doesNotMatch(replies[0], /verdict/i);
   });
 });

@@ -13,7 +13,8 @@ function fixture({subject='Résumé 😊',messageId='<source@example.net>',refer
   globalThis.fetch=async(url,opts)=>{
     assert.equal(url,'https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze');
     assert.equal(opts.headers['X-Internal-Proxy-Key'],'local-fixture-key');
-    return new Response(JSON.stringify({text:analysis}));
+    const review = {change:null,keep:{quote:"Review this paragraph.",advice:analysis},checks:[]};
+    return new Response(JSON.stringify({text:JSON.stringify(review)}));
   };
   console.error=(...args)=>errors.push(args.map(String).join(' '));
   const headers={Subject:'=?UTF-8?B?'+Buffer.from(subject).toString('base64')+'?='}; if(messageId)headers['Message-ID']=messageId;if(references)headers.References=references;
@@ -90,7 +91,8 @@ test('200,000-character content reaches the actual hosted size gate without pref
    }
    assert.equal(url,'https://api.anthropic.com/v1/messages');providerCalls++;
    const data=JSON.parse(opts.body);assert.ok(data.messages[0].content.endsWith(content));
-   return new Response(JSON.stringify({content:[{type:'text',text:'Boundary content accepted.'}]}));
+   const reading={change:null,keep:{quote:'xxx',advice:'Boundary content accepted.'},checks:[]};
+   return new Response(JSON.stringify({content:[{type:'text',text:JSON.stringify(reading)}]}));
  };
  await worker.email(f.message,f.env,{});assert.equal(f.errors.length,0);assert.equal(providerCalls,1);assert.equal(f.payloads.length,1);
  const parsed=await new PostalMime().parse(f.payloads[0].raw);assert.match(parsed.text,/Boundary content accepted/);
