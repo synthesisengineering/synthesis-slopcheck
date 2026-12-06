@@ -4,6 +4,7 @@
 
 import PostalMime, { decodeWords } from "postal-mime";
 import { EmailMessage } from "cloudflare:email";
+import passageReview from "../../integrations/passage-review.cjs";
 
 const MAX_INPUT_CHARS = 200000;
 const PER_SENDER_DAILY_LIMIT = 10;
@@ -98,11 +99,12 @@ export default {
         env,
         provider: "anthropic",
         model: "claude-haiku-5-5",
-        systemPrompt: buildSystemPrompt(),
-        userPrompt: buildUserPrompt(bodyText),
+        systemPrompt: passageReview.systemPrompt,
+        userPrompt: "Submitted passage:\n\n" + bodyText,
         userContent: bodyText,
         maxTokens: 6000,
       });
+      analysis = passageReview.formatPassageReview(analysis, bodyText);
     } catch (e) {
       console.error("Slopcheck hosted call failed:", e);
       await replyWith(
@@ -123,28 +125,14 @@ function stripHtml(html) {
     .replace(/\s+/g, " ");
 }
 
-function buildSystemPrompt() {
-  return [
-    "You are Slopcheck, an editorial analyst applying the synthesis engineering slop-detection methodology.",
-    "Apply the two-axis discipline: AI-provenance signals (Axis 1) and slop-independence (Axis 2). Report both separately.",
-    "Honor ESL safe-harbor. Use zero em-dashes in your output.",
-    "Output the analysis in plain text or basic Markdown suitable for an email reply (no tables, no code fences, short headings).",
-  ].join("\n");
-}
-
-function buildUserPrompt(content) {
-  return `Analyze this content. Return: (1) AI-provenance signals with provenance verdict; (2) slop-independence with verdict; (3) top 3 revision recommendations; (4) one-paragraph overall verdict.\n\n---\n\n${content}`;
-}
-
 function buildEmailReply(analysisText) {
   return [
-    "Slopcheck analysis:",
+    "SlopCheck writing review",
     "",
     analysisText,
     "",
     "---",
-    "The model applied the email integration’s writing instructions. Its comments about style cannot establish who wrote a passage.",
-    "Web app: https://tools.synthesiswriting.org/slopcheck",
+    "To compare the passage with a reporting record, open https://tools.synthesiswriting.org/slopcheck/.",
     "Open source: https://github.com/synthesisengineering/synthesis-slopcheck",
     "Privacy: email content and analysis are not stored in this Worker's KV database. A hashed sender-address rate-limit counter expires after 90,000 seconds (25 hours). Email services and the analysis provider have their own logging and retention policies.",
     "Support the open source work: https://github.com/sponsors/rajivpant",

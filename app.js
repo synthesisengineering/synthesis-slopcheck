@@ -1,18 +1,15 @@
 import { readArticle, articleSize } from "./article-review.mjs";
-import { showArticle } from "./article-view.mjs";
+import { showArticle, revisionComparison } from "./article-view.mjs";
+import { changedReviewConditions } from "./article-edits.mjs";
 import { setupArticleIntake, isArticleLink } from "./draft-intake.mjs";
 import { installPageCapture } from "./page-capture.mjs";
 import { receiveComparisonDraft, sendToComparison } from "./compare-transfer.mjs";
 import "./providers.js";
 import { editorialRecord, checkWording, paragraphs, UnreadableReview } from "./writer-review.mjs";
 import { reporterFeedback, showWritingNotes } from "./writer-view.mjs";
-import { rubricVersion } from "./review-contract.mjs";
+import { rubricVersion, sharedEditorialRubric } from "./review-contract.mjs";
 
-const MANIFEST_URL =
-  "https://raw.githubusercontent.com/synthesisengineering/synthesis-skills/main/tools/slop-detection/manifest.md";
-
-const SKILL_CACHE_KEY = "slopcheck.skill-cache.v2";
-const SKILL_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+import { showEditorialReport } from "./editorial-report.mjs";
 
 const STORAGE = {
   key: {
@@ -25,10 +22,10 @@ const STORAGE = {
 };
 
 let el = {};
-let skillContentCache = null; // { manifestText, skillContent: { [relativePath]: text }, timestamp }
 let currentTier = "hosted";
 let activeRun = null;
 let sourcedReading = null;
+let pendingRevision = null;
 let sponsor = null;
 let sponsorRead = null;
 let refreshTimer;
@@ -174,7 +171,6 @@ function init() {
     route: $("review-route"),
     settings: $("review-settings"),
     status: $("status"),
-    progressList: $("progress-list"),
     resultSection: $("result-section"),
     result: $("result"),
     resultHeading: $("result-heading"),
@@ -404,6 +400,7 @@ function updateDraftCount() {
 
 function setupCharCount() {
   el.content.addEventListener("input", () => {
+    if(pendingRevision && el.content.value!==pendingRevision.revised) pendingRevision=null;
     if (activeRun || !el.resultSection.hidden) {
       abandonReview();
       setStatus("Draft changed. Review it again when you’re ready.");
@@ -424,87 +421,6 @@ function setupCharCount() {
     } catch (e) {
       // Ignore malformed hash; user can paste manually.
     }
-  }
-}
-
-// ---------- Manifest and skill loading ----------
-
-async function fetchText(url) {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ${url}: ${response.status}`);
-  }
-  return await response.text();
-}
-
-async function loadAllSkillFiles() {
-  if (skillContentCache && Date.now() - skillContentCache.timestamp < SKILL_CACHE_TTL_MS) {
-    return skillContentCache;
-  }
-  const fromStorage = readSkillCacheFromStorage();
-  if (fromStorage) {
-    skillContentCache = fromStorage;
-    return fromStorage;
-  }
-
-  const manifestText = await fetchText(MANIFEST_URL);
-  const urls = extractAllSkillUrls(manifestText);
-
-  const entries = await Promise.all(urls.map(async (url) => {
-    const text = await fetchText(url);
-    const relativePath = relativePathFromUrl(url);
-    return [relativePath, text];
-  }));
-
-  const skillContent = Object.fromEntries(entries);
-  const payload = { manifestText, skillContent, timestamp: Date.now() };
-  skillContentCache = payload;
-  writeSkillCacheToStorage(payload);
-  return payload;
-}
-
-function extractAllSkillUrls(manifestText) {
-  // Extract every skill-file URL in the manifest, regardless of section.
-  // The web app uses the full methodology; the orchestrator decides how to apply it.
-  const urlPattern =
-    /https:\/\/raw\.githubusercontent\.com\/synthesisengineering\/synthesis-skills\/[^\s)]+\.md/g;
-  const seen = new Set();
-  const ordered = [];
-  for (const url of manifestText.match(urlPattern) || []) {
-    if (!seen.has(url)) {
-      seen.add(url);
-      ordered.push(url);
-    }
-  }
-  return ordered;
-}
-
-function relativePathFromUrl(url) {
-  // Convert https://raw.githubusercontent.com/.../main/<path> to <path>.
-  const match = url.match(/\/main\/(.+)$/);
-  return match ? match[1] : url;
-}
-
-function readSkillCacheFromStorage() {
-  try {
-    const raw = sessionStorage.getItem(SKILL_CACHE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (Date.now() - parsed.timestamp > SKILL_CACHE_TTL_MS) {
-      sessionStorage.removeItem(SKILL_CACHE_KEY);
-      return null;
-    }
-    return parsed;
-  } catch (e) {
-    return null;
-  }
-}
-
-function writeSkillCacheToStorage(payload) {
-  try {
-    sessionStorage.setItem(SKILL_CACHE_KEY, JSON.stringify(payload));
-  } catch (e) {
-    // sessionStorage may be at quota for very large payloads. Cache in memory is fine.
   }
 }
 
@@ -530,9 +446,8 @@ function abandonReview() {
   activeRun = null;
   el.analyzeButton.disabled = el.detailedButton.disabled = false;
   el.retryButton.hidden = true;
-  el.resultSection.hidden = el.reportActions.hidden = el.progressList.hidden = true;
+  el.resultSection.hidden = el.reportActions.hidden = true;
   el.result.replaceChildren();
-  el.progressList.replaceChildren();
   el.summary.textContent = "";
   delete el.result.dataset.rawMarkdown;
   setStatus("");
@@ -570,8 +485,20 @@ function showFundingPause() {
   $("allowance-summary").focus();
 }
 
-async function runAnalysis(kind, prior = null) {
-  if (kind === "writing" && currentTier === "hosted" &&
+function restoreEarlierRevision(prior) {
+  if(el.content.value!==prior.revised) return false;
+  el.content.value=prior.input.draft;
+  pendingRevision=null;
+  abandonReview();updateDraftCount();updateReviewButton();
+  setStatus(prior.change.kind==="move"?"Earlier paragraph order restored.":"Earlier wording restored.");
+  el.content.focus();
+  el.content.setSelectionRange(prior.change.before.start,prior.change.before.end);
+  return true;
+}
+
+async function runAnalysis(kind) {
+  const prior=kind==="writing" && pendingRevision?.revised===el.content.value ? pendingRevision:null;
+  if (!prior && kind === "writing" && currentTier === "hosted" &&
       fundingPausedUntil > Date.now() && !isArticleLink(el.content.value)) {
     showFundingPause();
     return;
@@ -592,10 +519,10 @@ async function runAnalysis(kind, prior = null) {
   const tier = currentTier;
   if (kind === "detailed" && tier !== "byok") {
     el.settings.open = true;
-    setStatus("Choose your own provider key for the detailed multi-pass report.", true);
+    setStatus("Choose your own provider key for a detailed editorial report.", true);
     return;
   }
-  const sourceText = kind === "writing" ? $("source-text").value.trim() : "";
+  const sourceText = $("source-text").value.trim();
   const sourceName = $("source-name").value.trim();
   if (sourceText && !sourceName) {
     setStatus("Give the record a name so the writer can trace the evidence.", true);
@@ -614,8 +541,9 @@ async function runAnalysis(kind, prior = null) {
   }
 
   const audience = $("reader-assignment").value;
-  const assignment = kind === "writing" && audience.trim() ? audience : "";
-  const coverage = kind === "writing" ? articleIntake.coverage : undefined;
+  const assignment = [audience.trim(), kind === "detailed" && mode === "full-response"
+    ? "Read the complete conversation reply, including its introduction and sign-off, for how well it addresses the reader’s request." : ""].filter(Boolean).join("\n");
+  const coverage = articleIntake.coverage;
   const inputLength = articleSize({draft, source:sourceText ? {text:sourceText,name:sourceName} : null, assignment, coverage});
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
     const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, imported page material, audience note and source. Try a shorter source or use a provider key under Review options for a longer draft. If you submit an excerpt, the ratings apply only to that text.";
@@ -627,7 +555,7 @@ async function runAnalysis(kind, prior = null) {
   const run = new AbortController();
   activeRun = run;
   el.analyzeButton.disabled = el.detailedButton.disabled = true;
-  let deadline = kind === "writing" ? setTimeout(() => run.abort(), 90000) : null;
+  let deadline = setTimeout(() => run.abort(), 90000);
   let sentSponsoredReview = false;
   const analyze = async request => {
     run.signal.throwIfAborted();
@@ -635,148 +563,138 @@ async function runAnalysis(kind, prior = null) {
   };
 
   try {
-    if (kind === "writing") {
-      setStatus("Reading your draft…");
-      const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
-      if (articleIntake.isExcerpt) input.excerpt = true;
-      if (coverage) input.coverage = coverage;
-      if (assignment) input.assignment = assignment;
-      let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
-      let privateCopy = null;
-      const review = await readArticle(input, async request => {
-        if (tier === "byok") return analyze(request);
-        const config = await refreshSponsor();
-        run.signal.throwIfAborted();
-        if (fundingPausedUntil > Date.now()) {
-          const error = new Error("Sponsored reviews are paused.");
-          error.code = "sponsor_funding_paused";
-          error.fundingPausedUntil = new Date(fundingPausedUntil).toISOString();
-          throw error;
-        }
-        if (config.allowance?.remaining === 0) {
-          const error = new Error("Daily allowance used.");
-          error.code = "daily_allowance_exhausted";
-          throw error;
-        }
-        let token;
-        try {
-          token = await getTurnstileToken(run.signal, config.siteKey);
-        } catch (error) {
-          if (run.signal.aborted) throw error;
-          const failure = new Error("The browser check stopped before your draft was sent.", {cause:error});
-          failure.code = "browser_check";
-          throw failure;
-        }
-        if (Number.isSafeInteger(config.timeoutMs) && config.timeoutMs > 0 && config.timeoutMs <= 3600000) {
-          clearTimeout(deadline);
-          deadline = setTimeout(() => run.abort(), config.timeoutMs + 5000);
-        }
-        sentSponsoredReview = true;
-        const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,
-          headers:{"Content-Type":"application/json","X-Turnstile-Token":token},body:JSON.stringify(input)});
-        if (!response.ok) {
-          const failure = new Error("The sponsored review could not finish.");
-          failure.status = response.status;
-          if (response.status === 429) {
-            const details = await response.json().catch(() => null);
-            failure.code = details?.code;
-            failure.fundingPausedUntil = details?.fundingPausedUntil;
-          }
-          throw failure;
-        }
-        const answer = await response.json();
-        reviewer = answer.reviewer || null;
-        if (config.installation === "self-hosted" && config.history?.enabled === true) {
-          if (typeof answer.saveReceipt === "string" || (config.history.mode === "standalone" && input.source)) {
-            privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
-          }
-        }
-        return answer.text;
-      });
-      if (activeRun !== run) return;
-      el.resultSection.hidden = false;
-      el.resultHeading.textContent = input.excerpt ? "Your excerpt review" : "Your article review";
-      el.summary.textContent = review.takeaway;
-      el.result.className = "writing-notes";
-      if (review.sourceName) {
-        sourcedReading = review;
-        $("reading-record").hidden = false;
-        const scope = [review.factCheckIncomplete
-          ? "The fact check is incomplete. Review outstanding claims against “" + review.sourceName + "”."
-          : "Compared with “" + review.sourceName + "”. Other claims may still need reporting."];
-        if (review.unmatchedEvidence) scope.push("Unmatched source citations: " + review.unmatchedEvidence + ".");
-        if (review.omitted) scope.push("Omitted passage notes: " + review.omitted + ".");
-        $("record-scope").textContent = scope.join(" ");
+    setStatus("Reading your draft…");
+    const input = {draft, genre:$("article-genre").value, source:sourceText ? {name:sourceName,text:sourceText} : null};
+    if (articleIntake.isExcerpt) input.excerpt = true;
+    if (coverage) input.coverage = coverage;
+    if (assignment) input.assignment = assignment;
+    let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
+    let privateCopy = null;
+    const review = await readArticle(input, async request => {
+      if (tier === "byok") return analyze(request);
+      const config = await refreshSponsor();
+      run.signal.throwIfAborted();
+      if (fundingPausedUntil > Date.now()) {
+        const error = new Error("Sponsored reviews are paused.");
+        error.code = "sponsor_funding_paused";
+        error.fundingPausedUntil = new Date(fundingPausedUntil).toISOString();
+        throw error;
       }
-      const sameReviewer = prior && reviewer && prior.reviewer &&
-        prior.reviewer.provider === reviewer.provider && prior.reviewer.model === reviewer.model &&
-        JSON.stringify(prior.reviewer.settings ?? {}) === JSON.stringify(reviewer.settings ?? {}) &&
-        prior.input.genre === input.genre && prior.input.assignment === input.assignment &&
-        prior.input.excerpt === input.excerpt && JSON.stringify(prior.input.source) === JSON.stringify(input.source) &&
-        JSON.stringify(prior.input.coverage) === JSON.stringify(input.coverage);
-      showArticle(el.result,review,el.content,(decision)=>{
-        updateDraftCount();
-        if (decision?.restored) {
-          el.summary.textContent = review.takeaway;
-          sourcedReading = review.sourceName ? review : null;
-          $("reading-record").hidden = !sourcedReading;
-          $("compare-reviewed").textContent = "Compare a revision";
-          setStatus("Original draft restored.");
-          return;
+      if (config.allowance?.remaining === 0) {
+        const error = new Error("Daily allowance used.");
+        error.code = "daily_allowance_exhausted";
+        throw error;
+      }
+      let token;
+      try {
+        token = await getTurnstileToken(run.signal, config.siteKey);
+      } catch (error) {
+        if (run.signal.aborted) throw error;
+        const failure = new Error("The browser check stopped before your draft was sent.", {cause:error});
+        failure.code = "browser_check";
+        throw failure;
+      }
+      if (Number.isSafeInteger(config.timeoutMs) && config.timeoutMs > 0 && config.timeoutMs <= 3600000) {
+        clearTimeout(deadline);
+        deadline = setTimeout(() => run.abort(), config.timeoutMs + 5000);
+      }
+      sentSponsoredReview = true;
+      const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,
+        headers:{"Content-Type":"application/json","X-Turnstile-Token":token},body:JSON.stringify(input)});
+      if (!response.ok) {
+        const failure = new Error("The sponsored review could not finish.");
+        failure.status = response.status;
+        if (response.status === 429) {
+          const details = await response.json().catch(() => null);
+          failure.code = details?.code;
+          failure.fundingPausedUntil = details?.fundingPausedUntil;
         }
-        if (decision?.fromPlan) {
-          sourcedReading = null;
-          $("reading-record").hidden = true;
-        }
-        el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
-        $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
-        setStatus("Edit saved to your draft.");
-      }, {previous:sameReviewer ? prior.reading : null, reviewAgain:reading => runAnalysis("writing",{reading, reviewer, input})});
-      el.result.append(reporterFeedback(rubricVersion,sponsor));
-      const compare = $("compare-reviewed");
-      if (privateCopy) {
-        // The history module is served only by an authenticated installation with storage enabled.
-        try {
-          const {offerPrivateSave} = await import("./saved-reviews.mjs");
-          if (activeRun !== run) return;
-          offerPrivateSave($("private-review"), {...privateCopy, facts:review.facts});
-        } catch {
-          if (activeRun !== run) return;
-          $("private-review").hidden = false;
-          $("private-review").textContent = "Saving is unavailable. You can still use this review.";
+        throw failure;
+      }
+      const answer = await response.json();
+      reviewer = answer.reviewer || null;
+      if (config.installation === "self-hosted" && config.history?.enabled === true) {
+        if (typeof answer.saveReceipt === "string" || (config.history.mode === "standalone" && input.source)) {
+          privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
         }
       }
-      compare.textContent = "Compare a revision";
-      compare.hidden = false;
-      compare.onclick = () => sendToComparison({...input,draftId:comparisonDraftId},review,reviewer)
-        .catch(error=>setStatus(error.message,true));
-      setStatus("");
-      focusArticleReview();
-    } else {
-      setStatus("Loading the writing and fact-checking guides…");
-      if (!document.getElementById("report-markdown-renderer")) {
-        const script = document.createElement("script");
-        script.id = "report-markdown-renderer";
-        script.src = "https://cdn.jsdelivr.net/npm/marked/marked.min.js";
-        document.head.append(script);
-      }
-      el.resultSection.hidden = el.progressList.hidden = false;
-      el.resultHeading.textContent = "Detailed analysis";
-      const skills = await loadAllSkillFiles();
+      return answer.text;
+    });
+    if (activeRun !== run) return;
+    el.resultSection.hidden = false;
+    if (kind === "detailed") {
+      const rubric = await sharedEditorialRubric();
       if (activeRun !== run) return;
-      const orchestrator = new window.SLOPCHECK_ORCHESTRATOR_CLASS({
-        provider: { ...provider, analyze }, model, apiKey, manifestSkillContent: skills.skillContent,
-      });
-      const report = await orchestrator.analyze({
-        userContent: draft, mode,
-        onProgress: event => { if (activeRun === run) handleProgress(event); },
-      });
-      if (activeRun !== run) return;
-      renderResult(report);
+      el.resultHeading.textContent = "Detailed editorial report";
+      el.result.className = "result-content";
+      showEditorialReport(el.result, review, rubric);
       el.reportActions.hidden = false;
-      setStatus("Analysis complete.");
+      setStatus("");
       el.resultHeading.focus();
+      return;
     }
+    el.resultHeading.textContent = input.excerpt ? "Your excerpt review" : "Your article review";
+    el.summary.textContent = review.takeaway;
+    el.result.className = "writing-notes";
+    if (review.sourceName) {
+      sourcedReading = review;
+      $("reading-record").hidden = false;
+      const scope = [review.factCheckIncomplete
+        ? "The fact check is incomplete. Review outstanding claims against “" + review.sourceName + "”."
+        : "Compared with “" + review.sourceName + "”. Other claims may still need reporting."];
+      if (review.unmatchedEvidence) scope.push("Unmatched source citations: " + review.unmatchedEvidence + ".");
+      if (review.omitted) scope.push("Omitted passage notes: " + review.omitted + ".");
+      $("record-scope").textContent = scope.join(" ");
+    }
+    const conditions = prior ? changedReviewConditions(prior, {reviewer, input}) : null;
+    pendingRevision = null;
+    showArticle(el.result,review,el.content,(decision)=>{
+      updateDraftCount();
+      if (decision?.restored) {
+        pendingRevision = null;
+        el.summary.textContent = review.takeaway;
+        sourcedReading = review.sourceName ? review : null;
+        $("reading-record").hidden = !sourcedReading;
+        $("compare-reviewed").textContent = "Compare a revision";
+        setStatus("Original draft restored.");
+        return;
+      }
+      if (decision?.fromPlan) {
+        pendingRevision = decision.change ? {input, reading: review, reviewer, change: decision.change, revised: decision.revised} : null;
+        sourcedReading = null;
+        $("reading-record").hidden = true;
+      } else {
+        pendingRevision = null;
+      }
+      el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
+      $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
+      setStatus("Edit saved to your draft.");
+    }, {
+      previous: conditions?.length === 0 ? prior.reading : null,
+      revision: prior ? {change: prior.change, conditions, restore: () => restoreEarlierRevision(prior)} : null,
+      reviewAgain: () => runAnalysis("writing"),
+    });
+    el.result.append(reporterFeedback(rubricVersion,sponsor));
+    const compare = $("compare-reviewed");
+    if (privateCopy) {
+      // The history module is served only by an authenticated installation with storage enabled.
+      try {
+        const {offerPrivateSave} = await import("./saved-reviews.mjs");
+        if (activeRun !== run) return;
+        offerPrivateSave($("private-review"), {...privateCopy, facts:review.facts});
+      } catch {
+        if (activeRun !== run) return;
+        $("private-review").hidden = false;
+        $("private-review").textContent = "Saving is unavailable. You can still use this review.";
+      }
+    }
+    compare.textContent = "Compare a revision";
+    compare.hidden = false;
+    compare.onclick = () => sendToComparison({...input,draftId:comparisonDraftId},review,reviewer)
+      .catch(error=>setStatus(error.message,true));
+    setStatus("");
+    focusArticleReview();
+
   } catch (error) {
     if (activeRun !== run) return;
     if (kind === "writing") {
@@ -785,16 +703,19 @@ async function runAnalysis(kind, prior = null) {
         const reported = Date.parse(error.fundingPausedUntil);
         fundingPausedUntil = reported > Date.now() ? reported : Date.now() + 300000;
         showFundingPause();
-        return;
+        if(!prior) return;
+        notice="Sponsored reviews are paused.";
       }
       if (tier === "hosted" && error.code === "daily_allowance_exhausted") {
         if (sponsor?.allowance?.limit > 0) sponsor.allowance.remaining = 0;
         renderAllowance();
         setStatus("Today’s hosted reviews have been used. Your draft is still in this tab.");
         $("allowance-summary").focus();
-        return;
+        if(!prior) return;
+        notice="Today’s sponsored reviews have been used.";
       }
-      if (tier === "hosted" && error.status === 429) notice = "The hosted reviewer may be busy or at its provider limit. Try again later.";
+      if (tier === "hosted" && error.status === 429 && !["daily_allowance_exhausted","sponsor_funding_paused"].includes(error.code))
+        notice = "The hosted reviewer may be busy or at its provider limit. Try again later.";
       if (error.code === "browser_check") notice = "The browser check stopped before your draft was sent. Try again once the check can load.";
       if (tier === "hosted" && error.status === 403) notice = "The service couldn’t verify the browser check. Try again to start a fresh check.";
       if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
@@ -804,7 +725,9 @@ async function runAnalysis(kind, prior = null) {
       el.resultSection.hidden = false;
       el.resultHeading.textContent = "Your review couldn’t finish";
       el.summary.textContent = notice + " Your draft is still in this tab.";
-      el.retryButton.hidden = false;
+      if(prior) el.result.append(revisionComparison(prior.change,[],null,null,()=>restoreEarlierRevision(prior)));
+      el.retryButton.hidden = tier === "hosted" &&
+        ["daily_allowance_exhausted","sponsor_funding_paused"].includes(error.code);
       el.resultHeading.focus();
     } else {
       setStatus(error.message || "The detailed report could not finish.", true);
@@ -880,49 +803,6 @@ async function getTurnstileToken(signal, siteKey) {
       fail();
     }
   });
-}
-
-function handleProgress(event) {
-  if (!event) return;
-  if (event.stage === "planning" || event.stage === "strategy") {
-    setStatus(event.message);
-    appendProgressItem(event.message);
-    return;
-  }
-  if (event.stage === "pass") {
-    setStatus(event.message);
-    appendProgressItem(event.message);
-    return;
-  }
-  if (event.stage === "pass-complete" && event.partial) {
-    appendProgressItem(`✓ ${event.message}`);
-    return;
-  }
-  if (event.stage === "complete") {
-    setStatus(event.message);
-    appendProgressItem(`✓ ${event.message}`);
-    return;
-  }
-}
-
-function appendProgressItem(message) {
-  if (!el.progressList) return;
-  const item = document.createElement("li");
-  item.textContent = message;
-  el.progressList.appendChild(item);
-}
-
-function renderResult(markdownText) {
-  el.result.className = "result-content";
-  if (window.marked && typeof el.result.setHTML === "function") {
-    // setHTML sanitizes the provider's Markdown output before inserting it.
-    el.result.setHTML(window.marked.parse(markdownText, { breaks: true, gfm: true }));
-  } else {
-    const pre = document.createElement("pre");
-    pre.textContent = markdownText;
-    el.result.replaceChildren(pre);
-  }
-  el.result.dataset.rawMarkdown = markdownText;
 }
 
 function setStatus(text, isError = false) {

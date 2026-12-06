@@ -13,6 +13,14 @@ function button(label) {
   return node;
 }
 
+// Draft comparisons use semantic insertions and deletions as well as visible version labels.
+export function markChangedWords(quote, words, side) {
+  quote.append(document.createTextNode(words.prefix));
+  if(words[side]) quote.append(element(side==="after"?"ins":"del",words[side]));
+  quote.append(document.createTextNode(words.suffix));
+  return quote;
+}
+
 // Comments belong to one finding in this tab. They leave only through a writer's copy.
 const noteDrafts = new WeakMap();
 

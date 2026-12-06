@@ -258,7 +258,11 @@ class CurlCancellationTests(unittest.TestCase):
             'if mode=="signal":signal.signal(signal.SIGTERM,signal.SIG_DFL);os.kill(os.getpid(),signal.SIGTERM)\n'
             'def stop(sig,frame):\n Path(os.environ["CURL_STOPPED"]).write_text(str(sig))\n raise SystemExit(0)\n'
             'for sig in (signal.SIGINT,signal.SIGTERM,signal.SIGHUP):signal.signal(sig,stop)\n'
-            'Path(os.environ["CURL_READY"]).write_text(str(os.getpid()))\ntime.sleep(30)\n')
+            'ready = Path(os.environ["CURL_READY"])\n'
+            'pending = ready.with_suffix(".pending")\n'
+            'pending.write_text(str(os.getpid()))\n'
+            'pending.replace(ready)\n'
+            'time.sleep(30)\n')
         worker.write_text(python_code)
         setup_code = python_code
         with tarfile.open(archive,'w:gz') as output:

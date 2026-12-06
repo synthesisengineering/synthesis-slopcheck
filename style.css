@@ -343,23 +343,6 @@ textarea:focus {
   font-size: 0.85rem;
 }
 
-/* Progress list (multi-pass analysis) */
-.progress-list {
-  list-style: none;
-  padding: 0.5rem 0 0;
-  margin: 0.5rem 0 0;
-  font-family: var(--font-sans);
-  font-size: 0.9rem;
-  color: var(--text-muted);
-}
-
-.progress-list li {
-  margin: 0.2rem 0;
-  padding: 0.15rem 0;
-  border-left: 2px solid var(--border);
-  padding-left: 0.75rem;
-}
-
 /* Bookmarklet link styling */
 .bookmarklet {
   display: inline-block;
@@ -641,6 +624,19 @@ textarea:focus {
 .story-average small, .component-scores small { margin-inline-start: .4rem; font-size: .8rem; font-weight: 400; }
 .component-scores { display:flex; flex-wrap:wrap; list-style:none; gap:.05rem .85rem; margin:.3rem 0 0; padding:0; flex-basis:100%; }
 .component-scores li { margin:0; font-size: .86rem; }
+.revision-comparison { margin-block:.4rem 1.2rem; padding:clamp(.8rem,2vw,1.3rem); border:1px solid var(--border); border-radius:.35rem; background:var(--surface); }
+.revision-comparison h3, .revision-comparison h4, .revision-comparison h5 { margin:0 0 .45rem; }
+.revision-comparison h4, .revision-comparison h5 { font:600 .9rem/1.4 var(--font-sans); }
+.revision-comparison p { margin:.65rem 0; }
+.revision-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem 1.3rem; margin:.85rem 0; }
+.revision-comparison blockquote { margin:0; padding-inline-start:.75rem; border-inline-start:2px solid var(--border); white-space:pre-wrap; overflow-wrap:anywhere; }
+.revision-comparison ins { background:#e3efdf; text-decoration:underline; text-underline-offset:.15em; }
+.revision-comparison del { color:#694743; background:#f8ebe8; }
+.revision-choices { display:flex; flex-wrap:wrap; align-items:center; gap:.3rem .85rem; margin-top:.75rem; }
+.revision-reporting { border-top:1px solid var(--border); margin-top:.6rem; padding-top:.3rem; }
+.revision-reporting summary { cursor:pointer; }
+.revision-citation { margin-top:.6rem; }
+@media(max-width:40rem) { .revision-pair { grid-template-columns:1fr; } }
 .score-link, .first-reading .link-button { border:0; padding:.15rem 0; background:none; font:550 .8rem/1.4 var(--font-sans); color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:.17em; }
 .first-reading { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-block:1px solid var(--border); }
 .first-reading > section { margin:0; min-width:0; padding:.85rem .85rem .75rem; overflow-wrap:anywhere; }

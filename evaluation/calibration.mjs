@@ -6,7 +6,8 @@ import {pointCounts,pointScorecard,recordPointPair} from "./point-scores.mjs";
 function reviewerLabel(spec) {
   const {config}=spec;
   return {provider:config.reviewer.provider,model:config.reviewer.model,settings:config.reviewer.settings,runMode:spec.mode,settingsFingerprint:config.fingerprint,
-    rubricVersion:config.rubricVersion,rubricHash:config.rubricHash,engineVersion:config.engineVersion};
+    rubricVersion:config.rubricVersion,rubricHash:config.rubricHash,engineVersion:config.engineVersion,
+    ...(config.editorialRubric ? {editorialRubric:config.editorialRubric} : {})};
 }
 function axisCounts() {
   return {compared:0,same:0,higherInLeft:0,higherInRight:0,unrated:0,missing:0,samePassage:0,differentPassage:0,

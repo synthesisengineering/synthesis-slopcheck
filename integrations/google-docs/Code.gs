@@ -76,22 +76,15 @@ function analyzeText(text, options) {
     );
   }
 
-  const systemPrompt = (
-    "You are Slopcheck, an editorial analyst applying the synthesis engineering slop-detection methodology. " +
-    "Apply the two-axis discipline: AI-provenance signals (Axis 1) and slop-independence (Axis 2). Report both separately. " +
-    "Honor ESL safe-harbor. Use zero em-dashes in your output. " +
-    "Use plain-text Markdown suitable for a sidebar (no tables, short headings)."
-  );
-  const userPrompt = (
-    "Analyze this content. Return: (1) AI-provenance verdict; (2) slop-independence verdict; " +
-    "(3) top 3 revision recommendations; (4) one-paragraph overall verdict.\n\n---\n\n" + text
-  );
-
+  const userPrompt = "Submitted passage:\n\n" + text;
+  let raw;
   if (options.useByok) {
     if (!options.byokKey || !options.byokProvider) throw new Error("Choose a provider and enter its API key.");
-    return callByok_(options.byokProvider, options.byokKey, options.byokModel, systemPrompt, userPrompt);
+    raw = callByok_(options.byokProvider, options.byokKey, options.byokModel, installationReviewPrompt_(), userPrompt);
+  } else {
+    raw = callHosted_(installationReviewPrompt_(), userPrompt, text);
   }
-  return callHosted_(systemPrompt, userPrompt, text);
+  return formatPassageReview(raw, text);
 }
 
 function callHosted_(systemPrompt, userPrompt, text) {

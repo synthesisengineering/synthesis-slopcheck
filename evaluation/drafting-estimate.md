@@ -16,7 +16,7 @@ node evaluation/build-involvement-reference.mjs metadata.json labeled.jsonl refe
 
 Each split needs at least 100 eligible examples of each drafting origin. This minimum lets the program run. A deployment still needs evidence on the population where people will use it. Check coverage, human false positives, missed model drafts, false confidence and uncertainty for each relevant group. Check again when writers, models or editing processes change. If the results fail on a relevant group, narrow the approved population or leave the estimate unavailable.
 
-Set `SLOPCHECK_INVOLVEMENT_PROFILE` to the operator-approved reference file in the self-hosted service or when assembling the public Pages package. The default has no reference. The exported profile contains counts, coefficients and the five descriptive fields. It contains no training texts. The user confirms that their text fits the described population. Mixed drafting has its own unsupported outcome.
+By default, the editor serves no reference or numerical origin estimate. Once the installation owner has approved the reference and the intended audience, set `SLOPCHECK_INVOLVEMENT_PROFILE` to the reference file in the Node service or the environment assembling that installation’s Pages package. The packager validates the file and exports only the aggregate counts, coefficients and five descriptive fields. Raw sample files and invalid references fail the build. The reader confirms that their text fits the evaluated population. Mixed drafting has its own unsupported outcome. The [voluntary evidence guide](../hosting/PROVENANCE.md) explains the separate requirements for declarations, signed records and issuer findings.
 
 ## Reading the result
 

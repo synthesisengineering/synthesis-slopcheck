@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer"><title>How was this draft made? · Synthesis SlopCheck</title>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="learn.css">
+</head><body class="guide-page">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="sitebar"><nav class="bar-inner" aria-label="SlopCheck">
+<a class="brand" href="index.html"><!-- installation-name -->Synthesis SlopCheck<!-- /installation-name --></a>
+<div class="page-links"><a href="faq.html#authorship">About authorship</a></div>
+<a class="editor-link" href="index.html">Review a draft</a>
+</nav><!-- installation-owner --></header>
+<main class="guide-main evidence-page" id="main"><h1>How was this draft made?</h1>
+<p class="lead">A reporter may write a story, ask a tool to translate an interview, and edit the translation. A writer’s account, a signed editing record and a watermark each describe a different part of that work. You decide which evidence to check. The writing review runs independently.</p>
+<p>Start with the exact version you want to examine. This tab keeps its findings in memory. Editing the words clears their findings. Closing the tab clears everything.</p>
+<label for="p-scope">What are you checking?</label>
+<select id="p-scope"><option value="whole_draft">A whole draft</option><option value="selected_passage">A selected passage</option></select>
+<label for="p-text">Exact words to check</label><textarea id="p-text" rows="7" maxlength="48000" spellcheck="false" autocomplete="off"></textarea>
+<section><h2>What the writer says</h2>
+<p>Record a first-person account in this tab. A declaration can describe assistance that left no technical mark.</p>
+<label for="p-declaration">Writer’s account</label><select id="p-declaration"><option value="">Choose an account</option></select>
+<button id="p-record" type="button" class="note-button">Record declaration in this tab</button></section>
+<section><h2>Checks on the wording</h2>
+<details><summary>Compare the writing with a reference group</summary>
+<p>A statistical comparison asks how often similar samples in a defined reference group were model-drafted. Writers from another group may have different habits. This check runs in your browser.</p>
+<p id="p-reference">Checking whether this installation has a reference group…</p>
+<label for="p-match">Which description fits?</label><select id="p-match"><option value="">Choose a description</option><option value="match">My complete draft fits the named population</option><option value="mixed">Mixed authorship or revision</option><option value="other">Another population or unsure</option></select>
+<button type="button" class="note-button" id="p-estimate">Run local comparison</button></details>
+<details><summary>Ask Mistral to check for its text watermark</summary>
+<p>The verifier can look for Mistral’s mark in eligible text. A mark could come from a translation. A completed check with no mark leaves authorship open.</p>
+<p id="p-mistral-policy" role="status">Checking availability…</p>
+<fieldset id="p-mistral-controls" disabled><legend>Send only the exact words above</legend>
+<label for="p-mistral-class">Permission to send these words</label><select id="p-mistral-class"><option value="">Choose a permission</option><option value="published">These words are published and cleared to send</option></select>
+<label><input id="p-mistral-ok" type="checkbox" autocomplete="off"> Send this text through this installation to Mistral under the handling terms shown here.</label>
+<button id="p-mistral" type="button" class="note-button">Send these words to Mistral</button></fieldset></details>
+<details><summary>Verify a signed revision record</summary>
+<p>A writing system can sign a receipt for one action on an exact version of a draft. For example, a record of feedback establishes a review. The browser checks the signature and matches the wording you entered above.</p>
+<p id="p-workflow-policy">Checking availability…</p>
+<fieldset id="p-workflow-controls" disabled><legend>Local signature check</legend>
+<label for="p-workflow-class">Permission to check these words and receipt</label><select id="p-workflow-class"><option value="">Choose a permission</option><option value="published">These words are published and cleared to check</option></select>
+<label for="p-receipt">Signed workflow receipt</label><textarea id="p-receipt" rows="3" maxlength="16384" autocomplete="off"></textarea>
+<button type="button" class="note-button" id="p-workflow">Verify receipt in this browser</button></fieldset></details>
+</section>
+<section><h2>Check an original file</h2>
+<p>Some original images contain signed Content Credentials identifying their signer and recorded actions. A credential on a photograph covers that image. Pasting text from a document does not bring its file credentials along.</p>
+<p id="p-file-policy" role="status">Checking availability…</p>
+<fieldset id="p-file-controls" disabled><legend>Offline verification on this installation</legend>
+<label for="p-file-input">Original PNG or JPEG, up to 4 MiB</label><input type="file" id="p-file-input" accept="image/png,image/jpeg">
+<label for="p-file-class">Permission to send this file to this installation</label><select id="p-file-class"><option value="">Choose a permission</option><option value="published">This file is published and cleared to check</option></select>
+<label><input id="p-file-ok" type="checkbox" autocomplete="off"> Send only this file to this installation’s offline verifier.</label>
+<button type="button" class="note-button" id="p-file">Check this file</button></fieldset></section>
+<section aria-labelledby="evidence-heading"><h2 id="evidence-heading">Evidence for this version</h2>
+<p id="p-status" role="status">No checks have run.</p><div id="p-results" aria-live="polite"></div></section>
+<p><a href="index.html">Return to the writing review</a> · <a href="faq.html#synthid">What a watermark can tell an editor</a></p>
+<noscript><p>Enable JavaScript to check evidence in this tab.</p></noscript>
+</main><script type="module" src="provenance-view.mjs"></script></body></html>

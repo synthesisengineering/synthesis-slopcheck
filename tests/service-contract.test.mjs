@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,6 +71,10 @@ test("authorization, method, request bounds and quotas stop work before a model 
   assert.equal((await service(request("/v1/reviews", input, token, "quota-test"))).status, 429);
   const meta = await (await service(request("/v1/reviews/meta", undefined, token))).json();
   assert.equal(meta.reviewer.model, reviewer.model);
+  const artifact = await readFile(new URL("../editorial-rubric.json", import.meta.url));
+  assert.deepEqual(meta.editorialRubric, {
+    version:JSON.parse(artifact).version, sha256:createHash("sha256").update(artifact).digest("hex")
+  });
   assert.match(meta.fingerprint, /^[a-f0-9]{64}$/u);
   assert.equal(calls(), 0);
 });
@@ -188,6 +192,7 @@ test("the installed HTTP service and official MCP client use one reviewer and re
   const modelReview = await client.callTool({name:"review_article",
     arguments:{...input, idempotencyKey:key, expectedFingerprint:meta.fingerprint}});
   assert.ok(!modelReview.isError, JSON.stringify(modelReview.content));
+  assert.deepEqual(modelReview.structuredContent.editorialRubric, meta.editorialRubric);
   const viaHttp = await fetch(base + "/v1/reviews", {method:"POST",body:JSON.stringify(input),
     headers:{...headers,"Content-Type":"application/json","Idempotency-Key":key}});
   assert.equal(viaHttp.status,200);

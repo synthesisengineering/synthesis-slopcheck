@@ -2,6 +2,39 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { editorialPlan, applySuggestion, pointValue, storyAverage } from "../article-edits.mjs";
 import { paragraphs } from "../writer-review.mjs";
+import {revisionPassages, changedReviewConditions} from "../article-edits.mjs";
+
+test("a revision remembers the exact wording or paragraph that was moved, even when other text repeats",()=>{
+  const draft="First word.\n\nKeep the word.\n\nMove this paragraph.\n\nA final line.";
+  const [replace,move,forward]=editorialPlan([
+    {kind:"replace",paragraph:2,quote:"the word",replacement:"the phrase",direction:"Specify the wording."},
+    {kind:"move",paragraph:3,quote:"Move this paragraph.",beforeParagraph:1,direction:"Move earlier."},
+    {kind:"move",paragraph:2,quote:"Keep the word.",beforeParagraph:4,direction:"Move later."}],paragraphs(draft));
+  const own="the exact words",revised=applySuggestion(draft,draft,replace,own);
+  const change=revisionPassages(draft,revised,replace,own);
+  assert.equal(change.before.text,"the word");assert.equal(change.after.text,own);assert.equal(change.after.paragraph,2);
+  assert.equal(revised.slice(change.after.start,change.after.end),own);
+  assert.equal(revisionPassages(draft,revised+" Another sentence.",replace,own),null);
+  const multiline="the phrase.\n\nA second thought.";
+  const wrapped=revisionPassages(draft,applySuggestion(draft,draft,replace,multiline),replace,multiline);
+  assert.equal(wrapped.after.paragraph,2);assert.equal(wrapped.after.endParagraph,3);
+  for(const [edit,target] of [[move,1],[forward,3]]) {
+    const changed=applySuggestion(draft,draft,edit), span=revisionPassages(draft,changed,edit);
+    assert.equal(span.before.paragraph,edit.paragraph);assert.equal(span.after.paragraph,target);
+    assert.equal(changed.slice(span.after.start,span.after.end),span.before.text);
+  }
+});
+
+test("score comparison names changed reporting, assignment, scope or reviewer and rejects an unidentified reviewer",()=>{
+  const input={draft:"First version.",genre:"Report",source:{name:"Log",text:"Filed."}},
+    reviewer={provider:"local",model:"example",settings:{temperature:0}};
+  const prior={input,reviewer}, next={input:{...input,draft:"An edit."},reviewer};
+  assert.deepEqual(changedReviewConditions(prior,next),[]);
+  assert.deepEqual(changedReviewConditions(prior,{...next,input:{...next.input,source:null,assignment:"Evening update",excerpt:true}}),
+    ["reporting record","assignment","review scope"]);
+  assert.deepEqual(changedReviewConditions(prior,{...next,reviewer:{...reviewer,model:"other"}}),["reviewer or settings"]);
+  assert.deepEqual(changedReviewConditions(prior,{...next,reviewer:null}),["reviewer identity unavailable"]);
+});
 
 test("the story average uses all five distinct component scores and no provenance input", () => {
   const ids = ["reader-value", "contribution", "specificity", "clarity", "engagement"];

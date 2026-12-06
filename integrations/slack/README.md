@@ -1,10 +1,10 @@
 # Review a passage in Slack
 
-Mention your installation’s bot with a passage in a channel or send the passage in a direct message. A mention produces a reply in the thread, visible to people who can read it. A direct message produces a reply in the DM. The bot returns a short written analysis. The [web editor](https://tools.synthesiswriting.org/slopcheck/) offers the article radar chart and a separate source check.
+Mention your installation’s bot with a passage in a channel or send the passage in a direct message. A mention produces a reply in the thread, visible to people who can read it. A direct message produces a reply in the DM. Look for one change to consider, one detail to keep and any reporting questions, each attached to words in the passage. The bot receives only the submitted text. For five ratings, a radar chart or a comparison against a separate source, use the [web editor](https://tools.synthesiswriting.org/slopcheck/).
 
 ## Install the bot for a workspace
 
-Keep the full SlopCheck checkout on the host. The bot imports its provider adapters from the repository’s `cli` directory. From the repository root, create an environment for the bot:
+Keep the full SlopCheck checkout on the host. The bot reads the [editorial rubric](../../editorial-rubric.json) locally and imports provider adapters from the repository’s `cli` directory. From the repository root, create an environment for the bot:
 
 ~~~sh
 python3 -m venv .venv

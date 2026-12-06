@@ -70,10 +70,11 @@ async function exercise(t, options = {}) {
       return route.fulfill({status:404});
     }
     const asset = path || "index.html";
-    if (asset !== basename(asset) || !/\.(html|m?js|css)$/.test(asset)) return route.fulfill({status:404});
+    if (asset !== basename(asset) || !/\.(html|m?js|css|json)$/.test(asset)) return route.fulfill({status:404});
     try {
       const body = await readFile(new URL("../../"+asset,import.meta.url));
-      const contentType = asset.endsWith(".html") ? "text/html" : asset.endsWith(".css") ? "text/css" : "text/javascript";
+      const contentType = asset.endsWith(".html") ? "text/html" : asset.endsWith(".css") ? "text/css"
+        : asset.endsWith(".json") ? "application/json" : "text/javascript";
       return route.fulfill({contentType, body});
     } catch { return route.fulfill({status:404}); }
   });
