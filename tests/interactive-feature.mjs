@@ -1,6 +1,22 @@
 export const pollClaim = "The poll below shows that evening service won 60 percent of the votes.";
 export const ferryQuestion = "Which ferry departure suits you?";
 export const ferryInvitation = "Cast your vote below.";
+export const sidebarIntro = "The table in the sidebar lists the weekend ferry departures.";
+export const sidebarEnding = "Passengers can pick up a paper timetable at the east dock before boarding.";
+export function sidebarPage(placement = "aside", rows = true) {
+  const table = '<table><caption>Weekend departures</caption>' + (rows
+    ? '<tr><th colspan="2">Saturday</th><th>Sunday</th></tr><tr><td>7 a.m.</td><td>8 a.m.</td><td>9 a.m.</td></tr>' : '') + '</table>';
+  const adTable = '<table><caption>Advertising packages</caption><tr><th>Price</th><td>45 credits</td></tr></table>';
+  const wrapped = placement === "body" ? table : placement === "absent" ? '' :
+    '<aside aria-label="Sailing times"><p>Get other updates here.</p>' + table +
+    '<aside aria-label="Advertisement">' + adTable + '</aside></aside>';
+  return '<!doctype html><html><head><title>Riding the ferry</title></head><body><article><h1>Riding the ferry</h1>' +
+    '<p>'+sidebarIntro+'</p>'+wrapped+'<p>'+sidebarEnding+'</p>' +
+    '<aside class="ad-slot">'+adTable+'</aside><aside hidden>'+adTable+'</aside>' +
+    '<aside><table role="presentation"><tr><td>Join our mailing list</td></tr></table></aside>' +
+    '<aside><iframe title="Advertising player"></iframe></aside></article>' +
+    '<aside>'+adTable+'</aside></body></html>';
+}
 export function timetablePage(headerCells) {
   return `<!doctype html><html><head><title>Weekend ferry departures</title></head><body><article>
     <h1>Weekend ferry departures</h1><p>The ferry leaves the market landing from the berth beside the ticket office.</p>

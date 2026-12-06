@@ -1,4 +1,4 @@
-import {ballotInvitation, ballotLimits, ballotNextStep, components, componentReference} from "./article-coverage.mjs";
+import {ballotInvitation, ballotLimits, ballotNextStep, components, componentReference, missingTableRows} from "./article-coverage.mjs";
 import {paragraphs} from "./writer-review.mjs";
 
 function element(tag,text) {
@@ -29,6 +29,8 @@ export function materialPanel(coverage,draft,sourceName) {
   section.setAttribute("aria-label","What the reviewer could inspect");
   section.append(element("h4","What the reviewer could inspect"));
   const list = element("ul");
+  const visibleEmptyTables = coverage?.components.slice(0,2).filter(item=>item.kind==="table" && !item.text) ?? [];
+  let explainedMissingRows = visibleEmptyTables.length > 0;
   if (coverage) {
     const groups = new Map();
     for (const {kind} of coverage.components) groups.set(kind,(groups.get(kind) ?? 0)+1);
@@ -41,7 +43,8 @@ export function materialPanel(coverage,draft,sourceName) {
       entry.append(element("strong",components[item.kind][0] + (item.label ? " · " + item.label : "")),
         element("small",locationFor(item,lines)));
       if (item.text) entry.append(element("p",item.text));
-      entry.append(element("p",(item.clipped ? "Only part of the label or text is shown. " : "") + components[item.kind][1]));
+      const guidance = item.kind === "table" && !item.text ? missingTableRows : components[item.kind][1];
+      entry.append(element("p",(item.clipped ? "Only part of the label or text is shown. " : "") + guidance));
       if (i < 2) list.append(entry);
       else {
         if (!rest) rest = element("ul");
@@ -58,6 +61,14 @@ export function materialPanel(coverage,draft,sourceName) {
   }
   for (const ref of references.slice(0,4)) {
     const name = components[ref.kind][0].toLowerCase();
+    if (ref.kind === "table") {
+      if (visibleEmptyTables.some(item=>item.near && lines[ref.number-1].text.includes(item.near))) continue;
+      if (!coverage?.components.some(item=>item.kind==="table")) {
+        section.append(element("p","Paragraph " + ref.number + " refers to a table. " + missingTableRows));
+        explainedMissingRows = true;
+        continue;
+      }
+    }
     if (ref.ballot && !ref.ballot.readable) {
       section.append(element("p","Paragraph " + ref.number + " invites readers to vote. " + ballotLimits + " " + ballotNextStep));
       continue;
@@ -67,9 +78,11 @@ export function materialPanel(coverage,draft,sourceName) {
     section.append(element("p","Paragraph " + ref.number + " refers to the " + name + ". " + action));
   }
   if (references.length > 4) section.append(element("p","Other references appear in paragraphs " + references.slice(4).map(r=>r.number).join(", ") + "."));
-  const record = element("p",sourceName ? "Separate reporting record: " + sourceName + "." :
-    "If a claim turns on material you can see, add a named transcript, data row or results sheet under Reporting source.");
-  record.className = "material-source";
-  section.append(record);
+  if (sourceName || !explainedMissingRows) {
+    const record = element("p",sourceName ? "Separate reporting record: " + sourceName + "." :
+      "If a claim turns on material you can see, add a named transcript, data row or results sheet under Reporting source.");
+    record.className = "material-source";
+    section.append(record);
+  }
   return section;
 }

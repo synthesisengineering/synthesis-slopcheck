@@ -1812,6 +1812,47 @@ test("self-hosted feedback uses the operator's destination and defaults to priva
     await page.close();
   }
 });
+test("a reporter can read a source table in a sidebar and see what to do when its rows are missing", async t => {
+  const {browser,url} = await openSite(t);
+  const {sidebarPage,sidebarIntro} = await import("../interactive-feature.mjs");
+  const {extractArticle} = await import("../../article-input/extract.mjs");
+  for (const width of [1152,390]) {
+    const page = await browser.newPage({viewport:{width,height:850}});
+    let reviews = 0;
+    await page.route("**/api/import",route=>{
+      const address = route.request().postDataJSON().url;
+      const placement = new URL(address).pathname.slice(1);
+      return route.fulfill({json:extractArticle(sidebarPage(placement,placement!=="empty"),address)});
+    });
+    await page.route("**/api/review",route=>{
+      if (route.request().method()==="POST") reviews++;
+      return route.continue();
+    });
+    await page.goto(url);
+    const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+    const inventory = page.locator("#import-material");
+    for (const placement of ["aside","empty","absent"]) {
+      await draft.fill("https://news.example.org/"+placement);
+      await page.getByRole("button",{name:"Preview article",exact:true}).click();
+      await page.waitForFunction(words=>document.querySelector("#content").value.includes(words),sidebarIntro);
+      const text = await inventory.innerText();
+      if (placement === "aside") {
+        assert.match(text,/Saturday \(columns 1–2\) \| Sunday \(column 3\)/);
+        assert.match(await draft.inputValue(),/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
+      } else {
+        assert.match(text,/could not read.*rows/i);
+        assert.match(text,/headings/i);
+        assert.match(text,/Reporting source/);
+        assert.doesNotMatch(text,/8 a\.m\.|45 credits/);
+      }
+      assert.equal(reviews,0);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"sidebar-"+placement+"-"+width+".png")});
+    }
+    await page.close();
+  }
+});
+
 test("a reporter can read the middle departure under the right day when a timetable has a merged header", async t => {
   const {browser,url} = await openSite(t);
   const {timetablePage} = await import("../interactive-feature.mjs");
