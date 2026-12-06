@@ -1,0 +1,43 @@
+{
+  "gate-morning": {
+    "id": "gate-morning",
+    "revision": "morning-2",
+    "headline": "At the market gate",
+    "edition": "Morning",
+    "credit": "Jo Vale",
+    "scope": "complete",
+    "copy": [
+      ["paragraph", "The first delivery arrived at seven."],
+      ["heading", "At the north entrance"],
+      ["quote", "We had the chalkboard out before the first stall opened."],
+      ["list-item", "1. Count arrivals at the north entrance."],
+      ["caption", "The chalkboard beside the north gate at dawn."],
+      ["paragraph", "By eight, rain had washed the chalk from the board."]
+    ],
+    "licensedReviewers": [{"provider":"ollama","model":"*"}]
+  },
+  "gate-evening": {
+    "id": "gate-evening",
+    "revision": "evening-1",
+    "headline": "At the market gate",
+    "edition": "Evening",
+    "credit": "Jo Vale",
+    "scope": "complete",
+    "copy": [
+      ["paragraph", "The last bus driver bought the remaining loaf."],
+      ["paragraph", "The keeper latched the south gate at six."]
+    ],
+    "licensedReviewers": []
+  },
+  "gate-opening": {
+    "id": "gate-opening",
+    "revision": "opening-1",
+    "headline": "Counting the entrances",
+    "edition": "Morning",
+    "credit": "Lee Moss",
+    "scope": "partial",
+    "omissions": ["The publisher supplied only the opening. The ending is missing."],
+    "copy": [["paragraph", "The counter at the north gate recorded each entry."]],
+    "licensedReviewers": [{"provider":"ollama","model":"*"}]
+  }
+}

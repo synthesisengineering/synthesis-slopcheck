@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SlopCheck article-source result, version 1",
+  "type": "object",
+  "required": ["version","adapterVersion","status"],
+  "additionalProperties": false,
+  "definitions": {
+    "label": { "type": "string", "minLength": 1, "maxLength": 512 },
+    "instant": { "type": "string", "minLength": 16, "maxLength": 40, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+(?:Z|[+-][0-9]{2}:[0-9]{2})$" },
+    "block": {
+      "type": "object", "required": ["kind","text"], "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["paragraph","heading","quote","list-item","caption"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 48000 }
+      }
+    },
+    "reviewer": {
+      "type": "object", "required": ["provider","model"], "additionalProperties": false,
+      "properties": {
+        "provider": { "enum": ["openai","anthropic","google","ollama"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 256 }
+      }
+    },
+    "coverage": {
+      "type": "object", "required": ["components","additional"], "additionalProperties": false,
+      "properties": {
+        "components": {
+          "type": "array", "minItems": 1, "maxItems": 32, "items": {
+            "type": "object", "required": ["kind","label","near","text","clipped"], "additionalProperties": false,
+            "properties": {
+              "kind": { "enum": ["video","audio","image","table","poll","quiz","game","tool","graphic","interactive"] },
+              "label": { "type": "string", "maxLength": 160 },
+              "near": { "type": "string", "maxLength": 140 },
+              "text": { "type": "string", "maxLength": 800 },
+              "clipped": { "type": "boolean" }
+            }
+          }
+        },
+        "additional": { "type": "integer", "minimum": 0, "maximum": 45000 }
+      }
+    }
+  },
+  "properties": {
+    "version": { "const": 1 },
+    "adapterVersion": { "type": "string", "minLength": 1, "maxLength": 96 },
+    "status": { "enum": ["ok","denied","withdrawn","not_found","unavailable"] },
+    "article": {
+      "type": "object", "required": ["canonicalUrl","title","blocks","completeness"], "additionalProperties": false,
+      "properties": {
+        "canonicalUrl": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "alternateUrls": {
+          "type": "array", "maxItems": 16, "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+        },
+        "title": { "$ref": "#/definitions/label" },
+        "blocks": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "#/definitions/block" } },
+        "completeness": { "enum": ["complete","partial","unknown"] },
+        "missing": { "type": "array", "maxItems": 16, "items": { "$ref": "#/definitions/label" } },
+        "sourceId": { "$ref": "#/definitions/label" }, "revision": { "$ref": "#/definitions/label" },
+        "publication": { "$ref": "#/definitions/label" }, "edition": { "$ref": "#/definitions/label" },
+        "byline": { "$ref": "#/definitions/label" }, "publishedAt": { "$ref": "#/definitions/instant" },
+        "updatedAt": { "$ref": "#/definitions/instant" }, "coverage": { "$ref": "#/definitions/coverage" }
+      }
+    },
+    "rights": {
+      "type": "object", "required": ["reviewers"], "additionalProperties": false,
+      "properties": {
+        "reviewers": { "type": "array", "maxItems": 64, "uniqueItems": true, "items": { "$ref": "#/definitions/reviewer" } },
+        "notice": { "$ref": "#/definitions/label" }
+      }
+    }
+  },
+  "if": { "properties": { "status": { "const": "ok" } } },
+  "then": { "required": ["article","rights"] },
+  "else": { "not": { "anyOf": [{ "required": ["article"] }, { "required": ["rights"] }] } }
+}

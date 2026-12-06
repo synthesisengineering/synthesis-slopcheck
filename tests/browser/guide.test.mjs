@@ -1113,6 +1113,370 @@ test("a stopped link preview keeps the address and offers the next editorial ste
   assert.deepEqual(submissions, []);
 });
 
+test("link recovery preserves the reporter's work and can review a selected passage on a phone", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const submissions = [];
+  await page.route("**/api/review", route => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({json:{installation:"public",provider:"Test reviewer",maxCharacters:48000,
+        allowance:{limit:100,remaining:84,resetsAt:new Date(Date.now()+3600000).toISOString()}}});
+    }
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.route("**/api/import", route => route.fulfill({status:403,json:{
+    code:"subscriber_only",error:"The publisher marked this story as subscriber-only."
+  }}));
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  const address = "https://news.example.org/walking-guide";
+  await page.getByLabel("Name of the record").fill(guide.input.source.name);
+  await page.getByLabel("Passage from the record").fill(guide.input.source.text);
+  await draft.fill(address);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const feedback = page.getByRole("region",{name:"The publisher marks this story as subscriber-only"});
+  await feedback.waitFor({timeout:4000});
+  assert.ok(await feedback.getByRole("heading").evaluate(node => node === document.activeElement));
+  assert.match(await feedback.innerText(),/public editor/i);
+  assert.match(await feedback.innerText(),/internal tools directory/i);
+  assert.equal(await draft.inputValue(),address);
+  assert.equal(await page.getByLabel("Passage from the record").inputValue(),guide.input.source.text);
+  assert.equal(submissions.length,0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-phone.png"),animations:"disabled"});
+  }
+  await feedback.getByRole("button",{name:"Paste a passage",exact:true}).press("Enter");
+  assert.deepEqual(await draft.evaluate(node => [document.activeElement === node,node.selectionStart,node.selectionEnd]),
+    [true,0,address.length]);
+  await page.keyboard.insertText(guide.input.draft);
+  const review = page.getByRole("button",{name:"Review this excerpt",exact:true});
+  assert.equal(submissions.length,0);
+  await review.press("Enter");
+  await page.getByRole("heading",{name:"Your excerpt review",exact:true}).waitFor();
+  assert.equal(submissions.length,1);
+  assert.equal(submissions[0].excerpt,true);
+  assert.equal(await page.locator(".quality-row").count(),5);
+});
+
+test("link recovery explains the failure and retries into an explicitly incomplete preview", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:1280,height:800}});
+  let cause = "refused";
+  let imports = 0;
+  let scores = 0;
+  const address = "https://news.example.org/bridge";
+  const failures = [
+    ["refused","The publisher declined the request"],
+    ["missing","Check the article address"],
+    ["unsupported","This page could not be imported"],
+    ["temporary","The page did not finish loading"]
+  ];
+  await page.route("**/api/import", route => {
+    imports++;
+    return cause ? route.fulfill({status:422,json:{code:cause}})
+      : route.fulfill({json:{url:address,title:"Footbridge update",text:guide.input.draft,
+        excerpt:true,warning:"The ending could not be verified."}});
+  });
+  page.on("request", req => { if (req.method() === "POST" && req.url().endsWith("/api/review")) scores++; });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(address);
+  for (const [code,title] of failures) {
+    cause = code;
+    await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+    const feedback = page.getByRole("region",{name:title,exact:true});
+    await feedback.waitFor({timeout:4000});
+    assert.match(await feedback.innerText(),/this installation/i);
+    assert.equal(await draft.inputValue(),address);
+    assert.equal(await feedback.getByRole("link",{name:"Help with article links"}).getAttribute("href"),"faq.html#link-preview-help");
+    if (code === "refused") {
+      assert.match(await feedback.innerText(),/may.*automated/i);
+      assert.doesNotMatch(await feedback.innerText(),/subscriber.only/i);
+    }
+  }
+  const last = page.getByRole("region",{name:failures.at(-1)[1]});
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-desktop.png"),animations:"disabled"});
+  }
+  cause = null;
+  await last.getByRole("button",{name:"Retry link",exact:true}).press("Enter");
+  await page.getByRole("button",{name:"Review this excerpt",exact:true}).waitFor();
+  assert.match(await page.locator("#import-preview").innerText(),/excerpt/i);
+  assert.ok((await draft.inputValue()).includes(guide.input.draft));
+  assert.equal(imports,5);
+  assert.equal(scores,0);
+});
+
+const publisherLink = "https://news.example.org/walking-guide";
+const siteReviewer = {provider:"ollama",model:"fixture"};
+
+function publisherPreview(changes = {}) {
+  return {url:publisherLink,site:"Example Gazette",text:guide.input.draft,title:"",warning:"",
+    publisher:{id:"gazette",version:"1.0.0",sourceId:"walk-14",publication:"Example Gazette",
+      edition:"River edition",revision:"r1",byline:"Casey Lane",completeness:"complete",
+      notice:"Cleared for the installation reviewer.",reviewers:[siteReviewer],receipt:"signed-preview-1",
+      editionFingerprint:changes.revision || "r1",...changes}};
+}
+
+async function installedPreview(page, imported, reviewResponse) {
+  const imports = [],reviews = [];
+  await page.route("**/api/import", route => {
+    imports.push(route.request().postDataJSON());
+    return route.fulfill(imported(imports.length));
+  });
+  await page.route("**/api/review", route => {
+    const req = route.request();
+    if (req.method() === "GET") return route.fulfill({json:{installation:"self-hosted",provider:"Site reviewer",
+      reviewer:siteReviewer,maxCharacters:48000,allowance:{limit:null},publisherSources:{configured:true},
+      history:{enabled:true,mode:"standalone",retentionDays:3}}});
+    reviews.push({body:req.postDataJSON(),headers:req.headers()});
+    return route.fulfill(reviewResponse ? reviewResponse(reviews.length)
+      : {json:{text:JSON.stringify(guide.reply),saveReceipt:"must-not-be-offered",reviewer:siteReviewer}});
+  });
+  return {imports,reviews};
+}
+
+test("a publisher edition keeps its source and sends an edited passage only to the installation reviewer", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  await page.addInitScript(() => localStorage.setItem("slopcheck.tier","byok"));
+  const {imports,reviews} = await installedPreview(page,() => ({json:publisherPreview()}));
+  await page.goto(url);
+  await page.getByLabel("Name of the record").fill(guide.input.source.name);
+  await page.getByLabel("Passage from the record").fill(guide.input.source.text);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const source = page.getByRole("region",{name:"Publisher edition",exact:true});
+  await source.waitFor({timeout:3500});
+  for (const detail of ["Example Gazette","River edition","r1","Casey Lane","Complete","Cleared for the installation reviewer."]) {
+    assert.ok((await source.innerText()).includes(detail),detail);
+  }
+  assert.equal(await page.locator("body").innerText().then(text=>text.includes("signed-preview-1")),false);
+  assert.equal(await source.getByRole("button",{name:"Use installation reviewer",exact:true}).isVisible(),true);
+  assert.equal(reviews.length,0);
+  await source.getByRole("button",{name:"Use installation reviewer",exact:true}).press("Enter");
+  await page.locator("#review-settings > summary").click();
+  assert.ok(await page.getByLabel("Use my own provider key").isDisabled());
+  assert.ok(await page.locator("#detailed-button").isDisabled());
+  await page.locator("#review-settings > summary").click();
+  await draft.fill(guide.input.draft+"\n\nThe footpath reopens at noon.");
+  assert.ok(await source.isVisible());
+  assert.equal(imports.length,1);
+  assert.equal(reviews.length,0);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    await source.scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"publisher-phone.png"),animations:"disabled"});
+  }
+  await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.equal(await page.locator(".quality-row").count(),5);
+  assert.deepEqual(reviews[0].body,{draft:await draft.inputValue(),genre:"Auto",source:guide.input.source});
+  assert.equal(reviews[0].headers["x-slopcheck-article-source"],"signed-preview-1");
+  assert.equal(await page.locator("#compare-reviewed").isVisible(),false);
+  assert.equal(await page.locator("#private-review").isVisible(),false);
+  assert.equal(await page.locator("#reading-record").isVisible(),false);
+});
+
+test("a refreshed publisher edition lets the reporter keep their draft before choosing the new text", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:1280,height:800}});
+  function imported(n) {
+    return {json:n === 1 ? publisherPreview() : {...publisherPreview({revision:"r2",receipt:"signed-preview-2"}),
+      text:guide.input.draft+"\n\nCrews have reopened the footpath."}};
+  }
+  const {imports,reviews} = await installedPreview(page,imported);
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const source = page.getByRole("region",{name:"Publisher edition",exact:true});
+  await source.waitFor({timeout:3500});
+  const myWords = guide.input.draft+"\n\nThe editor wants to verify the last update.";
+  await draft.fill(myWords);
+  await source.getByRole("button",{name:"Refresh from publisher",exact:true}).press("Enter");
+  const fresh = page.getByRole("region",{name:"Refreshed publisher edition",exact:true});
+  await fresh.waitFor();
+  assert.match(await fresh.innerText(),/r2/);
+  assert.match(await fresh.getByRole("textbox").inputValue(),/Crews have reopened/);
+  assert.equal(await draft.inputValue(),myWords);
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    await fresh.scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"publisher-desktop.png"),animations:"disabled"});
+  }
+  await fresh.getByRole("button",{name:"Keep my draft",exact:true}).press("Enter");
+  assert.equal(await draft.inputValue(),myWords);
+  assert.match(await source.innerText(),/r1/);
+  assert.equal(reviews.length,0);
+  await source.getByRole("button",{name:"Refresh from publisher",exact:true}).press("Enter");
+  await fresh.getByRole("button",{name:"Use refreshed edition",exact:true}).press("Enter");
+  assert.match(await draft.inputValue(),/Crews have reopened/);
+  assert.match(await source.innerText(),/r2/);
+  assert.equal(imports.length,3);
+  assert.equal(reviews.length,0);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.equal(reviews[0].headers["x-slopcheck-article-source"],"signed-preview-2");
+});
+
+test("a publisher refusal and an incomplete edition give the reporter different next steps", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const partial = publisherPreview({completeness:"partial",missing:["The ending was unavailable."]});
+  const {reviews} = await installedPreview(page, n => n === 1
+    ? {status:403,json:{code:"publisher_access",error:"private internal details"}}
+    : {json:{...partial,excerpt:true,knownIncomplete:true,warning:"The ending was unavailable."}},
+    () => ({status:409,json:{code:"publisher_changed"}}));
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const recovery = page.locator("#link-recovery");
+  await recovery.waitFor();
+  assert.match(await recovery.innerText(),/installation.*operator/i);
+  assert.doesNotMatch(await recovery.innerText(),/private internal details|Paste article text|Paste a passage/);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const source = page.getByRole("region",{name:"Publisher edition",exact:true});
+  await source.waitFor({timeout:3500});
+  assert.match(await source.innerText(),/ending was unavailable/);
+  assert.equal(await page.locator("#import-complete").isVisible(),false);
+  assert.equal(reviews.length,0);
+  await page.getByRole("button",{name:"Review this excerpt",exact:true}).press("Enter");
+  await source.getByText(/changed since.*preview/i).waitFor();
+  assert.equal(reviews.length,1);
+  assert.equal(reviews[0].body.excerpt,true);
+  assert.equal(await page.locator("#retry-review").isVisible(),false);
+  assert.equal(await draft.inputValue(),guide.input.draft);
+});
+
+test("an expired publisher permission can be renewed for the same edition without losing the reporter’s edits", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const {imports,reviews} = await installedPreview(page,n => n === 1
+    ? {status:503,json:{code:"publisher_unavailable"}} : {json:publisherPreview({receipt:"renewal-"+n,
+      reviewers:[{provider:siteReviewer.provider,model:"*"}]})},
+    n => n === 1 ? {status:403,json:{code:"publisher_receipt_expired"}}
+      : {json:{text:JSON.stringify(guide.reply),reviewer:siteReviewer}});
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const recovery = page.locator("#link-recovery");
+  await recovery.waitFor();
+  assert.equal(await recovery.getByRole("button",{name:"Paste article text"}).count(),0);
+  const [help] = await Promise.all([page.waitForEvent("popup"),recovery.getByRole("link",{name:"Help with publisher editions"}).press("Enter")]);
+  await help.getByRole("heading",{name:/Why can I read a publisher edition/}).waitFor();
+  await help.close();
+  await recovery.getByRole("button",{name:"Retry link",exact:true}).press("Enter");
+  const source = page.getByRole("region",{name:"Publisher edition",exact:true});
+  await source.waitFor();
+  assert.equal(reviews.length,0);
+  assert.equal(imports.length,2);
+  const edited = guide.input.draft+"\n\nThe editor will check the final sentence.";
+  await draft.fill(edited);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
+  await source.getByText(/permission has expired/i).waitFor();
+  assert.equal(reviews.length,1);
+  await source.getByRole("button",{name:"Refresh from publisher",exact:true}).press("Enter");
+  const fresh = page.getByRole("region",{name:"Refreshed publisher edition",exact:true});
+  await fresh.getByRole("button",{name:"Keep my draft",exact:true}).press("Enter");
+  assert.equal(await draft.inputValue(),edited);
+  assert.equal(reviews.length,1);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.equal(reviews[1].headers["x-slopcheck-article-source"],"renewal-3");
+  assert.equal(reviews[1].body.draft,edited);
+});
+
+test("a publisher can allow reading without clearing the site reviewer; the reporter can start a separate draft", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const {reviews} = await installedPreview(page,() => ({json:publisherPreview({reviewers:[],notice:"For staff reading only."})}));
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const source = page.getByRole("region",{name:"Publisher edition",exact:true});
+  await source.waitFor();
+  assert.match(await source.innerText(),/preview only/);
+  const review = page.getByRole("button",{name:"Review my draft",exact:true});
+  assert.equal(await review.getAttribute("aria-disabled"),"true");
+  await draft.fill("I rewrote the story after the meeting.");
+  await review.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(reviews.length,0);
+  await source.getByRole("button",{name:"Start a different draft",exact:true}).press("Enter");
+  await page.locator("#publisher-cancel").press("Enter");
+  assert.equal(await draft.inputValue(),"I rewrote the story after the meeting.");
+  await source.getByRole("button",{name:"Start a different draft",exact:true}).press("Enter");
+  await page.locator("#publisher-clear").press("Enter");
+  assert.equal(await source.isVisible(),false);
+  assert.equal(await draft.inputValue(),"");
+  await draft.fill(guide.input.draft);
+  await review.press("Enter");
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.equal(reviews.length,1);
+  assert.equal(reviews[0].headers["x-slopcheck-article-source"],undefined);
+  assert.equal(await page.locator("#compare-reviewed").isVisible(),true);
+});
+
+test("a known missing ending cannot be confirmed on an untouched public preview", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const {reviews} = await installedPreview(page,() => ({json:{url:publisherLink,text:"The bridge will close at six.",
+    knownIncomplete:true,excerpt:true,warning:"This article continues on another page."}}));
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  await page.getByRole("button",{name:"Review this excerpt",exact:true}).waitFor();
+  const confirm = page.locator("#import-complete");
+  assert.equal(await confirm.isVisible(),false);
+  await draft.press("ControlOrMeta+End");
+  await draft.press("Enter");
+  await draft.pressSequentially("The detour follows Dock Street.");
+  await confirm.press("Enter");
+  assert.equal(await page.getByRole("button",{name:"Review my draft",exact:true}).isVisible(),true);
+  assert.equal(reviews.length,0);
+});
+
+test("a missing article link can be corrected or replaced with a whole draft", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const posted = [];
+  await page.route("**/api/import", route => route.fulfill({status:404,json:{code:"missing"}}));
+  await page.route("**/api/review", route => {
+    if (route.request().method() !== "POST") return route.continue();
+    posted.push(route.request().postDataJSON());
+    return route.fulfill({json:{text:JSON.stringify(guide.reply)}});
+  });
+  await page.goto(url+"/faq.html#link-preview-help");
+  const answer = page.getByRole("region",{name:/Why did my article link/});
+  assert.match(await answer.innerText(),/nine paragraphs.*two/s);
+  assert.match(await answer.innerText(),/Previewing and retrying use no sponsored reviews/);
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft"});
+  await draft.fill("https://news.example.org/old-address");
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  const feedback = page.getByRole("region",{name:"Check the article address"});
+  await feedback.getByRole("button",{name:"Check link",exact:true}).press("Enter");
+  await page.keyboard.insertText("https://news.example.org/new-address");
+  assert.equal(await feedback.isVisible(),false);
+  await page.getByRole("button",{name:"Preview article",exact:true}).press("Enter");
+  await feedback.getByRole("button",{name:"Paste article text",exact:true}).press("Enter");
+  assert.equal(await draft.inputValue(),"https://news.example.org/new-address");
+  await page.keyboard.insertText(guide.input.draft);
+  assert.equal(posted.length,0);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.equal(posted.length,1);
+  assert.ok(!posted[0].excerpt);
+  assert.equal(await page.locator(".quality-row").count(),5);
+});
+
 test("an unavailable browser check explains that the article was never sent", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage();
@@ -1519,4 +1883,47 @@ test("a bookmark returns to its installation and carries a poll from preview to 
   await draft.fill("A different article with its own reporting.");
   assert.equal(await inventory.innerText(),"");
   await context.close();
+});
+
+test("a reporter can revise the library lead within its authorized publisher edition", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const {draft,source} = libraryTrial.input;
+  const edit = libraryTrial.reply.plan[0];
+  const initial = {...publisherPreview(),title:"Thursday after six",text:draft};
+  const {reviews} = await installedPreview(page,()=>({json:initial}),number=>{
+    const reply=structuredClone(libraryTrial.reply);
+    // The actual preview includes the headline as its own paragraph.
+    for (const row of [...reply.profile,...reply.findings,...reply.facts,...reply.plan]) {
+      if (Number.isInteger(row.paragraph)) row.paragraph++;
+    }
+    delete reply.structure;
+    if (number > 1) {
+      Object.assign(reply.profile.find(row=>row.id==="clarity"),{quote:edit.replacement,paragraph:3});
+      reply.plan=[];
+      reply.facts=[];
+    }
+    return {json:{reviewer:siteReviewer,text:JSON.stringify(reply)}};
+  });
+  await page.goto(url);
+  const field=page.getByRole("textbox",{name:"Your draft",exact:true});
+  await field.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  await page.getByRole("region",{name:"Publisher edition",exact:true}).waitFor();
+  assert.equal(await field.inputValue(),initial.title+"\n\n"+draft);
+  await page.getByLabel("Name of the record").fill(source.name);
+  await page.getByLabel("Passage from the record").fill(source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  const initialEdit=page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})});
+  await initialEdit.getByRole("button",{name:"Use this wording"}).click();
+  await page.getByRole("button",{name:"Review this revision"}).click();
+  const comparison=page.getByRole("region",{name:"Your revision comparison"});
+  await comparison.getByText(/All five scores stayed the same/u).waitFor();
+  assert.deepEqual(await comparison.locator(".revision-pair blockquote").allTextContents(),[edit.quote,edit.replacement]);
+  assert.deepEqual(reviews.map(row=>row.headers["x-slopcheck-article-source"]),[initial.publisher.receipt,initial.publisher.receipt]);
+  assert.equal(reviews[1].body.draft,reviews[0].body.draft.replace(edit.quote,edit.replacement));
+  assert.equal(await page.locator("#compare-reviewed").isVisible(),false);
+  assert.equal(await page.locator("#private-review").isVisible(),false);
+  assert.equal(await page.locator(".quality-row").count(),5);
+  await page.close();
 });

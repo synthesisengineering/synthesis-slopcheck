@@ -1,0 +1,39 @@
+{
+  "adapter": {"id":"gazette-example","version":"1.0.0","hosts":["news.example.org"],"pathPrefixes":["/stories"]},
+  "principal": {"authority":"google","subject":"demo-editor"},
+  "cases": [
+    {
+      "name":"Morning edition", "url":"https://news.example.org/stories/gate-morning",
+      "expect":{"status":"ok","title":"At the market gate","sourceId":"gate-morning","revision":"morning-2","edition":"Morning",
+        "byline":"Jo Vale","completeness":"complete","blocks":[
+          {"kind":"paragraph","text":"The first delivery arrived at seven."},
+          {"kind":"heading","text":"At the north entrance"},
+          {"kind":"quote","text":"We had the chalkboard out before the first stall opened."},
+          {"kind":"list-item","text":"1. Count arrivals at the north entrance."},
+          {"kind":"caption","text":"The chalkboard beside the north gate at dawn."},
+          {"kind":"paragraph","text":"By eight, rain had washed the chalk from the board."}
+        ]}
+    },
+    {
+      "name":"Evening edition","url":"https://news.example.org/stories/gate-evening",
+      "expect":{"status":"ok","sourceId":"gate-evening","title":"At the market gate","edition":"Evening","completeness":"complete",
+        "lastBlock":"The keeper latched the south gate at six."}
+    },
+    {
+      "name":"Opening only","url":"https://news.example.org/stories/gate-opening",
+      "expect":{"status":"ok","completeness":"partial","missing":["The publisher supplied only the opening. The ending is missing."]}
+    },
+    {
+      "name":"Eligible model","url":"https://news.example.org/stories/gate-morning",
+      "reviewer":{"provider":"ollama","model":"fixture-local"},"expect":{"status":"ok","completeness":"complete"}
+    },
+    {
+      "name":"Restricted model","url":"https://news.example.org/stories/gate-morning",
+      "reviewer":{"provider":"openai","model":"fixture-remote"},"expect":{"status":"denied"}
+    },
+    {"name":"Reader without entitlement","url":"https://news.example.org/stories/gate-morning","principal":null,"expect":{"status":"denied"}},
+    {"name":"Withdrawn story","url":"https://news.example.org/stories/withdrawn","expect":{"status":"withdrawn"}},
+    {"name":"Missing edition","url":"https://news.example.org/stories/missing","expect":{"status":"not_found"}},
+    {"name":"Temporary outage","url":"https://news.example.org/stories/outage","expect":{"status":"unavailable"}}
+  ]
+}

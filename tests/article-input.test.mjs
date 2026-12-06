@@ -4,8 +4,9 @@ import {editorialRecord} from "../writer-review.mjs";
 import {sponsoredReview} from "../hosting/sponsored-review.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
+import {onRequest as pagesPreview} from "../functions/api/import.js";
 import {extractArticle} from "../article-input/extract.mjs";
-import {previewArticle, checkedUrl, isPublicAddress, readBounded} from "../article-input/import.mjs";
+import {importResponse, previewArticle, checkedUrl, isPublicAddress, readBounded} from "../article-input/import.mjs";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 import * as capture from "../page-capture.mjs";
@@ -16,6 +17,130 @@ const quote = "“The same person can enter twice,” the clerk said.";
 const end = "Before locking the door, the librarian put the brass key in her cardigan pocket.";
 const content = `<!doctype html><html><head><title>Thursday after six</title><meta property="og:site_name" content="Example Gazette"></head><body><nav>Section directory. Newsletter. Subscribe.</nav><main><h1>Thursday after six</h1><p class="standfirst">A six-week trial gives readers two more hours.</p><article><p>${start}</p><blockquote><p>${quote}</p></blockquote><h2>The closing shift</h2><p>${end}</p></article></main><footer>Weather and advertising</footer></body></html>`;
 const response = (body=content, options={}) => new Response(body,{headers:{"Content-Type":"text/html; charset=utf-8"},...options});
+
+function importRequest(url=address) {
+  return new Request("https://desk.example.org/api/import",{method:"POST",
+    headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+}
+
+async function assertProblem(result, code, status=422) {
+  assert.equal(result.status,status);
+  const body = await result.json();
+  assert.deepEqual(Object.keys(body).sort(),["code","error"]);
+  assert.equal(body.code,code);
+  assert.equal(typeof body.error,"string");
+  assert.ok(body.error.trim());
+  assert.doesNotMatch(body.error,/private fixture detail/);
+  return body.error;
+}
+
+test("publisher restrictions require an explicit notice or article metadata", async () => {
+  const notice = "<dialog open><p><a href='/subscribe'>Subscribe</a> to continue reading.</p></dialog>";
+  const marked = content.replace("</head>",'<script type="application/ld+json">{"@type":"NewsArticle","hasPart":{"@type":"WebPageElement","isAccessibleForFree":false}}</script></head>');
+  const tier = content.replace("</head>",'<meta property="article:content_tier" content="paid"></head>');
+  const message = "<html><body><main>This story is for subscribers only.</main></body></html>";
+  const exclusive = "<html><body><main>This article is only available to subscribers.</main></body></html>";
+  for (const [html,status] of [[content.replace("</main>",notice+"</main>"),200],[marked,200],[tier,200],[exclusive,200],[message,200],[message,403]]) {
+    const result = await importResponse(importRequest(),async()=>response(html,{status}));
+    assert.match(await assertProblem(result,"subscriber_only"),/subscriber|subscription/i);
+  }
+  const signIn = "<html><body><article><h1>The library</h1><p>Sign in to continue reading.</p></article></body></html>";
+  const gated = await importResponse(importRequest(),async()=>response(signIn));
+  assert.doesNotMatch(await assertProblem(gated,"refused"),/paywall|subscri/i);
+});
+
+test("reported subscription language, a footer offer and hidden subscription prompts leave the article readable", async () => {
+  const reported = "The clerk counted 14 subscriptions to the reading room's quarterly bulletin.";
+  const quotation = "Subscribe to continue reading.";
+  const html = content.replace("<blockquote>",`<p>${reported}</p><blockquote><p>${quotation}</p></blockquote><blockquote>`)
+    .replace("</article>","<div hidden><p>Subscribe to continue reading.</p></div></article>")
+    .replace("</footer>","<aside>Subscribe to continue reading.</aside></footer>")
+    .replace("</head>",'<meta property="article:content_tier" content="unlocked"></head>');
+  const result = await importResponse(importRequest(),async()=>response(html));
+  assert.equal(result.status,200);
+  const preview = await result.json();
+  assert.equal(preview.excerpt,undefined);
+  assert.equal(preview.warning,"");
+  assert.ok(preview.text.includes(reported));
+  assert.ok(preview.text.includes(quotation));
+  assert.ok(preview.text.endsWith(end));
+});
+
+test("publisher refusals, missing pages, temporary responses and unsupported formats have distinct recovery codes", async () => {
+  for (const [status,code] of [[401,"refused"],[402,"refused"],[403,"refused"],[404,"missing"],[410,"missing"],
+    [408,"temporary"],[429,"temporary"],[503,"temporary"]]) {
+    const result = await importResponse(importRequest(),async()=>response("<html><body>private fixture detail</body></html>",{status}));
+    const message = await assertProblem(result,code);
+    if (code==="refused") assert.doesNotMatch(message,/paywall|subscri/i);
+  }
+  const result = await importResponse(importRequest(),async()=>response("private fixture detail",{headers:{"Content-Type":"application/pdf"}}));
+  await assertProblem(result,"unsupported");
+  const empty = await importResponse(importRequest(),async()=>response("<html><body></body></html>"));
+  await assertProblem(empty,"unreadable");
+  const interrupted = new ReadableStream({start(controller) { controller.error(new Error("private fixture detail")); }});
+  const missing = await importResponse(importRequest(),async()=>response(interrupted,{status:404}));
+  await assertProblem(missing,"missing");
+});
+
+test("timeouts and broken transfers identify a connection problem without exposing the upstream error", async () => {
+  const detail = "private fixture detail";
+  for (const error of [new DOMException(detail,"TimeoutError"),new TypeError(detail)]) {
+    const result = await importResponse(importRequest(),async()=>{throw error;});
+    await assertProblem(result,"temporary");
+  }
+  const broken = new ReadableStream({start(controller) { controller.error(new TypeError(detail)); }});
+  const result = await importResponse(importRequest(),async()=>response(broken));
+  await assertProblem(result,"temporary");
+});
+
+test("input validation and the browser check can stop a preview before the publisher is contacted", async () => {
+  let calls = 0;
+  const publisher = async()=>{calls++;return response();};
+  const invalid = await importResponse(importRequest("not an article link"),publisher);
+  await assertProblem(invalid,"invalid_link",400);
+  for (const check of [async()=>false,async()=>{throw new Error("private fixture detail");}]) {
+    const result = await importResponse(importRequest(),publisher,check);
+    assert.match(await assertProblem(result,"browser_check",403),/browser/i);
+  }
+  assert.equal(calls,0);
+});
+
+test("the Pages route checks the browser before requesting the publisher without credentials", async t => {
+  const calls = [];
+  t.mock.method(globalThis,"fetch",async (url,options)=>{
+    calls.push(String(url));
+    if (String(url) === "https://challenges.cloudflare.com/turnstile/v0/siteverify") return Response.json({success:true});
+    assert.equal(String(url),address);
+    assert.equal(options.redirect,"manual");
+    assert.equal(options.credentials,"omit");
+    assert.equal(new Headers(options.headers).has("X-Turnstile-Token"),false);
+    return response("private fixture detail",{status:403});
+  });
+  const env = {TURNSTILE_SECRET_KEY:"fixture"};
+  const request = importRequest();
+  await assertProblem(await pagesPreview({request,env}),"browser_check",403);
+  assert.deepEqual(calls,[]);
+  const verified = importRequest();
+  verified.headers.set("X-Turnstile-Token","fixture");
+  await assertProblem(await pagesPreview({request:verified,env}),"refused");
+  assert.deepEqual(calls,["https://challenges.cloudflare.com/turnstile/v0/siteverify",address]);
+});
+
+test("a multipage story, a marked ending and a partial response retain editable text as an excerpt", async () => {
+  const next = content.replace("</head>",'<link rel="next" href="/part-two"></head>');
+  const abrupt = content.replace(end,"At the doorway, the librarian reached for…");
+  const short = "<html><body><article><p>"+start+" "+quote+"</p></article></body></html>";
+  const brief = "<html><body><article><p>"+start+"</p></article></body></html>";
+  const length = content.replace("</head>",'<script type="application/ld+json">{"@type":"NewsArticle","wordCount":900}</script></head>');
+  for (const [html,status] of [[next,200],[abrupt,200],[short,200],[brief,200],[length,200],[content,206]]) {
+    const result = await importResponse(importRequest(),async()=>response(html,{status}));
+    assert.equal(result.status,200);
+    const preview = await result.json();
+    assert.equal(preview.excerpt,true);
+    assert.match(preview.warning,/excerpt/i);
+    assert.ok(preview.text.includes(start));
+  }
+});
 
 test("preview retains the real story, introduction, section break, quoted attribution and ending", () => {
   const preview = extractArticle(content,address);

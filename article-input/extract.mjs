@@ -4,7 +4,6 @@ import {ImportProblem} from "./errors.mjs";
 import {removeArticlePromotions} from "./promotions.mjs";
 import {captionLocations, pageComponents, restorePhotoCaptions, rootForExtractedText, tableRows} from "./components.mjs";
 
-const unavailable = "We couldn't find a complete article on this page. Paste the article or select a passage you can read.";
 const blocks = new Set(["ARTICLE","SECTION","DIV","P","H1","H2","H3","H4","H5","H6","LI","BLOCKQUOTE","FIGCAPTION","TR","PRE"]);
 const compact = value => (value || "").replace(/\s+/gu," ").trim();
 
@@ -26,6 +25,57 @@ function articleMetadata(doc) {
   return articles;
 }
 
+const subscriptionNotices = [
+  /^(?:please )?(?:(?:sign|log) in or )?subscribe(?: now)?(?: or (?:sign|log) in)? to (?:continue(?: reading)?|(?:keep|finish) reading|read (?:more|(?:this|the) (?:full )?(?:article|story)|the rest of (?:this|the) (?:article|story)))$/,
+  /^to (?:continue reading|read the full (?:article|story)),? (?:please )?subscribe$/,
+  /^(?:this|the) (?:article|story|content) is (?:only )?(?:(?:available|reserved) )?(?:only )?(?:for|to) (?:our )?(?:paid |paying )?subscribers(?: only)?$/,
+  /^(?:this|the) (?:article|story|content) requires a (?:paid )?subscription$/,
+  /^(?:(?:this|the) (?:article|story|content) is )?(?:paid )?subscribers?[- ]only(?: (?:article|story|content))?$/
+];
+
+export function textAccessCode(line) {
+  const words = compact(line).toLowerCase().replace(/[.!]$/,"");
+  if (words.includes("subscri") && subscriptionNotices.some(pattern=>pattern.test(words))) return "subscriber_only";
+  if (/^(?:please )?(?:sign in|log in|register) to (?:continue(?: reading)?|keep reading|read (?:the|this) (?:full )?(?:story|article))$/.test(words)) return "refused";
+}
+
+// Check whole, visible blocks so a subscription link inside a quote or a
+// sentence about a subscription cannot turn the story into a subscriber notice.
+function visibleAccessCode(body) {
+  let line = "", code;
+  function flush() {
+    code = textAccessCode(line) || code;
+    line = "";
+    return code === "subscriber_only";
+  }
+  function visit(node,depth) {
+    if (depth > 220) return false;
+    if (node.nodeType === 3) { line += node.nodeValue; return false; }
+    if (node.nodeType !== 1 || node.matches("script,style,template,noscript,nav,footer,aside,blockquote,q,figure,pre,code,[hidden],[inert],[aria-hidden=true],dialog:not([open])") ||
+        /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute("style") || "")) return false;
+    const block = blocks.has(node.tagName) || ["BODY","MAIN","DIALOG","BUTTON","FORM","BR"].includes(node.tagName);
+    if (block && flush()) return true;
+    for (const child of node.childNodes) if (visit(child,depth+1)) return true;
+    return block && flush();
+  }
+  if (body) visit(body,0);
+  return code;
+}
+
+function articleAccessCode(doc,articles) {
+  const marked = item => String(item?.isAccessibleForFree).trim().toLowerCase() === "false";
+  if (articles.some(article=>marked(article) || [article.hasPart].flat().some(marked))) return "subscriber_only";
+  for (const tag of doc.querySelectorAll('meta[property="article:content_tier"],meta[name="article:content_tier"]')) {
+    if (/^(?:locked|paid|paywall|premium|subscription|subscribers?(?:[-_ ]only)?)$/i.test(compact(tag.getAttribute("content")))) return "subscriber_only";
+  }
+  return visibleAccessCode(doc.body);
+}
+
+export function htmlAccessCode(html) {
+  const {document} = parseHTML(html);
+  return articleAccessCode(document,articleMetadata(document));
+}
+
 function paragraphsFrom(root) {
   const lines = [];
   let line = "";
@@ -35,7 +85,7 @@ function paragraphsFrom(root) {
     line = "";
   }
   function visit(node,depth) {
-    if (depth > 220) throw new ImportProblem(unavailable);
+    if (depth > 220) throw new ImportProblem("unreadable");
     if (node.nodeType === 3) { line += node.nodeValue; return; }
     if (node.nodeType !== 1) return;
     if (node.tagName === "TABLE") {
@@ -55,15 +105,12 @@ function paragraphsFrom(root) {
   return lines;
 }
 
-export function extractArticle(html, url) {
+export function extractArticle(html, url, partialResponse=false) {
   const {document:doc} = parseHTML(html);
-  if (!doc.documentElement || !doc.body) throw new ImportProblem(unavailable);
+  if (!doc.documentElement || !doc.body) throw new ImportProblem("unreadable");
   const articles = articleMetadata(doc);
-  const locked = articles.some(item => String(item.isAccessibleForFree).toLowerCase() === "false");
-  const restricted = doc.querySelector('meta[property="article:content_tier"]')?.getAttribute("content");
-  if (locked || /locked|paywall|subscription/i.test(restricted || "")) {
-    throw new ImportProblem("This publisher marks the article as restricted. Paste a copy you can use, or review a selection from your browser.");
-  }
+  const accessCode = articleAccessCode(doc,articles);
+  if (accessCode) throw new ImportProblem(accessCode);
   const site = compact(doc.querySelector('meta[property="og:site_name"]')?.getAttribute("content")) || new URL(url).hostname;
   const title = compact(doc.querySelector("h1")?.textContent || doc.querySelector('meta[property="og:title"]')?.getAttribute("content") || doc.title);
   const lead = compact(doc.querySelector('main .gem-c-lead-paragraph, article [itemprop="description"], main .standfirst, main .article-deck, article .dek')?.textContent);
@@ -71,6 +118,7 @@ export function extractArticle(html, url) {
   const heading = doc.querySelector("h1");
   const article = heading?.closest("article") || doc.querySelector('[itemprop="articleBody"]') ||
     doc.querySelector("main article,article,main,[role=main]");
+  const hasArticleParagraph = article?.querySelector("p") && (article.matches("article,[itemprop=articleBody]") || articles.length === 1);
   removeArticlePromotions(article || doc.body,url);
   const original = article ? null : doc.cloneNode(true);
   let coverage = pageComponents(article);
@@ -80,7 +128,7 @@ export function extractArticle(html, url) {
   doc.head?.prepend(base);
   for (const node of doc.querySelectorAll("script,style,noscript,template,iframe,form,nav,footer,[hidden],[aria-hidden=true]")) node.remove();
   const parsed = new Readability(doc, {serializer: element => element, maxElemsToParse: 45000}).parse();
-  if (!parsed?.content) throw new ImportProblem(unavailable);
+  if (!parsed?.content) throw new ImportProblem("unreadable");
   let lines = paragraphsFrom(parsed.content);
   if (lines[0] === title) lines.shift();
   const end = lines.findIndex((line,i) => i > 1 && /^[-–—]\s*end\s*[-–—]$/i.test(line));
@@ -93,8 +141,14 @@ export function extractArticle(html, url) {
   lines = restorePhotoCaptions(lines,landmarks);
   if (lead && lead.length <= 800 && !lines.some(line => line.includes(lead))) lines.unshift(lead);
   const text = lines.join("\n\n");
-  if (text.length < 90) throw new ImportProblem(unavailable);
+  if (!text || text.length < 90 && !hasArticleParagraph) throw new ImportProblem("unreadable");
+  const last = lines.filter(line=>!line.startsWith("Photo caption: ")).at(-1) || "";
+  const markedEnding = /(?:…|\.{3})[”’"')\]]*$/u.test(last) || /^(?:read more|continue reading)[.!→]?$/i.test(last);
+  const wordCount = articles.length === 1 ? String(articles[0].wordCount ?? "") : "";
+  const shorterThanDeclared = /^\d{1,8}$/.test(wordCount) && text.split(/\s+/u).length + 20 < Number(wordCount) * 0.8;
   const warning = continued ? "This article links to another page. Check the ending and add any missing text, or review this excerpt." :
-    lines.length < 3 ? "Only a short passage was found. Check that it reaches the article’s ending, or review it as an excerpt." : "";
-  return {title:title || compact(parsed.title), site, url, text, warning, ...(coverage ? {coverage} : {})};
+    partialResponse || markedEnding || shorterThanDeclared || lines.length < 3 || text.length < 90 ?
+      "SlopCheck could not verify the ending. Check the publisher’s copy and add any missing text, or review this excerpt." : "";
+  return {title:title || compact(parsed.title), site, url, text, warning, ...(warning ? {excerpt:true} : {}),
+    ...(continued || partialResponse ? {knownIncomplete:true} : {}), ...(coverage ? {coverage} : {})};
 }

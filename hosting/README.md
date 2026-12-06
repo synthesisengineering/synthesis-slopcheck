@@ -16,6 +16,12 @@ Operators can read daily totals with `SELECT scope, day, used FROM review_quota 
 
 Restrict the private instances to the intended audiences, set billing alerts and monitor readiness. Verify an unauthorized visitor is denied and an authorized reporter can finish a review using publishable text before distributing an address. Keep newsroom-specific plugins and employee drafts in the newsroom’s own environment.
 
+## Import stories from your publication
+
+An editor can paste a published story link and preview the edition held in your content system. Your installation can register a publisher adapter for selected hosts and paths. The adapter checks the reader’s access and identifies the article, edition and any missing material. When the editor asks for a review, the server checks whether that edition can go to the configured model. Other publications’ links continue through the ordinary public importer.
+
+Use the fictional publisher to try a complete story, a partial story and an access denial with disposable local credentials. The public SlopCheck editor has no private publisher adapters. [Try the fixture and author an adapter](../publisher-sources/README.md) · [Install and operate a versioned source](../publisher-sources/CONTRACT.md).
+
 ## Monthly story coverage
 
 To find how many staff originals received a quality review, an operator can join a closed month's publishing inventory to completed reviews on the first-published versions. The offline report also counts optional drafting assessments and documented writing-tool actions separately. [Run the fictional example and prepare the two exports](MONTHLY-REPORT.md).
