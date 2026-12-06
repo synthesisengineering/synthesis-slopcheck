@@ -1,4 +1,4 @@
-import { paragraphs, locate, citationRecord, parsedReview, draftFindings, recordFindings, decisionEvidenceInstruction, uncheckedLeadComparison, checkPublicationPriority, checkCaptionFrequency, UnreadableReview } from "./writer-review.mjs";
+import { paragraphs, locate, citationRecord, parsedReview, draftFindings, recordFindings, decisionEvidenceInstruction, uncheckedLeadComparison, uncheckedDecisionPromises, checkPublicationPriority, checkCaptionFrequency, UnreadableReview } from "./writer-review.mjs";
 import { gameIndex } from "./game-listings.mjs";
 import { checkedReporting, reportingInput, reportingRecords } from "./reporting-sources.mjs";
 import { ballotInvitation, ballotLimits, ballotNextStep, checkedCoverage, coverageLength, passageScope } from "./article-coverage.mjs";
@@ -295,6 +295,7 @@ export async function readArticle(input, analyze) {
   const checkReporting = records.length > 0 && genre !== "Fiction or satire";
   const comparison = checkReporting ? uncheckedLeadComparison(lines, facts) : null;
   if (comparison) facts.unshift(comparison);
+  if (checkReporting) facts.push(...uncheckedDecisionPromises(lines,facts,records));
   const overlappingFact = passage => facts.find(f => passage.start < f.end && f.start < passage.end);
   for (const row of profile) {
     const fact = overlappingFact(row);
