@@ -1,4 +1,4 @@
-import {components, componentReference} from "./article-coverage.mjs";
+import {ballotInvitation, ballotLimits, ballotNextStep, components, componentReference} from "./article-coverage.mjs";
 import {paragraphs} from "./writer-review.mjs";
 
 function element(tag,text) {
@@ -16,7 +16,13 @@ function locationFor(item,lines) {
 
 export function materialPanel(coverage,draft,sourceName) {
   const lines = paragraphs(draft);
-  const references = lines.map((line,i)=>({kind:componentReference(line.text,coverage),number:i+1})).filter(row=>row.kind);
+  const references = [];
+  for (const [index,line] of lines.entries()) {
+    const kind = componentReference(line.text,coverage);
+    const ballot = ballotInvitation(line.text,coverage);
+    if (kind && kind !== "poll") references.push({kind, number:index+1});
+    if (kind === "poll" || ballot) references.push({kind:"poll", number:index+1, ballot});
+  }
   if (!coverage && !references.length) return null;
   const section = element("section");
   section.className = "page-material";
@@ -49,11 +55,13 @@ export function materialPanel(coverage,draft,sourceName) {
       section.append(more);
     }
     if (coverage.additional) section.append(element("p","Another " + coverage.additional + " items exceeded the preview limit. Check those on the published page."));
-  } else {
-    section.append(element("p","The submitted words refer to material outside the pasted text."));
   }
   for (const ref of references.slice(0,4)) {
     const name = components[ref.kind][0].toLowerCase();
+    if (ref.ballot && !ref.ballot.readable) {
+      section.append(element("p","Paragraph " + ref.number + " invites readers to vote. " + ballotLimits + " " + ballotNextStep));
+      continue;
+    }
     const action = coverage?.components.some(item=>item.kind===ref.kind)
       ? "Check any claim that depends on what the " + name + " displayed or did." : components[ref.kind][1];
     section.append(element("p","Paragraph " + ref.number + " refers to the " + name + ". " + action));
