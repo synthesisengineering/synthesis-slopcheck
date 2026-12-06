@@ -75,7 +75,6 @@
     <section class="result" id="result-section" aria-labelledby="result-heading" hidden>
       <h2 id="result-heading" tabindex="-1">Your review</h2>
       <p id="review-summary"></p>
-      <ol id="progress-list" class="progress-list" hidden></ol>
       <div id="result"></div>
       <button type="button" class="note-button" id="compare-reviewed" hidden>Compare a revision</button>
       <div id="private-review" hidden></div>
@@ -151,7 +150,7 @@
 
       <div class="byok-only">
       <h3>Detailed analysis</h3>
-      <p>With your own provider key, you can request a longer report on substance, writing patterns and claims to investigate. It also discusses traits associated with AI writing. Those traits alone cannot establish authorship. This report may use several requests to your provider.</p>
+      <p>Get a report you can copy or download. It quotes the passages behind all five scores, explains suggested edits and compares claims with any reporting record you include. Your selected provider handles one review request.</p>
       <fieldset class="mode-fieldset">
         <legend>What are you reviewing?</legend>
         <label><input type="radio" name="mode" value="artifact" checked> A piece of writing</label>
@@ -165,7 +164,7 @@
       <summary>How SlopCheck reads and handles your draft</summary>
       <p>SlopCheck asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
       <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends the named provider your draft, the page material shown in the preview, any audience note and any reporting record you attach. The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
-      <p>The detailed report draws on the open-source <a href="https://github.com/synthesisengineering/synthesis-skills">synthesis writing skills</a>. It explains which wording prompted each observation. Its discussion of possible authorship signals is separate from the five writing ratings.</p>
+      <p>The editor and the detailed report use the same <a href="quality-profile.html#dimensions">five editorial criteria</a>. You can <a href="editorial-rubric.json">inspect the exact scoring rules shipped with this edition</a>.</p>
     </details>
 
     <details class="review-options">
@@ -223,8 +222,6 @@
     </div>
   </footer>
 
-  <script src="passes.js"></script>
-  <script src="orchestrator.js"></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

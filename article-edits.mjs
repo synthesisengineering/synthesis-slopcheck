@@ -1,14 +1,11 @@
 import { locate, paragraphs } from "./writer-review.mjs";
+import editorialRubric from "./editorial-rubric.json" with { type: "json" };
 
-export const axes = [
-  {id:"reader-value", label:"Reader value", question:"What can your reader understand, feel or do after reading this?"},
-  {id:"contribution", label:"Contribution", question:"What does the writer add through reporting, observation or bringing facts together?"},
-  {id:"specificity", label:"Specificity", question:"Which details help a reader picture what happened or follow the directions?"},
-  {id:"clarity", label:"Clarity", question:"Can a reader follow who did what and when a statement applies?"},
-  {id:"engagement", label:"Engagement", question:"What holds the reader’s attention or helps them find an answer quickly?"},
-];
-
-export const pointRanges = {Limited:[0,39], Developing:[40,59], Mixed:[60,74], Strong:[75,89], Standout:[90,100]};
+export { editorialRubric };
+export const axes = editorialRubric.axes;
+export const pointRanges = Object.fromEntries(
+  editorialRubric.levels.map(({label, min, max}) => [label, [min, max]])
+);
 
 export function pointValue(rating, points) {
   const bounds = pointRanges[rating];

@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mjs", "faq.html", "about.html", "tutorial.html", "article-example.html", "library-reading.mjs", "quality-profile.html",
           "style.css", "learn.css", "tutorial.mjs", "footbridge-reading.mjs", "_headers", "LICENSE", "app.js", "providers.js",
-          "passes.js", "orchestrator.js", "writer-view.mjs", "writer-review.mjs", "article-view.mjs", "game-listings.mjs",
+          "editorial-rubric.json", "editorial-report.mjs", "writer-view.mjs", "writer-review.mjs", "article-view.mjs", "game-listings.mjs",
           "article-review.mjs", "article-edits.mjs", "model-api.mjs", "developers.html", "compare.html", "compare.css", "compare.mjs",
           "comparison-core.mjs", "compare-transfer.mjs", "review-contract.mjs", "evaluation/library-pair.mjs",
           "evaluation/recorded-pair.mjs", "evaluation/recordings/library-before.json", "evaluation/recordings/library-after.json",
@@ -50,7 +50,7 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
         target = "/" if page.name == "index.html" else "/" + page.stem
         rewrites.append(f"/{page.name} {target} 200")
     (public / "_redirects").write_text("\n".join(rewrites) + "\n")
-    for name in ("writer-review.mjs", "article-review.mjs", "article-edits.mjs", "model-api.mjs", "game-listings.mjs", "article-coverage.mjs"):
+    for name in ("editorial-rubric.json", "writer-review.mjs", "article-review.mjs", "article-edits.mjs", "model-api.mjs", "game-listings.mjs", "article-coverage.mjs"):
         shutil.copyfile(ROOT / name, out / name)
     shutil.copytree(ROOT / "functions", out / "functions")
     # Only the public-page reader and its pinned dependencies belong in Pages.

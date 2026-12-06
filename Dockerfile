@@ -4,7 +4,7 @@ COPY hosting/package.json hosting/package-lock.json ./hosting/
 COPY article-input/package.json article-input/package-lock.json ./article-input/
 RUN npm ci --prefix hosting --omit=dev --ignore-scripts --no-audit --no-fund
 RUN npm ci --prefix article-input --omit=dev --ignore-scripts --no-audit --no-fund
-COPY LICENSE _headers index.html faq.html style.css app.js providers.js passes.js orchestrator.js ./
+COPY LICENSE _headers index.html faq.html style.css app.js providers.js editorial-rubric.json editorial-report.mjs ./
 COPY estimate.html involvement.mjs involvement-view.mjs about.html tutorial.html article-example.html quality-profile.html learn.css tutorial.mjs footbridge-reading.mjs library-reading.mjs ./
 COPY article-review.mjs article-edits.mjs article-view.mjs writer-review.mjs writer-view.mjs game-listings.mjs model-api.mjs article-coverage.mjs material-view.mjs ./
 COPY developers.html compare.html compare.css compare.mjs comparison-core.mjs compare-transfer.mjs review-contract.mjs draft-intake.mjs page-capture.mjs ./
