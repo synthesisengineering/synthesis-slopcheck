@@ -1152,9 +1152,180 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     assert.match(await desk.innerText(),/82\/100/);
     assert.match(await desk.locator(".component-scores").innerText(),/Clarity 68\/100\s*was 48/);
     assert.match(await desk.locator(".component-scores").innerText(),/Engagement 90\/100\s*was 94/);
+    const comparison=desk.getByRole("region",{name:"Your revision comparison"});
+    assert.deepEqual(await comparison.locator(".revision-pair blockquote").allTextContents(),[
+      libraryTrial.reply.plan[0].quote,"The gate counted entries, including repeat visits."]);
+    assert.match(await comparison.innerText(),/Clarity rose\. Engagement fell/);
+    assert.equal(await desk.locator(".component-scores").getByText("unchanged",{exact:true}).count(),3);
+    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await comparison.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-tradeoffs-"+viewport.width+".png")});
     assert.equal(requests.length,2);
     await page.close();
   }
+});
+
+test("the full library revision shows the actual repair with flat scores and requires the reporter to confirm its source",async t=>{
+  const {browser,url}=await openSite(t);
+  const {draft,source}=libraryTrial.input, edit=libraryTrial.reply.plan[0];
+  const newClaim=edit.replacement.split(". ")[0]+".", record=source.text.split("\n\n")[0];
+  for(const viewport of [{width:1280,height:800},{width:390,height:844}]) {
+    const page=await browser.newPage({viewport}), requests=[];
+    await page.route("**/api/review",async route=>{
+      if(route.request().method()!=="POST") return route.continue();
+      const submitted=route.request().postDataJSON();requests.push(submitted);
+      const reply=structuredClone(libraryTrial.reply);
+      if(submitted.draft!==draft) {
+        const clarity=reply.profile.find(row=>row.id==="clarity");
+        Object.assign(clarity,{quote:edit.replacement,reason:"The new lead reports entries, the length of each counting period and repeat visits.",
+          nextStep:"Keep the unit of the count beside both totals."});
+        reply.plan=[];reply.structure=undefined;
+        reply.facts=[{kind:"supported",paragraph:2,quote:newClaim,evidence:{paragraph:1,quote:record},reason:"The gate counts each return."}];
+      }
+      return route.fulfill({json:{reviewer:{provider:"fixture",model:"same",settings:{}},text:JSON.stringify(reply)}});
+    });
+    await page.goto(url);
+    const field=page.getByRole("textbox",{name:"Your draft",exact:true});
+    await field.fill(draft);
+    await page.getByLabel("Name of the record").fill(source.name);
+    await page.getByLabel("Passage from the record").fill(source.text);
+    await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+    const first=page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})});
+    await first.getByRole("button",{name:"Use this wording"}).click();
+    const revised=draft.replace(edit.quote,edit.replacement);
+    assert.equal(await field.inputValue(),revised);
+    await page.getByRole("button",{name:"Review this revision"}).click();
+    const change=page.getByRole("region",{name:"Your revision comparison"});
+    await change.getByText(/All five scores stayed the same/).waitFor();
+    assert.deepEqual(await change.locator(".revision-pair blockquote").allTextContents(),[edit.quote,edit.replacement]);
+    assert.deepEqual(requests.map(i=>i.draft),[draft,revised]);assert.deepEqual(requests.map(i=>i.source),[source,source]);
+    assert.equal(await page.locator(".component-scores small").allTextContents().then(values=>values.filter(x=>x==="unchanged").length),5);
+    assert.equal(await change.locator(".source-citation").textContent(),record);
+    assert.doesNotMatch(await change.innerText(),/You confirmed support/);
+    await change.getByRole("button",{name:"Review this source match"}).click();
+    await page.getByRole("button",{name:"This source applies",exact:true}).filter({visible:true}).click();
+    await change.getByText("You confirmed support for this claim").waitFor();
+    assert.equal(await change.locator(".revision-citation blockquote").first().textContent(),newClaim);
+    await change.getByRole("button",{name:"Keep this wording"}).click();
+    assert.equal(await field.inputValue(),revised);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+      await change.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-passage-"+viewport.width+".png")});
+      await page.locator(".draft-score-summary").evaluate(node=>node.scrollIntoView({block:"start"}));
+      await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-screen-"+viewport.width+".png")});
+    }
+    await change.getByRole("button",{name:"Restore earlier wording"}).click();
+    assert.equal(await field.inputValue(),draft);assert.equal(await change.count(),0);assert.equal(requests.length,2);
+    await page.close();
+  }
+});
+
+test("revision retry preserves the text pair, while changed reporting withholds score changes and protects newer typing",async t=>{
+  const {browser,url}=await openSite(t);const page=await browser.newPage();
+  const {draft,source}=libraryTrial.input, edit=libraryTrial.reply.plan[0];
+  const laterRecord={...source,text:source.text+"\n\nAn editor checked a new page of the log."},requests=[];
+  await page.route("**/api/review",async route=>{
+    if(route.request().method()!=="POST") return route.continue();
+    requests.push(route.request().postDataJSON());
+    if(requests.length===2) return route.fulfill({status:503,body:"Unavailable"});
+    const reply=structuredClone(libraryTrial.reply);
+    if(requests.length>1) {
+      reply.profile.find(row=>row.id==="clarity").quote=edit.replacement;reply.plan=[];reply.facts=[];
+    }
+    return route.fulfill({json:{reviewer:{provider:"test",model:"same"},text:JSON.stringify(reply)}});
+  });
+  await page.goto(url);
+  const field=page.getByRole("textbox",{name:"Your draft",exact:true});
+  await field.fill(draft);await page.getByLabel("Name of the record").fill(source.name);
+  await page.getByLabel("Passage from the record").fill(source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})}).getByRole("button",{name:"Use this wording"}).click();
+  await page.getByRole("button",{name:"Review this revision"}).click();
+  const change=page.getByRole("region",{name:"Your revision comparison"});
+  await change.getByText(/revised review did not finish/).waitFor();
+  assert.equal(await field.inputValue(),draft.replace(edit.quote,edit.replacement));
+  await page.getByLabel("Passage from the record").fill(laterRecord.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await change.getByText(/cannot be compared.*reporting record/).waitFor();
+  assert.deepEqual(requests.map(r=>r.source),[source,source,laterRecord]);
+  assert.equal(await page.locator(".component-scores small").count(),0);
+  assert.match(await change.innerText(),/no source match/);
+  assert.doesNotMatch(await change.innerText(),/confirmed support|scores stayed the same/i);
+  if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await change.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-changed-source.png")});
+  const revised=await field.inputValue();
+  await field.fill(revised+"\n\nA new closing sentence.");
+  assert.equal(await change.count(),0);assert.ok((await field.inputValue()).endsWith("A new closing sentence."));
+  await page.close();
+});
+
+test("a funding pause before a revision preserves both wordings without sending a second article",async t=>{
+  const {browser,url}=await openSite(t), page=await browser.newPage();
+  const {draft}=libraryTrial.input, edit=libraryTrial.reply.plan[0];
+  let attempts=0,paused=false;
+  await page.route("**/api/review",route=>{
+    if(route.request().method()==="POST") {
+      attempts++;
+      return route.fulfill({json:{text:JSON.stringify(libraryTrial.reply),reviewer:{provider:"fixture",model:"same"}}});
+    }
+    return route.fulfill({json:{installation:"public",provider:"fixture",siteKey:null,maxCharacters:48000,
+      fundingPausedUntil:paused?new Date(Date.now()+300000).toISOString():null,
+      allowance:{limit:100,remaining:72,resetsAt:new Date(Date.now()+3600000).toISOString()}}});
+  });
+  await page.goto(url);
+  const field=page.getByRole("textbox",{name:"Your draft",exact:true});
+  await field.fill(draft);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.locator(".draft-edits > li").filter({has:page.getByText(edit.direction,{exact:true})}).getByRole("button",{name:"Use this wording"}).click();
+  paused=true;
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await page.locator("#review-availability").getByText("Sponsored reviews are paused.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Review this revision"}).click();
+  const change=page.getByRole("region",{name:"Your revision comparison"});
+  await change.getByText(/revised review did not finish/).waitFor({timeout:4000});
+  assert.equal(attempts,1);
+  assert.deepEqual(await change.locator(".revision-pair blockquote").allTextContents(),[edit.quote,edit.replacement]);
+  assert.equal(await page.getByRole("button",{name:"Try review again"}).isVisible(),false);
+  await change.getByRole("button",{name:"Restore earlier wording"}).click();
+  assert.equal(await field.inputValue(),draft);
+  await page.close();
+});
+
+test("a reporter retries a paragraph move, compares the available dimensions and restores the original order",async t=>{
+  const {browser,url}=await openSite(t),page=await browser.newPage();
+  const {draft,source}=libraryTrial.input,requests=[];
+  await page.route("**/api/review",async route=>{
+    if(route.request().method()!=="POST") return route.continue();
+    const input=route.request().postDataJSON();requests.push(input);
+    if(requests.length===2) return route.fulfill({status:503,body:"Temporarily unavailable"});
+    const reply=structuredClone(libraryTrial.reply);
+    if(requests.length===3) {
+      const lines=input.draft.split(/\n\s*\n/u);
+      for(const row of reply.profile) row.paragraph=lines.findIndex(line=>line.includes(row.quote))+1;
+      delete reply.profile.find(row=>row.id==="engagement").points;
+      reply.facts=[];reply.plan=[];reply.structure=undefined;
+    }
+    return route.fulfill({json:{text:JSON.stringify(reply),reviewer:{provider:"fixture",model:"same"}}});
+  });
+  await page.goto(url);
+  const input=page.getByRole("textbox",{name:"Your draft",exact:true});
+  await input.fill(draft);await page.getByLabel("Name of the record").fill(source.name);
+  await page.getByLabel("Passage from the record").fill(source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByRole("button",{name:"Try this move"}).click();
+  const moved=await input.inputValue();
+  await page.getByRole("button",{name:"Review this revision"}).click();
+  const change=page.getByRole("region",{name:"Your revision comparison"});
+  await change.getByText(/revised review did not finish/).waitFor();
+  await page.getByRole("button",{name:"Try review again"}).click();
+  await change.getByText(/4 of five dimensions have point scores/).waitFor();
+  assert.match(await change.innerText(),/moved from paragraph 5 to paragraph 3/);
+  assert.match(await change.innerText(),/no source match for the moved passage/);
+  assert.equal(await change.locator("blockquote").first().textContent(),draft.split(/\n\s*\n/u)[4]);
+  assert.equal(await page.locator(".component-scores li").filter({hasText:"Engagement"}).locator("small").textContent(),"no paired point score");
+  assert.equal(await page.locator(".story-average").count(),0);
+  await change.getByRole("button",{name:"Keep this order"}).click();
+  assert.equal(await input.inputValue(),moved);
+  await change.getByRole("button",{name:"Restore earlier order"}).click();
+  assert.equal(await input.inputValue(),draft);assert.deepEqual(requests.map(item=>item.draft),[draft,moved,moved]);
+  await page.close();
 });
 
 test("the optional drafting check runs inside its own page and leaves the writing editor alone", async t=>{
