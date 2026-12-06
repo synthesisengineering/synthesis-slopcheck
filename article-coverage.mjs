@@ -41,6 +41,7 @@ const categoryCue = /\b(?:below|above|alongside|accompanying|embedded|linked|sho
 const ballotCommand = /(?:^|[.!?][”’"']?\s+)((?:please\s+)?(?:cast\s+your\s+(?:vote|ballot)|submit\s+your\s+vote|vote(?:\s+for\s+your\s+favou?rite)?)\s+(?:in\s+(?:the|our)\s+(?:reader\s+)?(?:poll|ballot|survey)\s+)?(?:below|above|here)(?:[.!?](?=\s|$)|(?=\s*$)|(?=\s+(?:to|and)\s)))/iu;
 export const ballotLimits = "The ballot choices and vote tally did not come through with this invitation.";
 export const ballotNextStep = "Check the choices on the published page. If the story reports a result, cite a tally that shows the outcome.";
+export const missingTableRows = "SlopCheck could not read the table rows. To check a figure, open the published table. Under Reporting source, name the table and paste the relevant row with its column headings.";
 
 export function ballotInvitation(words, coverage) {
   const match = ballotCommand.exec(words);
@@ -53,6 +54,7 @@ export function ballotInvitation(words, coverage) {
 }
 
 function namedReference(words, coverage) {
+  if (/\b(?:sidebar\s+(?:data\s+)?(?:table|timetable)|(?:table|timetable)\s+in\s+(?:the|this|our)\s+sidebar)\b/iu.test(words)) return "table";
   const match = cue.exec(words);
   if (!match || !categoryCue.test(words)) return undefined;
   const name = match[1].toLowerCase();
@@ -87,6 +89,7 @@ export function passageScope(words, coverage, quote = words) {
   const matches = available.filter(item => item.near && (words.includes(item.near) || item.near.includes(words.trim())));
   const related = matches.length === 1 ? matches[0] : available.length === 1 ? available[0] : null;
   const name = components[kind][0];
+  if (kind === "table" && (!available.length || (related && !related.text))) return "Table. " + missingTableRows;
   if (!related) return available.length
     ? name + ": check which item this passage refers to on the published page. " + components[kind][1]
     : name + ": the submitted words refer to material the reviewer could not inspect directly. " + components[kind][1];

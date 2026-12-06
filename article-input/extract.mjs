@@ -2,7 +2,7 @@ import {Readability} from "@mozilla/readability";
 import {parseHTML} from "linkedom/worker";
 import {ImportProblem} from "./errors.mjs";
 import {removeArticlePromotions} from "./promotions.mjs";
-import {captionLocations, pageComponents, restorePhotoCaptions, rootForExtractedText, tableRows} from "./components.mjs";
+import {captionLocations, pageComponents, restorePhotoCaptions, retainSidebarTables, rootForExtractedText, tableRows} from "./components.mjs";
 
 const blocks = new Set(["ARTICLE","SECTION","DIV","P","H1","H2","H3","H4","H5","H6","LI","BLOCKQUOTE","FIGCAPTION","TR","PRE"]);
 const compact = value => (value || "").replace(/\s+/gu," ").trim();
@@ -120,6 +120,13 @@ export function extractArticle(html, url, partialResponse=false) {
     doc.querySelector("main article,article,main,[role=main]");
   const hasArticleParagraph = article?.querySelector("p") && (article.matches("article,[itemprop=articleBody]") || articles.length === 1);
   removeArticlePromotions(article || doc.body,url);
+  const readabilityOptions = {serializer: element => element, maxElemsToParse: 45000};
+  let sourceRoot = article;
+  if (!sourceRoot && doc.body.querySelector("aside table")) {
+    const probe = new Readability(doc.cloneNode(true),readabilityOptions).parse();
+    if (probe?.content) sourceRoot = rootForExtractedText(doc,paragraphsFrom(probe.content));
+  }
+  retainSidebarTables(sourceRoot);
   const original = article ? null : doc.cloneNode(true);
   let coverage = pageComponents(article);
   let landmarks = captionLocations(article);
@@ -127,7 +134,7 @@ export function extractArticle(html, url, partialResponse=false) {
   base.setAttribute("href",url);
   doc.head?.prepend(base);
   for (const node of doc.querySelectorAll("script,style,noscript,template,iframe,form,nav,footer,[hidden],[aria-hidden=true]")) node.remove();
-  const parsed = new Readability(doc, {serializer: element => element, maxElemsToParse: 45000}).parse();
+  const parsed = new Readability(doc,readabilityOptions).parse();
   if (!parsed?.content) throw new ImportProblem("unreadable");
   let lines = paragraphsFrom(parsed.content);
   if (lines[0] === title) lines.shift();

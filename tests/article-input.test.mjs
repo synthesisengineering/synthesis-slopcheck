@@ -10,8 +10,45 @@ import {importResponse, previewArticle, checkedUrl, isPublicAddress, readBounded
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 import * as capture from "../page-capture.mjs";
-import {boardVote, choiceNote, ferryInvitation, ferryPage, ferryQuestion, timetablePage} from "./interactive-feature.mjs";
+import {boardVote, choiceNote, ferryInvitation, ferryPage, ferryQuestion, sidebarEnding, sidebarIntro, sidebarPage, timetablePage} from "./interactive-feature.mjs";
 import {componentReference, passageScope} from "../article-coverage.mjs";
+
+test("an editorial sidebar retains a source table between its paragraphs and excludes unrelated sidebars", () => {
+  const inline = extractArticle(sidebarPage("body"),address);
+  const sidebar = extractArticle(sidebarPage(),address);
+  assert.equal(sidebar.text,inline.text);
+  assert.deepEqual(sidebar.coverage,inline.coverage);
+  assert.deepEqual(sidebar.coverage.components.map(item=>item.kind),["table"]);
+  const [table] = sidebar.coverage.components;
+  assert.equal(table.label,"Weekend departures");
+  assert.equal(table.near,sidebarIntro);
+  assert.match(table.text,/Saturday \(columns 1–2\) \| Sunday \(column 3\)/);
+  assert.match(table.text,/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
+  assert.ok(sidebar.text.indexOf(sidebarIntro)<sidebar.text.indexOf("Weekend departures"));
+  assert.ok(sidebar.text.indexOf("9 a.m.")<sidebar.text.indexOf(sidebarEnding));
+  assert.equal(sidebar.text.match(/8 a\.m\./g).length,1);
+  assert.doesNotMatch(JSON.stringify(sidebar),/other updates here|Advertising|45 credits|mailing list/i);
+  const unmarked = extractArticle(sidebarPage().replace("<article>","<div>").replace("</article>","</div>"),address);
+  assert.equal(unmarked.coverage.components[0].label,table.label);
+  assert.match(unmarked.text,/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
+});
+
+test("a named but unreadable sidebar table can be checked in the original without inventing rows", () => {
+  for (const [placement,expected] of [["aside",true],["absent",false]]) {
+    const preview = extractArticle(sidebarPage(placement,false),address);
+    const item = preview.coverage?.components.find(part=>part.kind==="table");
+    assert.equal(Boolean(item),expected);
+    if (item) { assert.equal(item.label,"Weekend departures"); assert.equal(item.text,""); }
+    assert.doesNotMatch(preview.text,/8 a\.m\.|45 credits/);
+    assert.equal(componentReference(sidebarIntro,preview.coverage),"table");
+    assert.match(passageScope(sidebarIntro,preview.coverage),/could not read.*rows/i);
+  }
+  assert.equal(componentReference("A long table stood by the ticket counter."),undefined);
+  const blanks = sidebarPage("aside",false).replace("Weekend departures</caption>","Weekend departures</caption><tr><td></td><td></td></tr>");
+  const empty = extractArticle(blanks,address);
+  assert.equal(empty.coverage.components[0].text,"");
+  assert.doesNotMatch(empty.text,/\n\s*\|\s*\n/);
+});
 
 test("a direct ballot invitation gets an anchored editorial check when the reviewer skips the poll", async () => {
   const preview = extractArticle(ferryPage,"https://news.example.org/ferry");
