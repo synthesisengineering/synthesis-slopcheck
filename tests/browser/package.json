@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test guide.test.mjs comparison.test.mjs saved-review.test.mjs provenance.test.mjs"
+    "test": "node --test guide.test.mjs comparison.test.mjs saved-review.test.mjs provenance.test.mjs header.test.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.63.0"
