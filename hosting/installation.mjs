@@ -50,8 +50,8 @@ export function renderInstallation(html, installation) {
   if (!installation) return html;
   const {name, operator, logo} = installation;
   const title = '<span class="installation-brand">' + (logo ? '<img src="' + logo.file + '" alt="">' : "") + name + '</span>';
-  const credit = '<p class="installation-credit">Operated by ' + operator + ' · Built with open-source <a href="about.html">Synthesis SlopCheck</a> (<a href="LICENSE">MIT license</a>).</p>';
-  const brandMarker = "<!-- installation-name -->Synthesis SlopCheck<!-- /installation-name -->";
+  const credit = '<p class="installation-credit">Operated by ' + operator + ' · Built with open-source <a href="about.html">Synthesis Story Review</a> (<a href="LICENSE">MIT license</a>).</p>';
+  const brandMarker = "<!-- installation-name -->Synthesis Story Review<!-- /installation-name -->";
   const creditMarker = "<!-- installation-owner -->";
   if (!html.includes(brandMarker) || !html.includes(creditMarker)) throw new Error("This page needs an installation name and operator credit.");
   return html.replace(brandMarker, () => title).replace(creditMarker, () => credit);

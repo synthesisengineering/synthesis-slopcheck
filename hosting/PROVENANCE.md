@@ -2,7 +2,7 @@
 
 A reporter can follow **How was this draft made?** from the editor, paste an exact version and record a first-person account. This works on a stock installation. Opening the writing review or submitting an article starts no authorship check. The evidence page opens empty and collects only what the reporter enters there. An ordinary review with a named model still sends its usual draft and reporting to that reviewer.
 
-The evidence page keeps independent findings in browser memory. Changing the words clears their findings. Choosing another original file clears its findings. A declaration can say the reporter wrote a draft while a receipt records a later translation. Both accounts stay visible. SlopCheck does not combine them into a verdict or a quality score.
+The evidence page keeps independent findings in browser memory. Changing the words clears their findings. Choosing another original file clears its findings. A declaration can say the reporter wrote a draft while a receipt records a later translation. Both accounts stay visible. Synthesis Story Review does not combine them into a verdict or a quality score.
 
 ## Choose which methods to offer
 

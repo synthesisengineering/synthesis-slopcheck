@@ -139,7 +139,7 @@ test("the running private server gates editor, import and sponsored review befor
   assert.equal((await fetch(base+"/v1/reviews/meta")).status,401);
   assert.equal((await fetch(base+"/v1/reviews/meta",{headers:{Authorization:"Bearer "+machineToken}})).status,200);
   const landing=await fetch(base+"/");
-  assert.match(await landing.text(),/Sign in to SlopCheck/);
+  assert.match(await landing.text(),/Sign in to Synthesis Story Review/);
   assert.match(landing.headers.get("content-security-policy"),/accounts\.google\.com\/gsi\/client/);
   assert.doesNotMatch(landing.headers.get("content-security-policy"),/cdn\.jsdelivr/);
   assert.equal(landing.headers.get("cache-control"),"no-store");

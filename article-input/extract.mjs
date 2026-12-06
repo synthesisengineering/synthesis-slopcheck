@@ -155,7 +155,7 @@ export function extractArticle(html, url, partialResponse=false) {
   const shorterThanDeclared = /^\d{1,8}$/.test(wordCount) && text.split(/\s+/u).length + 20 < Number(wordCount) * 0.8;
   const warning = continued ? "This article links to another page. Check the ending and add any missing text, or review this excerpt." :
     partialResponse || markedEnding || shorterThanDeclared || lines.length < 3 || text.length < 90 ?
-      "SlopCheck could not verify the ending. Check the publisher’s copy and add any missing text, or review this excerpt." : "";
+      "Synthesis Story Review could not verify the ending. Check the publisher’s copy and add any missing text, or review this excerpt." : "";
   return {title:title || compact(parsed.title), site, url, text, warning, ...(warning ? {excerpt:true} : {}),
     ...(continued || partialResponse ? {knownIncomplete:true} : {}), ...(coverage ? {coverage} : {})};
 }

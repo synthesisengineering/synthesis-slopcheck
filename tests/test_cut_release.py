@@ -314,7 +314,7 @@ class ReleaseTests(unittest.TestCase):
         published = self.world.releases[f"v{VERSION}"]
         self.assertFalse(published["draft"])
         self.assertEqual(published["target"], SHA)
-        self.assertEqual(published["title"], f"SlopCheck {VERSION}")
+        self.assertEqual(published["title"], f"Synthesis Story Review {VERSION}")
         self.assertEqual(sorted(published["assets"]), ["install.sh", "release.json", ARCHIVE])
         self.assertEqual(published["assets"][ARCHIVE], ARCHIVE_BYTES)
         self.assertEqual(self.world.tags[VERSION], SHA)
@@ -420,7 +420,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(code, 0, printed)
         self.assertEqual(self.world.releases[f"v{VERSION}"]["notes"], ("--generate-notes",))
         notes = self.repo.parent / "notes.md"
-        notes.write_text("SlopCheck 0.3.0 keeps the email reply's thread.\n")
+        notes.write_text("Synthesis Story Review 0.3.0 keeps the email reply's thread.\n")
         self.output = self.repo.parent / "built-again"
         self.world = World(self.repo)
         code, printed = self.release("--notes-file", str(notes))

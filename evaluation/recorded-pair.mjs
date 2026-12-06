@@ -47,7 +47,7 @@ export async function readSavedReview(row,capture,load=fetchText) {
   const reviewed=await readArticle(input,async()=>raw);
   const result=await serializeReview(input,reviewed,capture.reviewer,capturedRubric(capture));
   if(result.rubricHash!==capture.rubricHash||result.fingerprint!==capture.fingerprint)
-    throw new Error("Use the SlopCheck version and rubric identified with this recording.");
+    throw new Error("Use the Synthesis Story Review version and rubric identified with this recording.");
   return result;
 }
 export function capturedRubric(capture) {

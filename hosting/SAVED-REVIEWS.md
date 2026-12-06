@@ -14,7 +14,7 @@ An ordinary sponsored review returns its reading to the writer’s tab. On a con
 
 A reporter who wants to keep evidence beside a finding can choose **Choose quoted excerpts** and select the exact quotations on screen. Each selection identifies the named record and paragraph. Choosing one passage leaves the other records and excerpts out of the saved copy and its JSON export. A separate installation setting can make **Save the full reporting attachment** available. That choice saves all the supplied records for that review. The reporter must select it for each save. Their own draft and the editorial notes can still repeat or describe what a source said. A colleague receives only the finding the reporter shares.
 
-On save, the writer supplies a link to the story in the publication’s editing system. A publishing system can instead supply its source, parent, story and revision identifiers. The private permission service checks that the account can attach this reading to that exact revision. SlopCheck checks the draft, assignment, reporting record, original model response and reviewer settings against the signed receipt. It reopens the original reading against the submitted text and verifies the passage offsets before storing a copy. A changed draft or reporting record needs its own review. The saved copy is immutable. The writer can delete it.
+On save, the writer supplies a link to the story in the publication’s editing system. A publishing system can instead supply its source, parent, story and revision identifiers. The private permission service checks that the account can attach this reading to that exact revision. Synthesis Story Review checks the draft, assignment, reporting record, original model response and reviewer settings against the signed receipt. It reopens the original reading against the submitted text and verifies the passage offsets before storing a copy. A changed draft or reporting record needs its own review. The saved copy is immutable. The writer can delete it.
 
 The owner can return to all five ratings and the fact check. To share one dimension, the writer chooses a colleague by work email and previews the exact passage, rating, reason and suggested next step. The permission service resolves that address to the colleague’s stable, signed-in identity. A recipient must have access to the underlying story whenever they open the finding. A colleague receives the chosen finding only. Check the quoted passage and its explanation for sensitive details before sharing. Revocation closes subsequent reads through the link. A recipient may already have copied the words they could read.
 
@@ -35,7 +35,7 @@ The owner can return to all five ratings and the fact check. To share one dimens
 | `SLOPCHECK_HISTORY_RETENTION_DAYS` | Whole days until the saved content and its grants expire, from 1 to 36,500. Choose the period under the publication’s retention policy. |
 | `SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE` | In CMS mode, defaults to `false`. Set to `true` only if a reporter may choose to retain the entire reporting attachment. The selection initially excludes the attachment on every save. Standalone reviews with an attachment cannot be saved under either setting. |
 | `SLOPCHECK_HISTORY_RECEIPT_SECRET` | An independent 32-byte cryptographically random secret, encoded as base64url without padding. All replicas use the same secret. Rotating it invalidates unsubmitted receipts and pagination cursors. |
-| `SLOPCHECK_HISTORY_POLICY_URL` | CMS mode’s fixed HTTPS endpoint for current story permissions. SlopCheck sends the writer’s CMS link to this adapter only. Standalone mode makes no story-adapter request. |
+| `SLOPCHECK_HISTORY_POLICY_URL` | CMS mode’s fixed HTTPS endpoint for current story permissions. Synthesis Story Review sends the writer’s CMS link to this adapter only. Standalone mode makes no story-adapter request. |
 | `SLOPCHECK_HISTORY_POLICY_TOKEN` | CMS mode’s dedicated high-entropy service credential for the story adapter, at least 32 characters. The browser never receives it. |
 
 Use separate installation addresses and database roles if both workflows are available. The browser cannot select the mode. Even with the same database, scope and signing key, the modes use separate tables and receipt audiences. Switching modes leaves the earlier records in their original tables and preserves their expiry dates. It grants no new access. Reapply the current schema before enabling standalone mode on a database first installed with CMS tables only.
@@ -44,9 +44,9 @@ Private saved reviews, machine-request receipts and provider usage have separate
 
 ## Connect a publishing system
 
-The adapter implements a single authenticated HTTPS POST. Verify the installation’s bearer credential and bind it to its permitted installation and identity authority. SlopCheck takes the opaque subject from its verified Google or IAP sign-in. Incoming browser headers, email arguments and URL parameters cannot choose that subject. The request contains the operation, reference and SHA-256 digest of the exact UTF-8 draft. Article text, reporting notes, provider credentials and user cookies stay out of the permission request.
+The adapter implements a single authenticated HTTPS POST. Verify the installation’s bearer credential and bind it to its permitted installation and identity authority. Synthesis Story Review takes the opaque subject from its verified Google or IAP sign-in. Incoming browser headers, email arguments and URL parameters cannot choose that subject. The request contains the operation, reference and SHA-256 digest of the exact UTF-8 draft. Article text, reporting notes, provider credentials and user cookies stay out of the permission request.
 
-For example, a reporter grants a colleague access to a Clarity finding. SlopCheck sends this JSON to the configured adapter with `Authorization: Bearer <service credential>`.
+For example, a reporter grants a colleague access to a Clarity finding. Synthesis Story Review sends this JSON to the configured adapter with `Authorization: Bearer <service credential>`.
 
 ```json
 {
@@ -83,7 +83,7 @@ On subsequent requests, verify the complete registered tuple and confirm the sam
 | --- | --- |
 | `attach` | The signed-in reporter can attach this reviewed text to this exact CMS revision. |
 | `read_review` | The owner may reopen the full reading or see one review’s preview in their saved list. The server checks each listed record. |
-| `read_finding` | This person may see the requested dimension of this revision. SlopCheck also verifies ownership or a current grant for that dimension. |
+| `read_finding` | This person may see the requested dimension of this revision. Synthesis Story Review also verifies ownership or a current grant for that dimension. |
 | `share_finding` | The owner can share that dimension with this colleague. Return the recipient’s verified, opaque subject in `recipientSubject`. |
 | `revoke_finding`, `delete_review` | The owner can withdraw a grant or erase the saved record. |
 | `export` | The owner may export this reading and its input. The operator can restrict export separately from on-screen reading. |

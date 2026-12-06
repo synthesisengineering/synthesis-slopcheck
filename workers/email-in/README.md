@@ -2,7 +2,7 @@
 
 An organization can assign an address on its own domain to this Worker. A writer puts a passage in the message body and sends it to that address. The Worker reads the plain-text body or converts the HTML body, requests a written analysis from the configured proxy and replies to the original sender. Put the words you want reviewed in the body. Attachments and subject-line commands are outside the reader’s input.
 
-The reply quotes one passage to consider changing and one detail worth keeping when the text supports each choice. It explains what each does for a reader. Under **What still needs checking**, it quotes claims that raise reporting questions. If a draft promises twice as many riders, for example, the reply can ask which counts support that comparison. A question in the reply tells you what to check. To compare your draft with a separate reporting record or see all five ratings, use the [SlopCheck web editor](https://tools.synthesiswriting.org/slopcheck/).
+The reply quotes one passage to consider changing and one detail worth keeping when the text supports each choice. It explains what each does for a reader. Under **What still needs checking**, it quotes claims that raise reporting questions. If a draft promises twice as many riders, for example, the reply can ask which counts support that comparison. A question in the reply tells you what to check. To compare your draft with a separate reporting record or see all five ratings, use the [Synthesis Story Review web editor](https://storyreview.synthesiswork.org/).
 
 ## Install and verify before enabling mail
 

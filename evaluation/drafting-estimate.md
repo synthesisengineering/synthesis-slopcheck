@@ -1,6 +1,6 @@
 # Estimating possible model drafting on an installation
 
-A writer can open **Optional AI-drafting estimate** from the web editor or the FAQ. The article stays in the browser. The ordinary review never opens this check. Its endpoint for configuration serves aggregate reference data. It receives no manuscript and consumes no sponsored review. SlopCheck does not query a watermark detector.
+A writer can open **Optional AI-drafting estimate** from the web editor or the FAQ. The article stays in the browser. The ordinary review never opens this check. Its endpoint for configuration serves aggregate reference data. It receives no manuscript and consumes no sponsored review. Synthesis Story Review does not query a watermark detector.
 
 The estimate asks how often comparable texts in a **specified reference population** were drafted by a model. An installation needs examples with documented drafting origins and a mix of human and model writing that represents its intended comparison. Half model and half human in a demonstration does not establish a newsroom’s actual rate. A review log shows that a review took place. An author disclosing a copyedit, an editor accepting a suggested sentence, or a person using a translation tool describes a different activity.
 

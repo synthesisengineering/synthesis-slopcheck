@@ -3,8 +3,8 @@ function captureFromPublisher(target) {
   const origin = new URL(target).origin;
   const selection = String(window.getSelection() || "");
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2,"0")).join("");
-  const opened = window.open(target+"#capture="+nonce,"_blank");
-  if (!opened) { window.alert("Allow SlopCheck to open the editor, or paste the article into SlopCheck."); return; }
+  const opened = window.open(target+"#capture-v2="+nonce,"_blank");
+  if (!opened) { window.alert("Allow Synthesis Story Review to open the editor, or paste the article into Synthesis Story Review."); return; }
   const timer = window.setTimeout(clean,30000);
   function clean() { window.clearTimeout(timer); window.removeEventListener("message",receive); }
   function receive(event) {
@@ -43,12 +43,17 @@ export function installPageCapture(draft,status) {
     } catch { status("Paste the public article link or the text you want to review."); }
     return;
   }
-  const match = /^#capture=([a-f0-9]{32})$/.exec(location.hash);
+  const match = /^#capture(-v2)?=([a-f0-9]{32})$/.exec(location.hash);
   if (!match) return;
   const opener = window.opener;
+  // A bookmark saved before the move sends text only to the old origin. Return its popup there.
+  if (!match[1] && opener && location.origin === "https://storyreview.synthesiswork.org") {
+    location.replace("https://tools.synthesiswriting.org/slopcheck/legacy-editor" + location.hash);
+    return;
+  }
   history.replaceState(null,"",location.pathname+location.search);
   if (!opener) { status("Paste the article or a selection from the page you were reading."); return; }
-  const nonce = match[1];
+  const nonce = match[2];
   const timer = setTimeout(() => { cleanup(); status("The page could not pass its text. Paste the article or a link."); },15000);
   function cleanup() { clearTimeout(timer); window.removeEventListener("message",receive); window.opener=null; }
   function receive(event) {

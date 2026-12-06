@@ -12,7 +12,7 @@ test("operator names render as text and only a supported local logo is published
   const filename = join(dir,"installation.json");
   const config = {displayName:"News <Desk>", organization:"Copy $& Print"};
   await writeFile(filename,JSON.stringify(config));
-  const template = "<!-- installation-name -->Synthesis SlopCheck<!-- /installation-name --><!-- installation-owner -->";
+  const template = "<!-- installation-name -->Synthesis Story Review<!-- /installation-name --><!-- installation-owner -->";
   assert.equal(renderInstallation(template,await readInstallation()),template);
   const html = renderInstallation(template,await readInstallation(filename));
   assert.match(html,/News &lt;Desk&gt;/);

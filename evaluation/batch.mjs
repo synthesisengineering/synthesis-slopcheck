@@ -186,7 +186,7 @@ export async function writeRunFiles(run) {
   });
 }
 const help = [
-  "SlopCheck article evaluations",
+  "Synthesis Story Review article evaluations",
   "  node evaluation/batch.mjs demo --out RUN",
   "  node evaluation/batch.mjs run --input articles.jsonl --out RUN --base https://your-host --max-attempts N",
   "  node evaluation/batch.mjs summarize --out RUN --judgments editor-one.json --judgments editor-two.json",

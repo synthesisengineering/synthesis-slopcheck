@@ -103,7 +103,7 @@ export async function previewArticle(value, fetchPublic, requestSignal, resolveP
     if ([301,302,303,307,308].includes(response.status)) {
       await discard(response);
       const location = response.headers.get("Location");
-      if (!location || hop === 4) throw new ImportProblem("unreadable",422,"SlopCheck could not follow the publisher’s redirects. Paste the article text.");
+      if (!location || hop === 4) throw new ImportProblem("unreadable",422,"Synthesis Story Review could not follow the publisher’s redirects. Paste the article text.");
       url = checkedUrl(location,url);
       continue;
     }

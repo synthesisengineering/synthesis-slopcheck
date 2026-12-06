@@ -1,4 +1,4 @@
-# Operate SlopCheck on Cloudflare Pages
+# Operate Synthesis Story Review on Cloudflare Pages
 
 The public editor, article preview and optional integrations have different jobs and different billing controls. A reporter who presses **Review my draft** uses the sponsored article service. A bot sending a short analysis prompt uses the separate integrations proxy.
 

@@ -35,7 +35,7 @@ export async function calibrationHtml(report) {
   const typeText={repeat:"Same reviewer configuration and rubric.","reviewer-or-settings-change":"Same rubric with a different reviewer or reviewing configuration.","rubric-change":"The rubric changed between runs."};
   const parts=['<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\';style-src \'unsafe-inline\';base-uri \'none\';form-action \'none\'">',
-    "<title>Compare reviewer runs | SlopCheck</title><style>"+css+
+    "<title>Compare reviewer runs | Synthesis Story Review</title><style>"+css+
       "table{border-collapse:collapse;width:100%;}th,td{padding:.4rem;text-align:left;border-bottom:1px solid #bbb}.table-scroll{overflow:auto}</style>",
     '<body class="offline-comparison"><main><h1>Compare reviewer runs</h1><p>'+escape(typeText[type])+
     "</p><p><strong>First reviewer</strong> · "+escape(left.provider+" / "+left.model)+"<br><strong>Second reviewer</strong> · "+

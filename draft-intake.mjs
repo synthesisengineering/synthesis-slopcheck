@@ -12,7 +12,7 @@ const previewFailures = new Map([
   ["temporary", ["The page did not finish loading", "The connection may have been interrupted or the publisher may be temporarily unavailable. Try the link again."]],
   ["missing", ["Check the article address", "The publisher says the page is missing or has been removed. Check the link against the published story."]],
   ["unsupported", ["This page could not be imported", "Try the article’s web page or paste the text you want reviewed."]],
-  ["browser_check", ["The browser check stopped the preview", "SlopCheck could not complete its browser check. You can try the link again."]],
+  ["browser_check", ["The browser check stopped the preview", "Synthesis Story Review could not complete its browser check. You can try the link again."]],
   ["publisher_access", ["This edition is unavailable here", "This installation’s publisher source could not provide the requested edition. Check the address or ask your installation operator about access."]],
   ["publisher_unavailable", ["The publisher connection is unavailable", "Try the link again or ask your installation operator to check the publisher connection."]],
   ["invalid_link", ["Check the article address", "Use the full address of a public article, beginning with https:// or http://."]],

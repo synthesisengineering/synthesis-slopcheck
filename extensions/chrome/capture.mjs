@@ -1,4 +1,4 @@
-const editorUrl = "https://tools.synthesiswriting.org/slopcheck/";
+const editorUrl = "https://storyreview.synthesiswork.org/";
 
 function waitForEditor(tabs,tab) {
   if (tab.status === "complete") return Promise.resolve();

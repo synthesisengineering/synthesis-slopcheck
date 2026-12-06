@@ -86,7 +86,7 @@ def main():
         raise ValueError("Python 3.9 or later is required.")
     if len(ARCHIVE_SHA256) != 64:
         raise ValueError("This is maintainer source, not a built release installer.")
-    parser = argparse.ArgumentParser(description="Install the verified SlopCheck release; preserve unknown or edited files.")
+    parser = argparse.ArgumentParser(description="Install the verified Synthesis Story Review release; preserve unknown or edited files.")
     parser.add_argument("--prefix", default=os.environ.get("SLOPCHECK_INSTALL_DIR", str(Path.home() / ".local/bin")))
     args = parser.parse_args()
     prefix = Path(args.prefix).expanduser().absolute()
@@ -180,7 +180,7 @@ def main():
             journal.unlink()
         finally:
             download.unlink(missing_ok=True)
-    print("Installed SlopCheck %s. No agent hooks or services were activated." % VERSION)
+    print("Installed Synthesis Story Review %s. No agent hooks or services were activated." % VERSION)
     if str(prefix) not in os.environ.get("PATH", "").split(os.pathsep):
         print("Add %s to PATH to use the slopcheck command." % prefix)
 

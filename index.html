@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SlopCheck | Review your draft</title>
+  <title>Synthesis Story Review | Review your draft</title>
   <meta name="description" content="Review your draft for substance and clarity. Find the exact passage, see why the reviewer flagged it, and choose what to change or keep.">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="learn.css">
@@ -11,8 +11,8 @@
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="sitebar">
-    <nav class="bar-inner" aria-label="SlopCheck">
-      <h1 class="brand"><!-- installation-name -->Synthesis SlopCheck<!-- /installation-name --></h1>
+    <nav class="bar-inner" aria-label="Synthesis Story Review">
+      <h1 class="brand"><!-- installation-name -->Synthesis Story Review<!-- /installation-name --><small class="former-name">formerly SlopCheck</small></h1>
       <div class="page-links">
         <span id="saved-reviews-nav" hidden></span>
         <a href="about.html" target="_blank" rel="noopener" aria-label="About (opens in a new tab)">About</a>
@@ -25,7 +25,7 @@
   </header>
 
   <main id="main" class="container editor-main">
-    <p class="editor-deck">Get a second read before you file. You decide what to change, keep or check.</p>
+    <p class="editor-deck">Get a second read on a draft or a published story. See what to change, what to keep and which claims need more reporting.</p>
 
     <section class="draft-panel" aria-labelledby="analyze-heading">
       <h2 id="analyze-heading"><label for="content">Your draft</label></h2>
@@ -215,8 +215,8 @@
     </details>
 
     <details class="review-options">
-      <summary>How SlopCheck reads and handles your draft</summary>
-      <p>SlopCheck asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
+      <summary>How Synthesis Story Review reads and handles your draft</summary>
+      <p>Synthesis Story Review asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
       <p id="draft-privacy" tabindex="-1">Preview article shows the text the editor can retrieve from your link. The public editor reads publicly available pages. A newsroom can also connect its installation to editions its publisher permits staff to read. Review my draft sends the named provider your draft, the page material shown in the preview, any audience note and any reporting record you attach. The provider’s own data policies apply. A publisher-supplied edition can go only to an authorized reviewer on that installation.</p>
       <p>The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. When you use your own key for a draft you supply, the browser sends it directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
       <p>The editor and the detailed report use the same <a href="quality-profile.html#dimensions">five editorial criteria</a>. You can <a href="editorial-rubric.json">inspect the exact scoring rules shipped with this edition</a>.</p>
@@ -228,7 +228,7 @@
     </details>
     <p><a href="provenance.html">Check how a draft was made</a> to record the writer’s account or inspect evidence about a specific version.</p>
     <details class="review-options install-paths">
-      <summary>Other ways to use SlopCheck</summary>
+      <summary>Other ways to use Synthesis Story Review</summary>
       <p class="install-intro">The web editor gives you the chart and lets you edit or keep a passage. A chat gives you a written response. You can also bring a published article into the editor from your browser or phone.</p>
 
       <h3>Try it inside your chat tool</h3>
@@ -241,15 +241,15 @@
       <h3>Review from a browser or phone</h3>
       <ul class="install-list">
         <li><strong>Public web editor.</strong> Paste a draft here for a sponsored review. If you prefer to pay through your own account, choose your provider under <strong>Review options</strong>.</li>
-        <li>Drag <a class="bookmarklet" href="#analyze-heading">Review in SlopCheck</a> to your bookmarks bar.
+        <li>Drag <a class="bookmarklet" href="#analyze-heading">Review in Synthesis Story Review</a> to your bookmarks bar.
           Save the bookmark from the editor you want to use. On a published story, click it to preview the link in that same editor, or select words first to bring over a passage. If you saved an older bookmark, replace it with this one.
         </li>
-        <li><strong>Chrome or Edge.</strong> After you <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/extensions/chrome#local-install-developer-mode-for-testing">install the browser extension</a>, select a passage, right-click and choose <strong>Review this selection in SlopCheck</strong>. It opens in the editor.</li>
-        <li><strong>iPhone, iPad or Mac.</strong> <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/apple-shortcuts.md">Add SlopCheck to Safari’s Share menu</a> with an Apple Shortcut. Share a published article to preview the captured text in the editor.</li>
+        <li><strong>Chrome or Edge.</strong> After you <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/extensions/chrome#local-install-developer-mode-for-testing">install the browser extension</a>, select a passage, right-click and choose <strong>Review this selection in Synthesis Story Review</strong>. It opens in the editor.</li>
+        <li><strong>iPhone, iPad or Mac.</strong> <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/apple-shortcuts.md">Add Synthesis Story Review to Safari’s Share menu</a> with an Apple Shortcut. Share a published article to preview the captured text in the editor.</li>
       </ul>
 
 <!-- synthesis-installation:start -->
-      <h3>Install SlopCheck on this computer</h3>
+      <h3>Install Synthesis Story Review on this computer</h3>
       <p class="install-intro">The command-line tool needs Python 3.9 or newer and your own provider API key. Installing changes no agent settings, starts no services and sends no content anywhere; provider charges apply only when you run an analysis.</p>
       <ul class="install-list install-commands">
         <li><strong>Homebrew</strong><!--email_off--><pre><code>brew install synthesisengineering/tap/slopcheck</code></pre><!--/email_off--></li>
@@ -273,7 +273,7 @@
   <footer class="site-footer">
     <div class="container">
       <p>Made by Rajiv Pant. Explore <a href="https://synthesiswork.org/writing/">synthesis writing</a> and the <a href="https://synthesiswork.org/">synthesis work system</a>.</p>
-      <p><a href="faq.html" target="_blank" rel="noopener" aria-label="SlopCheck FAQ (opens in a new tab)">SlopCheck FAQ</a> · <a href="developers.html">For developers</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck">Source code</a> · <a href="LICENSE">MIT license</a> · <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">Support the free review</a></p>
+      <p><a href="faq.html" target="_blank" rel="noopener" aria-label="FAQ (opens in a new tab)">FAQ</a> · <a href="developers.html">For developers</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck">Source code</a> · <a href="LICENSE">MIT license</a> · <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">Support the free review</a></p>
       <p class="version">Open-source editorial review.</p>
     </div>
   </footer>

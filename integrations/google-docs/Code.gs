@@ -17,7 +17,7 @@ function hasHostedReviewer() {
 function onOpen(e) {
   DocumentApp.getUi()
     .createAddonMenu()
-    .addItem("Open Slopcheck sidebar", "showSidebar")
+    .addItem("Open Synthesis Story Review sidebar", "showSidebar")
     .addToUi();
 }
 
@@ -27,7 +27,7 @@ function onInstall(e) {
 
 function showSidebar() {
   const html = HtmlService.createHtmlOutputFromFile("sidebar")
-    .setTitle("Slopcheck")
+    .setTitle("Synthesis Story Review")
     .setWidth(360);
   DocumentApp.getUi().showSidebar(html);
 }

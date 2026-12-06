@@ -1,6 +1,6 @@
 # Host the journalist review
 
-SlopCheck is distributed under the [MIT license](../LICENSE). Every installation uses the same browser app and editorial rubric. The organization operating an instance owns its access policy, credentials and operating costs. Keep its private configuration outside this repository.
+Synthesis Story Review is distributed under the [MIT license](../LICENSE). Every installation uses the same browser app and editorial rubric. The organization operating an instance owns its access policy, credentials and operating costs. Keep its private configuration outside this repository.
 
 ## Private organization site
 
@@ -20,7 +20,7 @@ Restrict the private instances to the intended audiences, set billing alerts and
 
 An editor can paste a published story link and preview the edition held in your content system. Your installation can register a publisher adapter for selected hosts and paths. The adapter checks the reader’s access and identifies the article, edition and any missing material. When the editor asks for a review, the server checks whether that edition can go to the configured model. Other publications’ links continue through the ordinary public importer.
 
-Use the fictional publisher to try a complete story, a partial story and an access denial with disposable local credentials. The public SlopCheck editor has no private publisher adapters. [Try the fixture and author an adapter](../publisher-sources/README.md) · [Install and operate a versioned source](../publisher-sources/CONTRACT.md).
+Use the fictional publisher to try a complete story, a partial story and an access denial with disposable local credentials. The public Synthesis Story Review editor has no private publisher adapters. [Try the fixture and author an adapter](../publisher-sources/README.md) · [Install and operate a versioned source](../publisher-sources/CONTRACT.md).
 
 ## Monthly story coverage
 
@@ -28,7 +28,7 @@ To find how many staff originals received a quality review, an operator can join
 
 ## Give your installation a name and logo
 
-A reporter can recognize the site their publication operates from any page. The header shows the installation name, its operator and a credit linking to Synthesis SlopCheck and the MIT license. The original name appears if you omit these settings.
+A reporter can recognize the site their publication operates from any page. The header shows the installation name, its operator and a credit linking to Synthesis Story Review and the MIT license. The original name appears if you omit these settings.
 
 Keep a JSON file outside the source repository. For example:
 
@@ -59,7 +59,7 @@ A self-hosted editor can admit selected Google accounts, everyone in selected Go
 
 Set `SLOPCHECK_AUTH_MODE=iap` and `SLOPCHECK_IAP_AUDIENCE` to the exact signed-header audience of the protected service. The server verifies Google’s signed assertion for that service. The user signs in at the proxy once. Apply at least one allowed account, hosted domain or installation policy. Keep the platform’s access rules on all routes to the service. [Google’s signed-header configuration](https://docs.cloud.google.com/iap/docs/signed-headers-howto)
 
-To use an existing access list, configure `SLOPCHECK_AUTH_POLICY_URL` with the HTTPS address of your trusted policy service. SlopCheck reads `X-Goog-IAP-JWT-Assertion` at its own gateway and verifies it. On each protected browser request SlopCheck sends a GET to the configured policy address with that same signed assertion in `Authorization: Bearer <assertion>`. The request carries only the identity assertion and follows no redirects. The policy service validates Google’s signature and the original SlopCheck service audience, then consults its own access rules.
+To use an existing access list, configure `SLOPCHECK_AUTH_POLICY_URL` with the HTTPS address of your trusted policy service. Synthesis Story Review reads `X-Goog-IAP-JWT-Assertion` at its own gateway and verifies it. On each protected browser request Synthesis Story Review sends a GET to the configured policy address with that same signed assertion in `Authorization: Bearer <assertion>`. The request carries only the identity assertion and follows no redirects. The policy service validates Google’s signature and the original Synthesis Story Review service audience, then consults its own access rules.
 
 | Policy response | What the editor receives |
 | --- | --- |

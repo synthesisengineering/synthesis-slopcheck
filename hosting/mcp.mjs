@@ -38,7 +38,7 @@ const server = new Server({name:"synthesis-slopcheck",version:"1.0.0"}, {capabil
 server.setRequestHandler(ListToolsRequestSchema, () => ({tools:[metadataTool,reviewTool]}));
 server.setRequestHandler(CallToolRequestSchema, async ({params}, extra) => {
   const validate = validators.get(params.name);
-  if (!validate) throw new McpError(ErrorCode.InvalidParams, "Unknown SlopCheck tool.");
+  if (!validate) throw new McpError(ErrorCode.InvalidParams, "Unknown Synthesis Story Review tool.");
   const args = params.arguments ?? {};
   if (!validate.input(args)) throw new McpError(ErrorCode.InvalidParams, "The input does not match this tool’s schema.");
   const headers = {"Authorization":"Bearer " + token};

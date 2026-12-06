@@ -1,4 +1,4 @@
-# Install the SlopCheck CLI with Homebrew
+# Install the Synthesis Story Review CLI with Homebrew
 
 ~~~sh
 brew install synthesisengineering/tap/slopcheck

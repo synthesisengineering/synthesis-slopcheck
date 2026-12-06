@@ -1,7 +1,7 @@
 {
   "openapi": "3.1.1",
   "info": {
-    "title": "SlopCheck self-hosted editorial review",
+    "title": "Synthesis Story Review self-hosted editorial review",
     "version": "1.0",
     "description": "Only an operator-enabled installation exposes this contract. The bearer credential authenticates the calling application; the operator configures the reviewing model."
   },

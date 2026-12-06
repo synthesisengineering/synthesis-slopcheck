@@ -23,11 +23,11 @@ For a local model, set `SLOPCHECK_LOCAL_MODEL` to an installed Ollama model ID a
 | `SLOPCHECK_REVIEW_REVISION` | Optional operator-recorded identifier for a fixed model snapshot or local model digest. Include it in an evaluation when the installed provider offers one. |
 | `SLOPCHECK_DAILY_LIMIT` | Optional shared UTC-day allowance when PostgreSQL usage accounting is configured. The website and machine calls on this installation use its own counter. |
 
-Supply a separate internal service and provider account if evaluation and newsroom traffic need different budgets. The public SlopCheck site supplies interactive reviews. Teams use their own installation for bulk processing.
+Supply a separate internal service and provider account if evaluation and newsroom traffic need different budgets. The public Synthesis Story Review site supplies interactive reviews. Teams use their own installation for bulk processing.
 
 ## Submit a single article
 
-Give the draft an ID your application can look up. Keep the names of writing models and reviewers outside the assignment text when comparing anonymous drafts. A `source` is an independent record the editor can check. The optional `assignment` tells the reviewer who will read the piece and where they may start. For example, a transit newsletter for passengers and a methods digest for statisticians can explain the same survey differently. A reader sees only the draft. Include in it anything a reader needs from the assignment or a private source. For an FAQ, give each question its own line and follow it with its answer. SlopCheck groups separately opened answers and keeps the original paragraph numbers for every quotation. Continuous articles retain their normal reading order.
+Give the draft an ID your application can look up. Keep the names of writing models and reviewers outside the assignment text when comparing anonymous drafts. A `source` is an independent record the editor can check. The optional `assignment` tells the reviewer who will read the piece and where they may start. For example, a transit newsletter for passengers and a methods digest for statisticians can explain the same survey differently. A reader sees only the draft. Include in it anything a reader needs from the assignment or a private source. For an FAQ, give each question its own line and follow it with its answer. Synthesis Story Review groups separately opened answers and keeps the original paragraph numbers for every quotation. Continuous articles retain their normal reading order.
 
 ```json
 {

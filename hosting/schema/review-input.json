@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "SlopCheck article review request",
+  "title": "Synthesis Story Review article review request",
   "description": "Keep generator identity outside the assignment and draft. Draft, source, assignment and page material together are limited to 48,000 UTF-16 code units.",
   "type": "object",
   "properties": {

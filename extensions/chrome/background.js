@@ -1,8 +1,8 @@
 import {sendToEditor} from "./capture.mjs";
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({id:"slopcheck-selection",title:"Review this selection in SlopCheck",contexts:["selection"]});
-  chrome.contextMenus.create({id:"slopcheck-page",title:"Preview this article in SlopCheck",contexts:["page"]});
+  chrome.contextMenus.create({id:"slopcheck-selection",title:"Review this selection in Synthesis Story Review",contexts:["selection"]});
+  chrome.contextMenus.create({id:"slopcheck-page",title:"Preview this article in Synthesis Story Review",contexts:["page"]});
 });
 
 async function capture(kind,tab,selection) {
@@ -21,7 +21,7 @@ async function capture(kind,tab,selection) {
 chrome.contextMenus.onClicked.addListener((info,tab) => {
   if (!["slopcheck-selection","slopcheck-page"].includes(info.menuItemId)) return;
   capture(info.menuItemId === "slopcheck-page" ? "page" : "selection",tab,info.selectionText)
-    .catch(() => chrome.action.setTitle({title:"Open SlopCheck and paste the article or a selection."}));
+    .catch(() => chrome.action.setTitle({title:"Open Synthesis Story Review and paste the article or a selection."}));
 });
 
 chrome.runtime.onMessage.addListener((message,sender,answer) => {

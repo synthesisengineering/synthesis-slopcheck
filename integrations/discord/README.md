@@ -1,6 +1,6 @@
 # Review a message in Discord
 
-Use `/slopcheck` with the required **text** argument, or open a message’s **Apps** menu and choose **Slopcheck this message**. The reply quotes what to change, what to keep and which claims still need reporting. Other people with access to that conversation can read it. The bot reviews the submitted message. For five ratings, a full-article radar chart or a comparison with a separate reporting record, use the [SlopCheck editor](https://tools.synthesiswriting.org/slopcheck/).
+Use `/slopcheck` with the required **text** argument, or open a message’s **Apps** menu and choose **Synthesis Story Review this message**. The reply quotes what to change, what to keep and which claims still need reporting. Other people with access to that conversation can read it. The bot reviews the submitted message. For five ratings, a full-article radar chart or a comparison with a separate reporting record, use the [Synthesis Story Review editor](https://storyreview.synthesiswork.org/).
 
 ## Install the bot on a server
 
