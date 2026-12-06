@@ -196,6 +196,61 @@ test("an invented or ambiguous citation cannot support a verdict and a draft can
   await assert.rejects(() => review.readWithRecord(sourceDraft, { name: "Copy", text: sourceDraft }, sourceRun([countFinding])), /independent/i);
 });
 
+test("a funding decision retains its stated use and the limits of the source", async () => {
+  const allocation = "The museum budgeted money for four weekends. Those funds pay for a relief guide.";
+  const qualified = "Funding for a relief guide is approved for the first weekend only.";
+  const proposed = "Funding for a relief guide on all four weekends is proposed.";
+  const approved = "The grant pays the relief guide on all four weekends.";
+  const reviewWith = async (draft, text, kind, quote = text) => review.readWithRecord(draft,
+    {name:"Exhibition minutes",text}, sourceRun([{paragraph:1,quote:draft,kind,
+      reason:"Compare the spending period and authorization in the minutes.",evidence:{paragraph:1,quote}}]));
+
+  for (const text of [qualified, proposed]) {
+    const result = await reviewWith(allocation,text,"contradicted");
+    assert.equal(result.findings.length,1);
+    const [note] = result.findings;
+    assert.equal(note.sourceMatch,"pending");
+    assert.equal(note.proposal.kind,"contradicted");
+    assert.equal(note.evidence.quote,text);
+    review.setSourceMatch(note,"confirmed");
+    assert.equal(note.kind,"contradicted");
+  }
+  const silent = await reviewWith(allocation,"The studio opens in April.","supported",approved);
+  assert.equal(silent.findings[0].kind,"unconfirmed");
+  assert.equal(silent.findings[0].evidence,undefined);
+
+  const extra = "A second exhibition will open in May.";
+  for (const draft of [allocation+" "+extra, "The museum budgeted money for four weekends. "+extra]) {
+    const result = await reviewWith(draft,approved,"supported");
+    const promise = result.findings.find(note => note.quote === extra);
+    assert.equal(promise.kind,"fact-to-check");
+    assert.equal(promise.evidence,undefined);
+  }
+});
+
+test("a promise to consider a proposal cannot substantiate a promised decision", async () => {
+  const draft = "In June the council will decide whether to renew the lease.";
+  const consider = "In June the council will consider whether to renew the lease.";
+  const read = async (claim, text, quote, kind = "supported") =>
+    (await review.readWithRecord(claim, {name:"Meeting notice",text}, sourceRun([{
+      paragraph:1,quote:claim,kind,reason:"The meeting is scheduled for June.",evidence:{paragraph:1,quote},
+    }]))).findings[0];
+  for (const kind of ["supported","contradicted","unconfirmed"]) {
+    const note = await read(draft, consider+" The council will decide the plumbing contract.", consider, kind);
+    assert.equal(note.kind,"unconfirmed");
+    assert.equal(note.evidence.quote,consider);
+    assert.equal(note.proposal,undefined);
+    assert.match(note.reason,/decision/iu);
+    assert.throws(() => review.setSourceMatch(note,"confirmed"));
+  }
+  const fullPromise = "In June the council will consider the lease and then decide whether to renew it.";
+  assert.equal((await read(draft,fullPromise,"the council will consider the lease")).proposal.kind,"supported");
+  assert.equal((await read(draft,"Meeting notice: "+draft,draft)).proposal.kind,"supported");
+  const refusal = "The council will consider the lease in June but will not decide it at that meeting.";
+  assert.equal((await read(draft,refusal,refusal,"contradicted")).proposal.kind,"contradicted");
+  assert.equal((await read(consider, "Meeting notice: "+consider, consider)).proposal.kind,"supported");
+});
+
 test("a sourced review records proposed findings, human decisions and revisions independently", async () => {
   const result = await review.readWithRecord(sourceDraft, sourceRecord, sourceRun([countFinding]));
   const note = result.findings[0];
