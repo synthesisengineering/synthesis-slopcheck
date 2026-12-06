@@ -10,6 +10,8 @@ COPY article-review.mjs article-edits.mjs article-view.mjs writer-review.mjs wri
 COPY developers.html compare.html compare.css compare.mjs comparison-core.mjs compare-transfer.mjs review-contract.mjs draft-intake.mjs page-capture.mjs ./
 COPY evaluation/ ./evaluation/
 COPY saved-view.html saved-reviews.mjs saved-review.css ./
+COPY provenance.html provenance.mjs provenance-view.mjs ./
+COPY hosting/provenance-file.py ./hosting/
 COPY article-input/*.mjs ./article-input/
 COPY hosting/*.mjs hosting/quota.sql ./hosting/
 COPY hosting/schema/ ./hosting/schema/
