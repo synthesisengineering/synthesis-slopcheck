@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { chromium } from "playwright-core";
+import { chromium, devices, webkit } from "playwright-core";
 import { axes } from "../../article-review.mjs";
 import { libraryStory, libraryTrial } from "../../library-reading.mjs";
 
@@ -236,7 +236,7 @@ test("a reporter can share one finding and their own comment without sending the
   assert.equal(await page.locator(".finding-note:visible").count(),0);
 });
 
-async function openSite(t, env={}) {
+async function openSite(t, env={}, engine=chromium) {
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../hosting/server.mjs", import.meta.url))], {
     env: { PORT: "0", SLOPCHECK_LOCAL_MODEL: "fixture", ...env },
     stdio: ["ignore", "pipe", "inherit"],
@@ -247,10 +247,38 @@ async function openSite(t, env={}) {
   output.close();
   const port = /^SlopCheck is listening on port (\d+)$/.exec(ready)?.[1];
   assert.ok(port, "the application server started");
-  const browser = await chromium.launch();
+  const browser = await engine.launch();
   t.after(() => browser.close());
   return {browser, url: "http://127.0.0.1:" + port};
 }
+
+test("a phone tap shows both surrounding sentences without scrolling", async t => {
+  const engine = process.env.SLOPCHECK_TEST_BROWSER === "webkit" ? webkit : chromium;
+  const {browser, url} = await openSite(t, {}, engine);
+  const page = await browser.newPage(devices["iPhone 13"]);
+  await page.goto(url + "/article-example.html");
+  const move = page.getByRole("button", {name:"Try this move", exact:true});
+  await move.waitFor();
+  const draft = page.getByLabel("Practice draft");
+  const original = await draft.inputValue();
+
+  await move.tap();
+  const placement = page.getByRole("group", {name:"Paragraph in its new position"});
+  const bounds = await placement.locator("q").evaluateAll(sentences => {
+    const {offsetTop, height} = window.visualViewport;
+    return sentences.map(sentence => {
+      const rect = sentence.getBoundingClientRect();
+      return {top:rect.top - offsetTop, bottom:rect.bottom - offsetTop, height};
+    });
+  });
+  assert.equal(bounds.length, 2);
+  for (const {top, bottom, height} of bounds) {
+    assert.ok(top >= -1 && bottom > top && bottom <= height + 1,
+      `A surrounding sentence landed at ${top}–${bottom} in a ${height}-pixel viewport`);
+  }
+  await page.getByRole("button", {name:"Undo this change"}).tap();
+  assert.equal(await draft.inputValue(), original);
+});
 
 test("public visitors see a shared balance before typing and can keep the article when the last slot goes", async t => {
   const {browser,url} = await openSite(t);

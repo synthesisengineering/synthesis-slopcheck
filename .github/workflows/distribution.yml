@@ -58,6 +58,15 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright-core install --with-deps --only-shell chromium
           npm test
+      - name: Paragraph move on a touch screen in WebKit
+        if: matrix.os == 'macos-latest' && matrix.python == '3.12'
+        working-directory: tests/browser
+        env:
+          SLOPCHECK_TEST_BROWSER: webkit
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install playwright-core install webkit
+          node --test --test-name-pattern='a phone tap' guide.test.mjs
       - run: python3 -m compileall -q cli scripts
 
   email-worker:

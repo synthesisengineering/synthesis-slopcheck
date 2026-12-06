@@ -617,7 +617,8 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
       receipt.append(undo);
       container.replaceChildren(receipt);
       container.classList.remove("has-editor-desk");
-      title.focus();
+      title.focus({preventScroll:true});
+      receipt.scrollIntoView({block:"start"});
     }, id => {
       const choice = profile.querySelector('[data-axis="' + id + '"].quality-row');
       profile.open = true;
