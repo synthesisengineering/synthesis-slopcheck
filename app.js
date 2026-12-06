@@ -1,5 +1,6 @@
 import { readArticle, articleSize } from "./article-review.mjs";
-import { showArticle } from "./article-view.mjs";
+import { showArticle, revisionComparison } from "./article-view.mjs";
+import { changedReviewConditions } from "./article-edits.mjs";
 import { setupArticleIntake, isArticleLink } from "./draft-intake.mjs";
 import { installPageCapture } from "./page-capture.mjs";
 import { receiveComparisonDraft, sendToComparison } from "./compare-transfer.mjs";
@@ -24,6 +25,7 @@ let el = {};
 let currentTier = "hosted";
 let activeRun = null;
 let sourcedReading = null;
+let pendingRevision = null;
 let sponsor = null;
 let sponsorRead = null;
 let refreshTimer;
@@ -397,6 +399,7 @@ function updateDraftCount() {
 
 function setupCharCount() {
   el.content.addEventListener("input", () => {
+    if(pendingRevision && el.content.value!==pendingRevision.revised) pendingRevision=null;
     if (activeRun || !el.resultSection.hidden) {
       abandonReview();
       setStatus("Draft changed. Review it again when you’re ready.");
@@ -481,8 +484,20 @@ function showFundingPause() {
   $("allowance-summary").focus();
 }
 
-async function runAnalysis(kind, prior = null) {
-  if (kind === "writing" && currentTier === "hosted" &&
+function restoreEarlierRevision(prior) {
+  if(el.content.value!==prior.revised) return false;
+  el.content.value=prior.input.draft;
+  pendingRevision=null;
+  abandonReview();updateDraftCount();updateReviewButton();
+  setStatus(prior.change.kind==="move"?"Earlier paragraph order restored.":"Earlier wording restored.");
+  el.content.focus();
+  el.content.setSelectionRange(prior.change.before.start,prior.change.before.end);
+  return true;
+}
+
+async function runAnalysis(kind) {
+  const prior=kind==="writing" && pendingRevision?.revised===el.content.value ? pendingRevision:null;
+  if (!prior && kind === "writing" && currentTier === "hosted" &&
       fundingPausedUntil > Date.now() && !isArticleLink(el.content.value)) {
     showFundingPause();
     return;
@@ -630,15 +645,12 @@ async function runAnalysis(kind, prior = null) {
       if (review.omitted) scope.push("Omitted passage notes: " + review.omitted + ".");
       $("record-scope").textContent = scope.join(" ");
     }
-    const sameReviewer = prior && reviewer && prior.reviewer &&
-      prior.reviewer.provider === reviewer.provider && prior.reviewer.model === reviewer.model &&
-      JSON.stringify(prior.reviewer.settings ?? {}) === JSON.stringify(reviewer.settings ?? {}) &&
-      prior.input.genre === input.genre && prior.input.assignment === input.assignment &&
-      prior.input.excerpt === input.excerpt && JSON.stringify(prior.input.source) === JSON.stringify(input.source) &&
-      JSON.stringify(prior.input.coverage) === JSON.stringify(input.coverage);
+    const conditions = prior ? changedReviewConditions(prior, {reviewer, input}) : null;
+    pendingRevision = null;
     showArticle(el.result,review,el.content,(decision)=>{
       updateDraftCount();
       if (decision?.restored) {
+        pendingRevision = null;
         el.summary.textContent = review.takeaway;
         sourcedReading = review.sourceName ? review : null;
         $("reading-record").hidden = !sourcedReading;
@@ -647,13 +659,20 @@ async function runAnalysis(kind, prior = null) {
         return;
       }
       if (decision?.fromPlan) {
+        pendingRevision = decision.change ? {input, reading: review, reviewer, change: decision.change, revised: decision.revised} : null;
         sourcedReading = null;
         $("reading-record").hidden = true;
+      } else {
+        pendingRevision = null;
       }
       el.summary.textContent = "Edit saved. The remaining notes refer to the reviewed draft.";
       $("compare-reviewed").textContent = "Compare the reviewed draft with a revision";
       setStatus("Edit saved to your draft.");
-    }, {previous:sameReviewer ? prior.reading : null, reviewAgain:reading => runAnalysis("writing",{reading, reviewer, input})});
+    }, {
+      previous: conditions?.length === 0 ? prior.reading : null,
+      revision: prior ? {change: prior.change, conditions, restore: () => restoreEarlierRevision(prior)} : null,
+      reviewAgain: () => runAnalysis("writing"),
+    });
     el.result.append(reporterFeedback(rubricVersion,sponsor));
     const compare = $("compare-reviewed");
     if (privateCopy) {
@@ -683,16 +702,19 @@ async function runAnalysis(kind, prior = null) {
         const reported = Date.parse(error.fundingPausedUntil);
         fundingPausedUntil = reported > Date.now() ? reported : Date.now() + 300000;
         showFundingPause();
-        return;
+        if(!prior) return;
+        notice="Sponsored reviews are paused.";
       }
       if (tier === "hosted" && error.code === "daily_allowance_exhausted") {
         if (sponsor?.allowance?.limit > 0) sponsor.allowance.remaining = 0;
         renderAllowance();
         setStatus("Today’s hosted reviews have been used. Your draft is still in this tab.");
         $("allowance-summary").focus();
-        return;
+        if(!prior) return;
+        notice="Today’s sponsored reviews have been used.";
       }
-      if (tier === "hosted" && error.status === 429) notice = "The hosted reviewer may be busy or at its provider limit. Try again later.";
+      if (tier === "hosted" && error.status === 429 && !["daily_allowance_exhausted","sponsor_funding_paused"].includes(error.code))
+        notice = "The hosted reviewer may be busy or at its provider limit. Try again later.";
       if (error.code === "browser_check") notice = "The browser check stopped before your draft was sent. Try again once the check can load.";
       if (tier === "hosted" && error.status === 403) notice = "The service couldn’t verify the browser check. Try again to start a fresh check.";
       if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
@@ -702,7 +724,9 @@ async function runAnalysis(kind, prior = null) {
       el.resultSection.hidden = false;
       el.resultHeading.textContent = "Your review couldn’t finish";
       el.summary.textContent = notice + " Your draft is still in this tab.";
-      el.retryButton.hidden = false;
+      if(prior) el.result.append(revisionComparison(prior.change,[],null,null,()=>restoreEarlierRevision(prior)));
+      el.retryButton.hidden = tier === "hosted" &&
+        ["daily_allowance_exhausted","sponsor_funding_paused"].includes(error.code);
       el.resultHeading.focus();
     } else {
       setStatus(error.message || "The detailed report could not finish.", true);

@@ -2,6 +2,7 @@ import {storyAverage} from "./article-edits.mjs";
 import {changedParagraphs, changedWords, levelComparison, portableDraft} from "./comparison-core.mjs";
 import {checkedPacket, connectComparison} from "./compare-transfer.mjs";
 import {demoCases, workedJudge} from "./evaluation/library-pair.mjs";
+import {markChangedWords} from "./writer-view.mjs";
 
 const find=id=>document.getElementById(id);
 const names=["Earlier draft","Revised draft"];
@@ -88,12 +89,8 @@ function pairedPassage(row) {
     const block=el("div",null,"quote-panel");
     block.append(el("p",names[i]+(row[side+"Number"]?" · Paragraph "+row[side+"Number"]:""),"caption"));
     const q=quote();
-    if(words) {
-      q.append(document.createTextNode(words.prefix));
-      const diff=i?words.after:words.before;
-      if(diff)q.append(el(i?"ins":"del",diff));
-      q.append(document.createTextNode(words.suffix));
-    } else if(row[side])q.textContent=row[side];
+    if(words) markChangedWords(q,words,i?"after":"before");
+    else if(row[side])q.textContent=row[side];
     else q.textContent="No corresponding paragraph.";
     block.append(q);columns.append(block);
   }
