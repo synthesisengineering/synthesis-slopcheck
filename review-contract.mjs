@@ -1,10 +1,18 @@
 import { articleInput, articleCharacterLimit, articleSize, editorialInstructions, inputDigest, ratingDecision, ratings, sha256 } from "./article-review.mjs";
 import { locate, paragraphs } from "./writer-review.mjs";
+import { editorialRubric } from "./article-edits.mjs";
 
 export const schemaVersion = "1.0";
-export const rubricVersion = "whole-article-8";
-export const reviewEngineVersion = "1.7";
+export const rubricVersion = "whole-article-9";
+export const reviewEngineVersion = "1.8";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
+let artifactIdentity;
+export function sharedEditorialRubric() {
+  // The published artifact uses UTF-8, two-space indentation and a final newline.
+  artifactIdentity ??= sha256(JSON.stringify(editorialRubric, null, 2) + "\n")
+    .then(digest => Object.freeze({version:editorialRubric.version, sha256:digest}));
+  return artifactIdentity;
+}
 const allowedInput = new Set(["draftId", "draft", "genre", "source", "assignment", "excerpt", "coverage"]);
 
 export function reviewInput(raw) {
@@ -30,6 +38,11 @@ export async function reviewMetadata(reviewer, recordedRubric) {
   const identity = { provider: reviewer.provider, model: reviewer.model, settings };
   const rubric = recordedRubric ?? {version:rubricVersion, hash:await sha256(editorialInstructions)};
   const data = { schemaVersion, rubricVersion:rubric.version, rubricHash:rubric.hash, engineVersion: recordedRubric?.engineVersion ?? reviewEngineVersion, reviewer: identity };
+  if (!recordedRubric) {
+    data.editorialRubric = await sharedEditorialRubric();
+  } else if (recordedRubric.editorialRubric) {
+    data.editorialRubric = recordedRubric.editorialRubric;
+  }
   return { ...data, fingerprint: await sha256(JSON.stringify(data)) };
 }
 

@@ -14,6 +14,15 @@
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
     },
+    "editorialRubric": {
+      "type": "object",
+      "properties": {
+        "version": {"type": "string", "minLength": 1},
+        "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+      },
+      "required": ["version", "sha256"],
+      "additionalProperties": false
+    },
     "engineVersion": {
       "type": "string",
       "minLength": 1

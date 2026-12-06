@@ -40,6 +40,8 @@ from pathlib import Path
 # The deployed repository includes the same standard-library adapters as the CLI.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cli"))
 from slopcheck import PROVIDERS, PROVIDER_CALL
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from passage_review import format_passage_review, review_system_prompt
 
 
 try:
@@ -147,17 +149,17 @@ def fetch_thread_parent(client, channel: str, thread_ts: str) -> str:
 
 def run_slopcheck(text: str) -> str:
     """Send the text to the hosted-tier Function (or BYOK if configured)."""
-    if BYOK_PROVIDER:
-        return call_byok(text)
-    return call_hosted(text)
+    raw = call_byok(text) if BYOK_PROVIDER else call_hosted(text)
+    return format_passage_review(raw, text)
 
 
 def call_hosted(text: str) -> str:
     payload = {
         "provider": "anthropic",
         "model": DEFAULT_MODEL,
-        "systemPrompt": build_system_prompt(),
-        "userPrompt": build_user_prompt(text),
+        "systemPrompt": review_system_prompt(),
+        "userPrompt": "Submitted passage:\n\n" + text,
+        "userContent": text,
         "maxTokens": 6000,
     }
     headers = {"Content-Type": "application/json"}
@@ -185,23 +187,7 @@ def call_byok(text: str) -> str:
     model = os.environ.get("SLOPCHECK_BYOK_MODEL") or catalog["default_model"]
     if model not in {entry["id"] for entry in catalog["models"]}:
         raise RuntimeError("Choose a model in the provider catalog.")
-    return PROVIDER_CALL[BYOK_PROVIDER](BYOK_KEY, model, build_system_prompt(), build_user_prompt(text), 6000)
-
-
-def build_system_prompt() -> str:
-    return (
-        "You are Slopcheck, an editorial analyst applying the synthesis engineering slop-detection methodology. "
-        "Apply the two-axis discipline: AI-provenance signals (Axis 1) and slop-independence (Axis 2). Report both separately. "
-        "Honor ESL safe-harbor. Use zero em-dashes in your output. "
-        "Keep the response under 1500 words. Use plain-text formatting suitable for Slack (no tables, no fenced code blocks)."
-    )
-
-
-def build_user_prompt(content: str) -> str:
-    return (
-        "Analyze this content. Return: (1) AI-provenance verdict; (2) slop-independence verdict; "
-        "(3) top 3 revision recommendations; (4) one-paragraph overall verdict.\n\n---\n\n" + content
-    )
+    return PROVIDER_CALL[BYOK_PROVIDER](BYOK_KEY, model, review_system_prompt(), "Submitted passage:\n\n" + text, 6000)
 
 
 def format_slack_response(analysis: str) -> str:

@@ -1,0 +1,8 @@
+{
+  "draft": "The board promised twice as many riders. A mechanic hooked a lantern to the ramp rail.",
+  "response": {
+    "change": {"quote": "twice as many riders", "advice": "Name the period the board is using for its comparison."},
+    "keep": {"quote": "hooked a lantern to the ramp rail", "advice": "The mechanic’s action gives the reader a scene they can picture."},
+    "checks": [{"quote": "twice as many riders", "question": "Which two counts and time periods support the comparison?"}]
+  }
+}

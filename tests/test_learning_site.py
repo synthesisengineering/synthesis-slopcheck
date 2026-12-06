@@ -13,7 +13,7 @@ from scripts.prepare_pages import prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = ("about.html", "tutorial.html", "article-example.html", "quality-profile.html", "faq.html", "index.html", "developers.html", "compare.html", "estimate.html")
+PAGES = ("about.html", "tutorial.html", "article-example.html", "quality-profile.html", "faq.html", "index.html", "developers.html", "compare.html", "estimate.html", "provenance.html")
 
 
 class PageLinks(HTMLParser):
@@ -33,6 +33,58 @@ class PageLinks(HTMLParser):
 
 
 class LearningSiteTest(unittest.TestCase):
+    def test_public_evidence_page_has_a_local_declaration_and_no_verifier_or_probability(self):
+        settings = ("00000000-0000-0000-0000-000000000000", "2", "test")
+        with tempfile.TemporaryDirectory() as temp:
+            out = Path(temp)
+            prepare(out, *settings)
+            public = out / "public"
+            self.assertEqual(json.loads((public / "provenance-policy.json").read_text()), {
+                "schema": "slopcheck.provenance-policy/1", "available": {}})
+            self.assertIsNone(json.loads((public / "involvement-profile.json").read_text()))
+            self.assertIn('href="provenance.html"', (public / "index.html").read_text())
+            for asset in ["provenance.html", "provenance-view.mjs", "provenance.mjs"]:
+                self.assertTrue((public / asset).is_file())
+            self.assertFalse((out / "functions/api/provenance").exists())
+            self.assertFalse(list(out.rglob("provenance-service.mjs")))
+            self.assertFalse(list(out.rglob("provenance-file.py")))
+
+    def test_explicit_pages_reference_exports_only_validated_statistics(self):
+        settings = ("00000000-0000-0000-0000-000000000000", "2", "test")
+        counts = [{"human": 100 - n, "model": n} for n in (10, 30, 50, 70, 90)]
+        expected = {
+            "method": "draft-origin/1", "id": "example-1", "description": "Fictional reports",
+            "source": "Purpose-written samples", "language": "English", "genre": "Report",
+            "linear": {"center": [0] * 8, "weights": [1] * 8, "cuts": [1, 2, 3, 4]},
+            "calibration": counts, "test": counts,
+        }
+        unpublished = "A private fixture row that must stay out of the package."
+        operator_file = {**expected, "examples": [unpublished], "linear": {**expected["linear"], "notes": unpublished},
+                         "calibration": [{**row, "text": unpublished} for row in counts]}
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            profile = root / "for-operator-only.json"
+            profile.write_text(json.dumps(operator_file))
+            out = root / "package"
+            prepare(out, *settings, involvement_profile=profile)
+            self.assertEqual(json.loads((out / "public/involvement-profile.json").read_text()), expected)
+            self.assertEqual(json.loads((out / "public/provenance-policy.json").read_text())["available"], {})
+            self.assertFalse((out / "functions/api/provenance").exists())
+            self.assertFalse(any(unpublished.encode() in p.read_bytes() for p in out.rglob("*") if p.is_file()))
+
+    def test_invalid_and_raw_pages_references_cannot_create_a_package(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            profile = root / "operator.json"
+            out = root / "package"
+            for candidate in ({"method": "draft-origin/1", "calibration": []},
+                              [{"origin": "human", "text": "A purpose-written sample."}]):
+                with self.subTest(candidate=type(candidate).__name__):
+                    profile.write_text(json.dumps(candidate))
+                    with self.assertRaisesRegex(ValueError, "validated aggregate"):
+                        prepare(out, "00000000-0000-0000-0000-000000000000", "2", "test", involvement_profile=profile)
+                    self.assertFalse(out.exists())
+
     def test_pages_packages_the_article_reader_and_its_relative_imports(self):
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp).resolve()

@@ -4,16 +4,18 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mjs", "faq.html", "about.html", "tutorial.html", "article-example.html", "library-reading.mjs", "quality-profile.html",
           "style.css", "learn.css", "tutorial.mjs", "footbridge-reading.mjs", "_headers", "LICENSE", "app.js", "providers.js",
-          "passes.js", "orchestrator.js", "writer-view.mjs", "writer-review.mjs", "article-view.mjs", "game-listings.mjs",
+          "editorial-rubric.json", "editorial-report.mjs", "writer-view.mjs", "writer-review.mjs", "article-view.mjs", "game-listings.mjs",
           "article-review.mjs", "article-edits.mjs", "model-api.mjs", "developers.html", "compare.html", "compare.css", "compare.mjs",
           "comparison-core.mjs", "compare-transfer.mjs", "review-contract.mjs", "evaluation/library-pair.mjs",
           "evaluation/recorded-pair.mjs", "evaluation/recordings/library-before.json", "evaluation/recordings/library-after.json",
-          "draft-intake.mjs", "page-capture.mjs", "article-coverage.mjs", "material-view.mjs")
+          "draft-intake.mjs", "page-capture.mjs", "article-coverage.mjs", "material-view.mjs",
+          "provenance.html", "provenance.mjs", "provenance-view.mjs")
 
 
 def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public", installation_config=None, involvement_profile=None):
@@ -30,17 +32,22 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
             raise ValueError("Invalid model or provider setting.")
     if out.exists() and any(out.iterdir()):
         raise ValueError("Choose an empty output directory.")
+    reference = b"null\n"
+    if involvement_profile:
+        with tempfile.TemporaryDirectory() as temp:
+            exported = Path(temp) / "reference.json"
+            result = subprocess.run(["node", str(ROOT / "evaluation/build-involvement-reference.mjs"), "--export",
+                                     str(involvement_profile), str(exported)], capture_output=True)
+            if result.returncode:
+                raise ValueError("Supply a readable, validated aggregate drafting reference for this installation.")
+            reference = exported.read_bytes()
     public = out / "public"
     public.mkdir(parents=True)
     for name in PUBLIC:
         (public / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, public / name)
-    origin_file = public / "involvement-profile.json"
-    if involvement_profile:
-        subprocess.run(["node", str(ROOT / "evaluation/build-involvement-reference.mjs"), "--export",
-                        str(involvement_profile), str(origin_file)], check=True)
-    else:
-        origin_file.write_text("null\n")
+    (public / "involvement-profile.json").write_bytes(reference)
+    (public / "provenance-policy.json").write_text('{"schema":"slopcheck.provenance-policy/1","available":{}}\n')
     if installation_config:
         subprocess.run(["node", str(ROOT / "scripts/brand-pages.mjs"), str(installation_config), str(public)], check=True)
     # Pages normally redirects HTML filenames to root-relative URLs. Serve the
@@ -50,7 +57,7 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
         target = "/" if page.name == "index.html" else "/" + page.stem
         rewrites.append(f"/{page.name} {target} 200")
     (public / "_redirects").write_text("\n".join(rewrites) + "\n")
-    for name in ("writer-review.mjs", "article-review.mjs", "article-edits.mjs", "model-api.mjs", "game-listings.mjs", "article-coverage.mjs"):
+    for name in ("editorial-rubric.json", "writer-review.mjs", "article-review.mjs", "article-edits.mjs", "model-api.mjs", "game-listings.mjs", "article-coverage.mjs"):
         shutil.copyfile(ROOT / name, out / name)
     shutil.copytree(ROOT / "functions", out / "functions")
     # Only the public-page reader and its pinned dependencies belong in Pages.

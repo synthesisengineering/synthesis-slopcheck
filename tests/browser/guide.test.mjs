@@ -12,6 +12,40 @@ import { libraryStory, libraryTrial } from "../../library-reading.mjs";
 
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
+test("a detailed reading uses one pinned editorial review and the reporter's own record", async t => {
+  const {browser, url} = await openSite(t);
+  const page = await browser.newPage();
+  const requests = [], thirdPartyGuides = [];
+  await page.route("https://raw.githubusercontent.com/**", route => {
+    thirdPartyGuides.push(route.request().url());
+    return route.abort();
+  });
+  await page.route("https://api.openai.com/**", route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({json:{choices:[{message:{content:JSON.stringify(libraryTrial.reply)}}]}});
+  });
+  await page.goto(url);
+  await page.getByRole("textbox", {name:"Your draft",exact:true}).fill(libraryTrial.input.draft);
+  await page.getByLabel("Name of the record").fill(libraryTrial.input.source.name);
+  await page.getByLabel("Passage from the record").fill(libraryTrial.input.source.text);
+  await page.locator("#review-settings > summary").click();
+  await page.getByLabel("Use my own provider key").check();
+  await page.locator("#provider").selectOption("openai");
+  await page.getByLabel("Your API key", {exact:true}).fill("example-key");
+  await page.getByRole("button", {name:"Run detailed analysis"}).click();
+  const result = page.locator("#result");
+  await result.getByRole("heading", {name:"Reader value",exact:false}).waitFor({timeout:5000});
+  assert.equal(requests.length, 1);
+  assert.deepEqual(thirdPartyGuides, []);
+  assert.match(requests[0].messages[1].content, /Branch desk log/iu);
+  const report = await result.getAttribute("data-raw-markdown");
+  assert.match(report, /brass key/iu);
+  assert.match(report, /twice as many people/iu);
+  assert.match(report, /Fact check/u);
+  assert.match(report, /Editorial rubric 1\.0\.0/u);
+  await page.close();
+});
+
 test("a first read shows change, keep and open reporting before a reporter chooses anything", async t => {
   const {browser,url} = await openSite(t);
   for (const viewport of [{width:1280,height:720},{width:390,height:844}]) {

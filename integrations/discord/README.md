@@ -1,10 +1,10 @@
 # Review a message in Discord
 
-Use `/slopcheck` with the required **text** argument, or open a message’s **Apps** menu and choose **Slopcheck this message**. The bot posts a written analysis in the conversation. Other people with access to that conversation can read it. For a full-article radar chart or a comparison with reporting records, use the [SlopCheck editor](https://tools.synthesiswriting.org/slopcheck/).
+Use `/slopcheck` with the required **text** argument, or open a message’s **Apps** menu and choose **Slopcheck this message**. The reply quotes what to change, what to keep and which claims still need reporting. Other people with access to that conversation can read it. The bot reviews the submitted message. For five ratings, a full-article radar chart or a comparison with a separate reporting record, use the [SlopCheck editor](https://tools.synthesiswriting.org/slopcheck/).
 
 ## Install the bot on a server
 
-Deploy the full repository. The bot needs the Python provider adapters in the checkout’s `cli` directory. From the root:
+Deploy the full repository. The bot reads the [editorial rubric](../../editorial-rubric.json) locally and uses the Python provider adapters in the checkout’s `cli` directory. From the root:
 
 ~~~sh
 python3 -m venv .venv

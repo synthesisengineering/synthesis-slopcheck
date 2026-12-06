@@ -111,6 +111,10 @@ Start Ollama and use `ollama list` to find an installed model name. Set `SLOPCHE
 
 The writing editor works independently of the drafting estimate. A self-hoster can enable that separate, browser-local check with `SLOPCHECK_INVOLVEMENT_PROFILE` after evaluating a reference on the kinds of writing the installation serves. The [operator guide](../evaluation/drafting-estimate.md) explains the population, test data, versioned result and unavailable cases.
 
+### Voluntary evidence about a draft
+
+Reporters can record how they used a tool or check evidence about a particular passage or original file. A private installation can offer a specific issuer check, signed revision records or offline verification of original images. The [version 1 policy and evidence contract](PROVENANCE.md) covers consent, access, storage, licensing and each method’s limits.
+
 ## Voluntary editorial feedback
 
 A writer can compose a short note after reviewing an article and copy it to a desk editor. The form begins empty and makes no request when the writer types or copies. On a self-hosted installation, the default is private handoff. Set `SLOPCHECK_FEEDBACK_URL` to an HTTPS page you operate if you want to show a feedback link. The editor opens the configured address without appending the note. The writer decides what to paste and submit.

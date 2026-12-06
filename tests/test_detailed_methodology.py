@@ -1,42 +1,34 @@
-"""The browser’s optional Detailed analysis must load the published criteria it selects."""
+"""The packaged editor and sponsored reviewer open the same release-pinned editorial rules."""
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import unittest
+
+from scripts.prepare_pages import prepare
 
 
 ROOT = Path(__file__).resolve().parents[1]
-QUALITY = "skills/synthesis-content-quality/"
-INDEX = QUALITY + "references/model-family-fingerprints.md"
-PART = QUALITY + "references/model-family-fingerprints-1-claude.md"
-CONTENT = {
-    QUALITY + "SKILL.md": "Question for the editor.",
-    INDEX: "- Part 1, [detail](model-family-fingerprints-1-claude.md): editorial examples.",
-    PART: "Distinctive test wording from the published part.",
-    QUALITY + "references/historical-patterns.md": "A historical note.",
-}
 
 
 class DetailedMethodology(unittest.TestCase):
-    def test_browser_pass_uses_the_same_sources_before_contacting_a_reviewer(self):
-        program = """
-        const fs = require('node:fs');
-        const vm = require('node:vm');
-        const assert = require('node:assert/strict');
-        const files = JSON.parse(fs.readFileSync(0, 'utf8'));
-        const window = { SLOPCHECK_PROVIDERS: {} };
-        const context = vm.createContext({window, console});
-        for (const name of ['passes.js','orchestrator.js'])
-          vm.runInContext(fs.readFileSync(name, 'utf8'), context);
-        const worker = new window.SLOPCHECK_ORCHESTRATOR_CLASS({
-          provider: {}, model: 'fixture', apiKey: '', manifestSkillContent: files
-        });
-        const pass = window.SLOPCHECK_PASSES[0];
-        const contents = worker.assembleSkillContent(pass.skillFiles);
-        assert.match(contents, /Question for the editor/);
-        assert.equal(contents.split('Distinctive test wording').length, 2);
-        delete files['skills/synthesis-content-quality/references/model-family-fingerprints-1-claude.md'];
-        assert.throws(() => worker.assembleSkillContent(pass.skillFiles), /model-family-fingerprints-1-claude/);
-        """
-        result = subprocess.run(["node", "-e", program], cwd=ROOT, text=True, input=json.dumps(CONTENT), capture_output=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+    def test_browser_and_worker_read_the_bundled_rules_before_contacting_a_reviewer(self):
+        original = (ROOT / "editorial-rubric.json").read_bytes()
+        rubric = json.loads(original)
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            prepare(out, "00000000-0000-0000-0000-000000000001", "10", "fixture")
+            for asset_root in (out, out / "public"):
+                self.assertEqual((asset_root / "editorial-rubric.json").read_bytes(), original)
+                script = ("import {articleRequest} from './article-review.mjs';"
+                          "console.log(articleRequest({draft:'The desk closes at six.',genre:'Report'}).systemPrompt);")
+                result = subprocess.run(["node", "--input-type=module", "--eval", script],
+                                        cwd=asset_root, capture_output=True, text=True, check=True)
+                for rule in rubric["evidenceRules"]:
+                    self.assertIn(rule["instruction"], result.stdout)
+            self.assertIn("editorial-report.mjs", (out / "public/app.js").read_text())
+            (out / "public/editorial-rubric.json").unlink()
+            missing = subprocess.run(["node", "--input-type=module", "--eval", script],
+                                     cwd=out / "public", capture_output=True, text=True)
+            self.assertNotEqual(missing.returncode, 0)
+            self.assertIn("editorial-rubric.json", missing.stderr)
