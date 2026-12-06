@@ -13,6 +13,7 @@ COPY saved-view.html saved-reviews.mjs saved-review.css ./
 COPY article-input/*.mjs ./article-input/
 COPY hosting/*.mjs hosting/quota.sql ./hosting/
 COPY hosting/schema/ ./hosting/schema/
+COPY publisher-sources/schema/ ./publisher-sources/schema/
 USER node
 ENV PORT=8080
 EXPOSE 8080

@@ -39,12 +39,12 @@ async function fetchPublic(url, signal) {
   });
 }
 
-export async function importNodeArticle(req,res) {
+export async function importNodeArticle(req,res,resolvePublisher) {
   const controller = new AbortController();
   res.once("close",()=>{ if (!res.writableEnded) controller.abort(); });
   const body = ["GET","HEAD"].includes(req.method) ? {} : {body:Readable.toWeb(req),duplex:"half"};
   const request = new Request("http://localhost/api/import",{method:req.method,headers:req.headers,...body,signal:controller.signal});
-  const result = await importResponse(request,fetchPublic);
+  const result = await importResponse(request,fetchPublic,undefined,resolvePublisher);
   res.writeHead(result.status,Object.fromEntries(result.headers));
   res.end(Buffer.from(await result.arrayBuffer()));
 }

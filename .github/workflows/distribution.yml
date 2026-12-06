@@ -49,6 +49,8 @@ jobs:
           npm ci --prefix article-input --ignore-scripts --no-audit --no-fund
           npm ci --prefix hosting --ignore-scripts --no-audit --no-fund
           node --test tests/article-input.test.mjs tests/service-contract.test.mjs tests/batch-compare.test.mjs
+          node --test tests/article-sources.test.mjs tests/publisher-host.test.mjs publisher-sources/tests/*.test.mjs
+          node publisher-sources/conformance.mjs
       - name: Journalist guide in Chromium
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         working-directory: tests/browser

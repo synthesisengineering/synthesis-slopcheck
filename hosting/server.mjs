@@ -35,6 +35,8 @@ if (!localModel && (process.env.SLOPCHECK_HOST_ACCESS !== "private" || !settings
 }
 const admissions = await privateAdmissions(process.env);
 const installation = await readInstallation(process.env.SLOPCHECK_INSTALLATION_CONFIG);
+const sources = process.env.SLOPCHECK_ARTICLE_SOURCES
+  ? await (await import("./article-sources.mjs")).readArticleSources(process.env) : null;
 let originReference = null;
 if (process.env.SLOPCHECK_INVOLVEMENT_PROFILE) {
   const ref = JSON.parse(await readFile(process.env.SLOPCHECK_INVOLVEMENT_PROFILE,"utf8"));
@@ -92,7 +94,7 @@ const server=createServer(async (req,res)=>{
     }
     if (path === "/api/import") {
       const { importNodeArticle } = await import("../article-input/node.mjs");
-      await importNodeArticle(req,res);
+      await importNodeArticle(req,res,sources && ((story,signal)=>sources.preview(story,sourcePrincipal(req),signal)));
       return;
     }
     if (path === "/healthz") {
@@ -118,6 +120,7 @@ const server=createServer(async (req,res)=>{
     else if (path === "/api/review" && req.method === "GET") {
       response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout,
         installation:"self-hosted",allowance:await admissions.allowance(),
+        ...(sources?.enabled ? {publisherSources:{configured:true},reviewer:{provider:settings.provider,model:settings.model}} : {}),
         ...(feedbackUrl ? {feedbackUrl} : {}),
         ...(history ? {history:{enabled:true,retentionDays:historyConfig.retentionDays,allowFullSource:historyConfig.allowFullSource,
           ...(historyConfig.mode==="standalone"?{mode:"standalone"}:{})}} : {})});
@@ -128,6 +131,7 @@ const server=createServer(async (req,res)=>{
       const request = new Request("http://localhost/api/review",{method:"POST",headers:req.headers,
         body:Readable.toWeb(req),duplex:"half",signal:controller.signal});
       response=await sponsoredReview(request,{...settings,reserve:admissions.reserve,timeoutMs:articleTimeout,
+        ...(sources ? {authorizeSource:(receipt,reviewer,signal)=>sources.authorizeReview(receipt,sourcePrincipal(req),reviewer,signal)} : {}),
         ...(history ? {issueSaveReceipt:(input,text,reviewer)=>history.receipt(auth.identity(req),input,text,reviewer)} : {})});
     } else {
       const file = path === "/" ? "index.html" : path.slice(1);
@@ -148,6 +152,11 @@ const server=createServer(async (req,res)=>{
     await send(res,response);
   } catch { if (!res.headersSent) res.writeHead(500); res.end(); }
 });
+function sourcePrincipal(req) {
+  const identity = auth?.identity(req);
+  return identity ? {authority:auth.mode,subject:identity.subject} : null;
+}
+
 server.listen(Number(process.env.PORT || 8080), localModel ? "127.0.0.1" : "0.0.0.0", () => {
   console.log("SlopCheck is listening on port " + server.address().port);
 });
