@@ -10,7 +10,7 @@ import {importResponse, previewArticle, checkedUrl, isPublicAddress, readBounded
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 import * as capture from "../page-capture.mjs";
-import {boardVote, choiceNote, ferryInvitation, ferryPage, ferryQuestion} from "./interactive-feature.mjs";
+import {boardVote, choiceNote, ferryInvitation, ferryPage, ferryQuestion, timetablePage} from "./interactive-feature.mjs";
 import {componentReference, passageScope} from "../article-coverage.mjs";
 
 test("a direct ballot invitation gets an anchored editorial check when the reviewer skips the poll", async () => {
@@ -312,6 +312,36 @@ test("bookmark and extension send a full selection without putting its words in 
   assert.deepEqual(calls[1],[selected,"https://tools.synthesiswriting.org/slopcheck/"]);
   const manifest = JSON.parse(await readFile(new URL("../extensions/chrome/manifest.json",import.meta.url)));
   assert.ok(!manifest.permissions.includes("storage"));
+});
+
+test("a merged timetable keeps the middle departure under the right day in both versions of the preview", () => {
+  const timetable = headers => extractArticle(timetablePage(headers),"https://news.example.org/timetable");
+  const saturday = timetable('<th colspan="2">Saturday</th><th>Sunday</th>');
+  const sunday = timetable('<th>Saturday</th><th colspan="2">Sunday</th>');
+  assert.notEqual(saturday.text,sunday.text);
+  for (const [preview,row] of [[saturday,"Saturday (columns 1–2) | Sunday (column 3)"],
+                               [sunday,"Saturday (column 1) | Sunday (columns 2–3)"]]) {
+    const table = preview.coverage.components.find(item=>item.kind === "table");
+    for (const text of [preview.text,table.text]) {
+      assert.ok(text.includes(row),text);
+      assert.ok(text.includes("7 a.m. | 8 a.m. | 9 a.m."),text);
+    }
+  }
+  const first = timetable("<th></th><th>Saturday</th><th>Sunday</th>");
+  const last = timetable("<th>Saturday</th><th>Sunday</th><th></th>");
+  assert.notEqual(first.text,last.text);
+  assert.notEqual(first.coverage.components[0].text,last.coverage.components[0].text);
+});
+
+test("a row header continues through its row group without displacing the next group's first column", () => {
+  const table = '<table><caption>Ferry docks</caption><tbody><tr><th rowspan="0">Outer harbor</th><td>7 a.m.</td></tr>' +
+    '<tr><td>8 a.m.</td></tr></tbody><tbody><tr><th>Inner harbor</th><td>9 a.m.</td></tr></tbody></table>';
+  const preview = extractArticle(content.replace("<blockquote>",table+"<blockquote>"),address);
+  for (const text of [preview.text,preview.coverage.components.find(item=>item.kind==="table").text]) {
+    assert.match(text,/Outer harbor \(column 1, rows 1–2\) \| 7 a\.m\. \(column 2\)/);
+    assert.match(text,/8 a\.m\. \(column 2\)/);
+    assert.match(text,/Inner harbor \| 9 a\.m\./);
+  }
 });
 
 test("published components retain readable material and point to what still needs inspection", () => {

@@ -47,10 +47,53 @@ function kindOf(el) {
   return null;
 }
 
+function cellSpan(cell, attribute, maximum) {
+  const digits = /^\s*\+?(\d+)/u.exec(cell.getAttribute(attribute) ?? "");
+  return digits ? Math.min(Number(digits[1]),maximum) : 1;
+}
+
+function cellRange(name,first,last) {
+  return first === last ? name+" "+first : name+"s "+first+"–"+last;
+}
+
 export function tableRows(table) {
-  return [...table.querySelectorAll("tr")].filter(row => row.closest("table") === table && !row.closest(excluded))
-    .map(row => [...row.children].filter(cell => /^(TD|TH)$/.test(cell.tagName) && !cell.matches(excluded))
-      .map(visibleText).join(" | ")).filter(Boolean);
+  const rows = [...table.querySelectorAll("tr")].filter(row => row.closest("table") === table && !row.closest(excluded));
+  const lines = [];
+  // Keep each cell's words once. Repeating a merged value in every slot can
+  // turn one count into several, and dropping its range moves a heading.
+  for (let first = 0; first < rows.length;) {
+    let end = first + 1;
+    while (end < rows.length && rows[end].parentElement === rows[first].parentElement) end++;
+    let carried = [];
+    for (let row = first; row < end; row++) {
+      carried = carried.filter(span => span.lastRow >= row);
+      const cells = [];
+      let column = 1, nextSpan = 0;
+      for (const cell of rows[row].children) {
+        if (!/^(TD|TH)$/.test(cell.tagName) || cell.matches(excluded)) continue;
+        while (nextSpan < carried.length && carried[nextSpan].firstColumn <= column) {
+          column = Math.max(column,carried[nextSpan++].lastColumn+1);
+        }
+        const width = Math.max(1,cellSpan(cell,"colspan",1000));
+        // HTML rowspan=0 extends only to the end of this row group.
+        const height = Math.min(cellSpan(cell,"rowspan",65534) || end-row,end-row);
+        cells.push({text:visibleText(cell),firstColumn:column,lastColumn:column+width-1,lastRow:row+height-1});
+        column += width;
+      }
+      const needsPositions = carried.length > 0 || cells.some(cell => cell.firstColumn !== cell.lastColumn || cell.lastRow !== row);
+      const words = cells.map(cell => {
+        if (!needsPositions) return cell.text;
+        const ranges = [cellRange("column",cell.firstColumn,cell.lastColumn)];
+        if (cell.lastRow > row) ranges.push(cellRange("row",row+1,cell.lastRow+1));
+        return (cell.text || "Empty cell")+" ("+ranges.join(", ")+")";
+      }).join(" | ");
+      if (words) lines.push(words);
+      const continuing = cells.filter(cell => cell.lastRow > row);
+      if (continuing.length) carried = [...carried,...continuing].sort((a,b)=>a.firstColumn-b.firstColumn);
+    }
+    first = end;
+  }
+  return lines;
 }
 
 function descriptor(el,kind,near) {

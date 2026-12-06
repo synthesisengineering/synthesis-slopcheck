@@ -1812,6 +1812,41 @@ test("self-hosted feedback uses the operator's destination and defaults to priva
     await page.close();
   }
 });
+test("a reporter can read the middle departure under the right day when a timetable has a merged header", async t => {
+  const {browser,url} = await openSite(t);
+  const {timetablePage} = await import("../interactive-feature.mjs");
+  const {extractArticle} = await import("../../article-input/extract.mjs");
+  const editions = [
+    ['<th colspan="2">Saturday</th><th>Sunday</th>',"Saturday (columns 1–2) | Sunday (column 3)"],
+    ['<th>Saturday</th><th colspan="2">Sunday</th>',"Saturday (column 1) | Sunday (columns 2–3)"]
+  ];
+  for (const width of [1152,390]) {
+    const page = await browser.newPage({viewport:{width,height:850}});
+    let requests = 0;
+    await page.route("**/api/import",route=>{
+      const submitted = route.request().postDataJSON().url;
+      const article = extractArticle(timetablePage(editions[requests++][0]),submitted);
+      return route.fulfill({json:article});
+    });
+    await page.goto(url);
+    const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+    for (const [index,[,heading]] of editions.entries()) {
+      await draft.fill("https://news.example.org/timetable/"+index);
+      await page.getByRole("button",{name:"Preview article",exact:true}).click();
+      const inventory = page.locator("#import-material");
+      await inventory.getByText(heading,{exact:false}).waitFor();
+      for (const text of [await draft.inputValue(),await inventory.innerText()]) {
+        assert.ok(text.includes(heading),text);
+        assert.match(text,/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
+      }
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+      if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"timetable-"+index+"-"+width+".png")});
+    }
+    assert.equal(requests,2);
+    await page.close();
+  }
+});
+
 test("a reader's ballot invitation stays visible from a link preview to the passage on desktop and phone", async t => {
   const {browser,url} = await openSite(t);
   const {boardVote,choiceNote,ferryInvitation,ferryPage} = await import("../interactive-feature.mjs");
