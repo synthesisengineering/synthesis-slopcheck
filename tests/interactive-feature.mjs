@@ -1,4 +1,14 @@
 export const pollClaim = "The poll below shows that evening service won 60 percent of the votes.";
+export const ferryQuestion = "Which ferry departure suits you?";
+export const ferryInvitation = "Cast your vote below.";
+export const boardVote = "The harbor board voted on Tuesday.";
+export const choiceNote = {name:"Reporter’s ballot observation",text:"The ballot listed four choices: dawn, morning, afternoon and evening. Results appear after a vote."};
+export const ferryPage = `<!doctype html><html><head><title>Choosing a ferry departure</title></head><body><article>
+  <h1>Choosing a ferry departure</h1>
+  <p>${boardVote} Its members asked riders when a second boat would help them get home.</p>
+  <p>${ferryQuestion} ${ferryInvitation}</p>
+  <p>The ferry crew will collect written comments at the ticket window through Friday. The board will discuss them at its next meeting.</p>
+  </article></body></html>`;
 export const pollReport = {name:"April 13 results sheet",text:"Evening service: 30 of 50 votes (60 percent). Morning service: 20 of 50 votes (40 percent). Voting closed April 13."};
 export const pollStory = `<!doctype html><html><head><title>When the last bus goes</title></head><body><article>
   <h1>When the last bus goes</h1>

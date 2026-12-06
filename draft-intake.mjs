@@ -33,9 +33,9 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,installatio
   let replacement = null;
   function renderMaterial() {
     material.replaceChildren();
-    if (!coverage) return;
     const name = sourceText.value.trim() ? sourceName.value.trim() : "";
-    material.append(materialPanel(coverage,draft.value,name));
+    const panel = materialPanel(coverage,draft.value,name);
+    if (panel) material.append(panel);
   }
   function showCoverage(value) {
     coverage = checkedCoverage(value);

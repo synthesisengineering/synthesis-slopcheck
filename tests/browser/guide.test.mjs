@@ -1373,6 +1373,56 @@ test("self-hosted feedback uses the operator's destination and defaults to priva
     await page.close();
   }
 });
+test("a reader's ballot invitation stays visible from a link preview to the passage on desktop and phone", async t => {
+  const {browser,url} = await openSite(t);
+  const {boardVote,choiceNote,ferryInvitation,ferryPage} = await import("../interactive-feature.mjs");
+  const {extractArticle} = await import("../../article-input/extract.mjs");
+  const address = "https://news.example.org/ferry";
+  const preview = extractArticle(ferryPage,address);
+  for (const width of [1152,390]) {
+    const page = await browser.newPage({viewport:{width,height:850}});
+    let reviews = 0;
+    await page.route("**/api/import",route=>route.fulfill({json:preview}));
+    await page.route("**/api/review",route=>{
+      if (route.request().method() !== "POST") return route.continue();
+      const article = route.request().postDataJSON();
+      assert.equal(article.source.name,choiceNote.name);
+      assert.equal(article.coverage,undefined);
+      reviews++;
+      const paragraph = article.draft.split(/\n+/).findIndex(line=>line.includes(boardVote))+1;
+      const profile = axes.map(({id})=>({id,rating:"Strong",paragraph,quote:boardVote,reason:"The sentence dates the meeting."}));
+      return route.fulfill({json:{text:JSON.stringify({genre:"Report",profile,findings:[],facts:[]})}});
+    });
+    await page.goto(url);
+    const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+    await draft.fill(address);
+    await page.getByRole("button",{name:"Preview article",exact:true}).click();
+    await page.getByText("Article preview ready.",{exact:true}).waitFor();
+    const panel = page.locator("#import-material");
+    assert.match(await panel.innerText(),/ballot choices/i);
+    assert.match(await panel.innerText(),/tally|vote totals/i);
+    assert.equal(reviews,0);
+    await page.getByLabel("Name of the record").fill(choiceNote.name);
+    await page.getByLabel("Passage from the record").fill(choiceNote.text);
+    assert.match(await panel.innerText(),/Reporter’s ballot observation/);
+    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await panel.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"poll-preview-"+width+".png")});
+    await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+    const passages = page.locator("#article-passages");
+    await passages.locator(".writing-note").waitFor();
+    assert.match(await passages.innerText(),new RegExp(ferryInvitation,"i"));
+    assert.match(await passages.innerText(),/ballot choices/i);
+    assert.match(await passages.innerText(),/tally|vote totals/i);
+    assert.equal(reviews,1);
+    assert.equal(await page.locator(".component-scores button").count(),5);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await passages.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"poll-finding-"+width+".png")});
+    await draft.fill(boardVote);
+    await draft.press("Tab");
+    assert.equal(await panel.innerText(),"");
+    await page.close();
+  }
+});
+
 test("a bookmark returns to its installation and carries a poll from preview to a copied finding", async t => {
   const {browser,url} = await openSite(t);
   const {pollStory,pollReport,pollClaim} = await import("../interactive-feature.mjs");

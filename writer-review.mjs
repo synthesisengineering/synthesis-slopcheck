@@ -514,6 +514,20 @@ export async function readWithRecord(draft, record, analyze) {
   return reading;
 }
 
+// A list of response options can establish what was on a ballot. A model may
+// cite that same list for a winner even when the tally was behind a vote.
+function ballotOptionsOnly(claim, citation, paragraph) {
+  const aboutOutcome = /\b(?:poll|ballot|votes?|respondents?)\b/iu.test(claim) &&
+    /\b(?:won|winner|led|leads?|most votes|majority|plurality|favou?red|percent)\b|%/iu.test(claim);
+  if (!aboutOutcome) return false;
+  const listsOptions = /\b(?:ballot|poll|screen|form)\s+(?:lists?|listed|offers?|offered|showed|displayed)\b|\b(?:choices?|options?)\s*(?::|\b(?:were|include[ds]?)\b)|\b(?:\d+|two|three|four|five|several|available)\s+(?:choices|options)\b/iu;
+  const reportsOutcome = /\b(?:won|led|received|tied|majority|plurality|most (?:popular|votes)|first place|top choice|winner (?:is|was)|\d+\s+(?:votes?|of\s+\d+)|per\s?cent)\b|\d\s*%/iu;
+  // Interpret an option quoted on its own in its original sentence. A tally
+  // elsewhere in the paragraph does not turn a list of choices into a count.
+  const sentence = Array.from(sentences(paragraph), part => part.segment).find(part => part.includes(citation));
+  return (listsOptions.test(citation) || listsOptions.test(sentence ?? "")) && !reportsOutcome.test(citation);
+}
+
 export async function recordFindings(draft, record, reply, draftLines = paragraphs(draft), recordLines = paragraphs(record.text), checkGames = true) {
   const sourceName = record.name.trim();
   const gameNotes = checkGames ? gameSourceNotes(draftLines, recordLines, sourceName) : [];
@@ -558,6 +572,9 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
         unmatchedEvidence++;
         note.kind = "unconfirmed";
         note.reason = "The proposed citation could not be matched to the supplied record. Which source establishes this claim?";
+      } else if (ballotOptionsOnly(passage.quote, cited.quote, evidence.context)) {
+        note.kind = "unconfirmed";
+        note.reason = "The cited passage describes the ballot choices. Which tally or published result establishes the outcome?";
       } else if (inferredTiming && cited.quote.search(durationAmount) < 0) {
         note.kind = "unconfirmed";
         note.reason = "Which part of the record gives the extra time behind this advice?";

@@ -10,6 +10,60 @@ import {importResponse, previewArticle, checkedUrl, isPublicAddress, readBounded
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 import * as capture from "../page-capture.mjs";
+import {boardVote, choiceNote, ferryInvitation, ferryPage, ferryQuestion} from "./interactive-feature.mjs";
+import {componentReference, passageScope} from "../article-coverage.mjs";
+
+test("a direct ballot invitation gets an anchored editorial check when the reviewer skips the poll", async () => {
+  const preview = extractArticle(ferryPage,"https://news.example.org/ferry");
+  assert.equal(preview.coverage,undefined);
+  const input = {draft:preview.text,genre:"Report"};
+  const response = () => JSON.stringify({genre:"Report",facts:[],findings:[],
+    profile:axes.map(({id})=>({id,rating:"Strong",paragraph:1,quote:boardVote,reason:"The date places the decision."}))});
+  const reading = await readArticle(input,response);
+  assert.equal(reading.profile.length,5);
+  assert.deepEqual(reading.facts,[]);
+  const note = reading.findings.find(item=>item.quote===ferryInvitation);
+  assert.ok(note,"The invitation needs an editorial check even when the model says nothing about it.");
+  assert.equal(input.draft.slice(note.start,note.end),ferryInvitation);
+  assert.match(note.reason,/ballot|choices/i);
+  assert.match(note.revision,/result|tally/i);
+  const result = await serializeReview({...input,draftId:"ferry"},reading,{model:"fixture",provider:"test"});
+  assert.equal(result.findings[0].quote,ferryInvitation);
+  assert.equal(result.factCheck.claims.length,0);
+  const mixed = boardVote + " " + ferryQuestion + " " + ferryInvitation;
+  assert.equal(passageScope(mixed,undefined,boardVote),undefined);
+  assert.match(passageScope(mixed,undefined,ferryQuestion),/poll|ballot/i);
+  assert.equal(componentReference("Vote below!"),"poll");
+  assert.equal(componentReference("Cast your ballot at the harbor office."),undefined);
+  assert.equal(componentReference("Cast your vote below deck before the vessel docks."),undefined);
+  assert.equal(componentReference(boardVote),undefined);
+  const ballot = '<form class="reader-poll"><fieldset><legend>Choose a departure</legend><label><input type="radio">Dawn</label><label><input type="radio">Evening</label></fieldset></form>';
+  const readable = extractArticle(ferryPage.replace(ferryInvitation+"</p>",ferryInvitation+"</p>"+ballot),"https://news.example.org/ferry");
+  assert.match(readable.coverage.components[0].text,/Dawn.*Evening/);
+  const withBallot = await readArticle({...input,draft:readable.text,coverage:readable.coverage},response);
+  assert.ok(!withBallot.findings.some(note=>note.reason.includes("did not come through")));
+});
+
+test("a named observation of ballot choices can verify the choices while a poll result needs its own evidence", async () => {
+  const choices = "The ferry ballot offered four choices.";
+  const outcome = "Morning departures won the reader poll.";
+  const input = {draft:[choices,outcome,ferryInvitation].join("\n\n"),genre:"Report"};
+  const review = (record,citation) => readArticle({...input,source:record},() => JSON.stringify({
+    genre:"Report",profile:axes.map(({id})=>({id,rating:"Strong",paragraph:1,quote:choices,reason:"It gives the number of choices."})),
+    findings:[],facts:[choices,outcome].map((quote,i)=>({paragraph:i+1,quote,kind:"supported",reason:"The model proposes this citation.",
+      evidence:{paragraph:i===0?1:citation.paragraph,quote:i===0?choiceNote.text:citation.quote}}))}));
+  const observed = await review(choiceNote,{paragraph:1,quote:choiceNote.text});
+  assert.equal(observed.facts[0].evidence.name,choiceNote.name);
+  assert.equal(observed.facts[1].kind,"unconfirmed");
+  assert.equal(observed.facts[1].proposal,undefined);
+  const count = "At closing, morning departures led with 31 of 50 votes.";
+  const tallied = await review({name:"Ballot observation and closing tally",text:choiceNote.text+"\n\n"+count},{paragraph:2,quote:count});
+  assert.equal(tallied.facts[1].proposal.kind,"supported");
+  assert.equal(tallied.facts[1].evidence.quote,count);
+  const announced = "Morning was the most popular choice among the four options.";
+  const declared = await review({name:"Organizer’s closing statement",text:choiceNote.text+"\n\n"+announced},{paragraph:2,quote:announced});
+  assert.equal(declared.facts[1].proposal.kind,"supported");
+});
 
 const address = "https://news.example.org/library";
 const start = "The library counted entries over two Thursday evenings.";
