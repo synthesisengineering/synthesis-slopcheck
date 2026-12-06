@@ -1,6 +1,6 @@
 # How the integrations proxy accounts for requests
 
-SlopCheck’s Slack bot, Discord bot, Google Docs sidebar and email Worker can submit a short written analysis to an operator’s Cloudflare Pages proxy. The public website’s five-rating article review uses a separate provider credential and a database reservation for each admitted review. [Article-review accounting](../hosting/README.md#public-sponsored-site)
+Synthesis Story Review’s Slack bot, Discord bot, Google Docs sidebar and email Worker can submit a short written analysis to an operator’s Cloudflare Pages proxy. The public website’s five-rating article review uses a separate provider credential and a database reservation for each admitted review. [Article-review accounting](../hosting/README.md#public-sponsored-site)
 
 ## What an integration sends
 

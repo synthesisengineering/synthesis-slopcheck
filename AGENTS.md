@@ -1,6 +1,6 @@
-# Contributing to Synthesis SlopCheck
+# Contributing to Synthesis Story Review
 
-SlopCheck is an MIT-licensed editorial reviewer. The browser editor, optional self-hosted service, command-line analysis and integrations have different inputs and outputs. Identify the entry point a user will actually run before changing a claim or a test.
+Synthesis Story Review is an MIT-licensed editorial reviewer. The browser editor, optional self-hosted service, command-line analysis and integrations have different inputs and outputs. Identify the entry point a user will actually run before changing a claim or a test.
 
 ## Source map
 

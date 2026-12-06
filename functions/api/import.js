@@ -3,7 +3,7 @@ import {verifyTurnstile} from "./hosted/_lib/turnstile.js";
 
 export async function onRequest({request,env}) {
   if (!env.TURNSTILE_SECRET_KEY) return Response.json({
-    code:"browser_check",error:"The browser check is unavailable. SlopCheck did not request the article."
+    code:"browser_check",error:"The browser check is unavailable. Synthesis Story Review did not request the article."
   },{status:503});
   // Workerd's default internet service restricts connections to public destinations.
   // Deliberately use global fetch; never attach a VPC or an authenticated service binding here.

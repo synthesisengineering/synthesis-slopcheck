@@ -4,7 +4,7 @@ import re
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SITE = "https://tools.synthesiswriting.org/slopcheck/"
+SITE = "https://storyreview.synthesiswork.org/"
 
 
 class RepositoryLinks(unittest.TestCase):

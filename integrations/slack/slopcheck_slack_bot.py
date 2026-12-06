@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Slopcheck Slack bot.
+"""Synthesis Story Review Slack bot.
 
 A self-hosted Slack bot. When mentioned in a channel or DM'd, it grabs the
 message text (or a thread parent's text), runs slopcheck on it via the hosted
@@ -7,7 +7,7 @@ tier (or BYOK if configured), and replies with the analysis.
 
 Architecture: thin wrapper around the existing slopcheck hosted-tier Function.
 This bot does not duplicate any analysis logic — it sends the text to
-https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze and posts the response
+https://storyreview.synthesiswork.org/api/hosted/analyze and posts the response
 back.
 
 Privacy: this bot does not store conversation history. Slack itself keeps the
@@ -21,7 +21,7 @@ Deployment options:
 Required environment variables:
   SLACK_BOT_TOKEN          — xoxb-... from your Slack app's OAuth & Permissions
   SLACK_SIGNING_SECRET     — from your Slack app's Basic Information
-  SLOPCHECK_HOSTED_URL     — optional; default https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze
+  SLOPCHECK_HOSTED_URL     — optional; default https://storyreview.synthesiswork.org/api/hosted/analyze
   SLOPCHECK_INTERNAL_KEY   — optional; shared secret to bypass Turnstile on the hosted tier
   SLOPCHECK_BYOK_PROVIDER  — optional; if set, use BYOK instead of hosted tier
   SLOPCHECK_BYOK_KEY       — required if SLOPCHECK_BYOK_PROVIDER is set
@@ -55,7 +55,7 @@ except ImportError:
 
 
 SLOPCHECK_HOSTED_URL = os.environ.get(
-    "SLOPCHECK_HOSTED_URL", "https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze"
+    "SLOPCHECK_HOSTED_URL", "https://storyreview.synthesiswork.org/api/hosted/analyze"
 )
 INTERNAL_KEY = os.environ.get("SLOPCHECK_INTERNAL_KEY", "")
 BYOK_PROVIDER = os.environ.get("SLOPCHECK_BYOK_PROVIDER", "")
@@ -98,7 +98,7 @@ def handle_mention(event, say, client):
     try:
         analysis = run_slopcheck(text)
     except Exception as e:
-        say(text=f"Slopcheck error: {e}", thread_ts=event.get("ts"))
+        say(text=f"Synthesis Story Review error: {e}", thread_ts=event.get("ts"))
         return
 
     say(text=format_slack_response(analysis), thread_ts=event.get("ts"))
@@ -126,7 +126,7 @@ def handle_dm(event, say, client):
     try:
         analysis = run_slopcheck(text)
     except Exception as e:
-        say(text=f"Slopcheck error: {e}")
+        say(text=f"Synthesis Story Review error: {e}")
         return
     say(text=format_slack_response(analysis))
 
@@ -195,7 +195,7 @@ def format_slack_response(analysis: str) -> str:
         analysis
         + "\n\n"
         + "_Slopcheck open source: github.com/synthesisengineering/synthesis-slopcheck • "
-        + "Web app: tools.synthesiswriting.org/slopcheck • Support: github.com/sponsors/rajivpant_"
+        + "Web app: storyreview.synthesiswork.org • Support: github.com/sponsors/rajivpant_"
     )
 
 

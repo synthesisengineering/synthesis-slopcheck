@@ -69,7 +69,7 @@ for(const [i,name] of names.entries()) {
   });
   const extras=el("div");
   const upload=el("input");upload.type="file";upload.accept="application/json,.json";
-  const ul=el("label","Open a saved SlopCheck review");ul.append(upload);
+  const ul=el("label","Open a saved Synthesis Story Review review");ul.append(upload);
   upload.addEventListener("change",async()=>{
     try{const file=upload.files[0];if(file){const packet=await checkedPacket(JSON.parse(await file.text()));await incoming(packet,i);}}
     catch(error){status.textContent=error.message;}

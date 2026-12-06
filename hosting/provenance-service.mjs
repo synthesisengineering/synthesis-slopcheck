@@ -153,7 +153,7 @@ export function provenanceService(env,{authenticated=false,now=Date.now,fetcher=
     if(!validSubject(subject) || (method==="file")!==(subject.scope==="original_file") || (method==="mistral" && !text.trim())) return reply({error:"Choose a current, nonempty revision or passage."},400);
     const local=(outcome,reason)=>reply(evidence(method,subject,outcome,reason,{handling:grant.handling}));
     if(method==="mistral") {
-      if(text.trim().split(/\s+/u).length<100) return local("inconclusive","SlopCheck withheld this short sample. Mistral notes short passages may carry too little signal.");
+      if(text.trim().split(/\s+/u).length<100) return local("inconclusive","Synthesis Story Review withheld this short sample. Mistral notes short passages may carry too little signal.");
       if(!await reserve(config.mistral)) return local("unavailable","The installation’s verifier allowance is exhausted or unavailable.");
       return reply(await mistralFinding(text,subject,grant,{key:env.SLOPCHECK_MISTRAL_DETECTOR_KEY,fetcher,signal:request.signal}));
     }

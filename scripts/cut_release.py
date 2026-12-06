@@ -50,7 +50,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 REPOSITORY = "synthesisengineering/synthesis-slopcheck"
 REMOTE = f"https://github.com/{REPOSITORY}.git"
-TITLE = "SlopCheck"  # the release's title, "SlopCheck <version>"
+TITLE = "Synthesis Story Review"  # the release's title, "Synthesis Story Review <version>"
 VERSION_FILE = "packages/npm/package.json"  # the version the build reads
 NPM_PACKAGE = "@synthesiswork/slopcheck"
 FORMULA = "slopcheck"  # the formula's name: its file in the build, the archive's prefix and the tap branch's

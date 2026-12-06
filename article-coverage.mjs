@@ -41,7 +41,7 @@ const categoryCue = /\b(?:below|above|alongside|accompanying|embedded|linked|sho
 const ballotCommand = /(?:^|[.!?][”’"']?\s+)((?:please\s+)?(?:cast\s+your\s+(?:vote|ballot)|submit\s+your\s+vote|vote(?:\s+for\s+your\s+favou?rite)?)\s+(?:in\s+(?:the|our)\s+(?:reader\s+)?(?:poll|ballot|survey)\s+)?(?:below|above|here)(?:[.!?](?=\s|$)|(?=\s*$)|(?=\s+(?:to|and)\s)))/iu;
 export const ballotLimits = "The ballot choices and vote tally did not come through with this invitation.";
 export const ballotNextStep = "Check the choices on the published page. If the story reports a result, cite a tally that shows the outcome.";
-export const missingTableRows = "SlopCheck could not read the table rows. To check a figure, open the published table. Under Reporting source, name the table and paste the relevant row with its column headings.";
+export const missingTableRows = "Synthesis Story Review could not read the table rows. To check a figure, open the published table. Under Reporting source, name the table and paste the relevant row with its column headings.";
 
 export function ballotInvitation(words, coverage) {
   const match = ballotCommand.exec(words);

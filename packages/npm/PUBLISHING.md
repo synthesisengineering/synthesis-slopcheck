@@ -1,4 +1,4 @@
-# Publish the SlopCheck CLI
+# Publish the Synthesis Story Review CLI
 
 A CLI release has a GitHub archive, a Homebrew formula and an npm package. The website and email Worker have their own deployment procedures. Run the [release tool](../../scripts/cut_release.py) from a clean checkout of the merged release revision after the owner approves publication.
 

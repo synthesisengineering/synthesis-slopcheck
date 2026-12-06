@@ -60,7 +60,7 @@ def main():
     shutil.copyfile(ROOT / "LICENSE", package / "LICENSE")
     (output / "slopcheck.rb").write_text('''class Slopcheck < Formula
   desc "Inspect writing quality with your chosen model provider"
-  homepage "https://tools.synthesiswriting.org/slopcheck/"
+  homepage "https://storyreview.synthesiswork.org/"
   url "%s"
   sha256 "%s"
   license "MIT"
@@ -85,7 +85,7 @@ pkgver=%s
 pkgrel=1
 pkgdesc='Inspect writing quality with your chosen model provider'
 arch=('any')
-url='https://tools.synthesiswriting.org/slopcheck/'
+url='https://storyreview.synthesiswork.org/'
 license=('MIT')
 depends=('python>=3.9')
 source=('%s')
@@ -102,7 +102,7 @@ package() {
 \tpkgdesc = Inspect writing quality with your chosen model provider
 \tpkgver = %s
 \tpkgrel = 1
-\turl = https://tools.synthesiswriting.org/slopcheck/
+\turl = https://storyreview.synthesiswork.org/
 \tarch = any
 \tlicense = MIT
 \tdepends = python>=3.9

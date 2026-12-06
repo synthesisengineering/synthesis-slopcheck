@@ -11,7 +11,7 @@ afterEach(()=>{globalThis.fetch=originalFetch;console.error=originalError;});
 function fixture({subject='Résumé 😊',messageId='<source@example.net>',references='<earlier@example.net>',analysis='A useful café note.\nשלום 😊'}={}) {
   const payloads=[],errors=[],store=new Map();
   globalThis.fetch=async(url,opts)=>{
-    assert.equal(url,'https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze');
+    assert.equal(url,'https://storyreview.synthesiswork.org/api/hosted/analyze');
     assert.equal(opts.headers['X-Internal-Proxy-Key'],'local-fixture-key');
     const review = {change:null,keep:{quote:"Review this paragraph.",advice:analysis},checks:[]};
     return new Response(JSON.stringify({text:JSON.stringify(review)}));
@@ -84,7 +84,7 @@ test('200,000-character content reaches the actual hosted size gate without pref
  const pageEnv={...f.env,IP_HASH_SALT:'fixture-ip-salt',SLOPCHECK_ANTHROPIC_KEY:'fixture-provider-key',TURNSTILE_SECRET_KEY:'fixture-turnstile'};
  let hostedPayload,providerCalls=0;
  globalThis.fetch=async(url,opts)=>{
-   if(url==='https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze'){
+   if(url==='https://storyreview.synthesiswork.org/api/hosted/analyze'){
      hostedPayload=JSON.parse(opts.body);assert.equal(hostedPayload.userContent,content);assert.ok(hostedPayload.userPrompt.endsWith(content));
      const request=new Request(url,{method:'POST',headers:opts.headers,body:opts.body});
      return onRequestPost({request,env:pageEnv});

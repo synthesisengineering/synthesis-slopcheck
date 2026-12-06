@@ -8,7 +8,7 @@ import passageReview from "../../integrations/passage-review.cjs";
 
 const MAX_INPUT_CHARS = 200000;
 const PER_SENDER_DAILY_LIMIT = 10;
-const SLOPCHECK_HOSTED_URL = "https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze";
+const SLOPCHECK_HOSTED_URL = "https://storyreview.synthesiswork.org/api/hosted/analyze";
 
 const encoder = new TextEncoder();
 
@@ -44,7 +44,7 @@ export default {
 
     const sender = (message.from || "").toLowerCase().trim();
     if (!sender) {
-      message.setReject("Slopcheck couldn't read a sender address.");
+      message.setReject("Synthesis Story Review couldn't read a sender address.");
       return;
     }
 
@@ -57,7 +57,7 @@ export default {
     if (rlCount >= PER_SENDER_DAILY_LIMIT) {
       await replyWith(
         message,
-        `Slopcheck: you've hit the per-sender daily limit of ${PER_SENDER_DAILY_LIMIT}. Try again tomorrow, or use the web app at https://tools.synthesiswriting.org/slopcheck with your own API key, subject to your provider's limits.`
+        `Synthesis Story Review: you've hit the per-sender daily limit of ${PER_SENDER_DAILY_LIMIT}. Try again tomorrow, or use the web app at https://storyreview.synthesiswork.org/ with your own API key, subject to your provider's limits.`
       );
       return;
     }
@@ -70,19 +70,19 @@ export default {
       const parsed = await parser.parse(await raw.arrayBuffer());
       bodyText = parsed.text || stripHtml(parsed.html || "") || "";
     } catch (e) {
-      await replyWith(message, "Slopcheck couldn't parse the email body. Make sure you sent plain text or HTML.");
+      await replyWith(message, "Synthesis Story Review couldn't parse the email body. Make sure you sent plain text or HTML.");
       return;
     }
 
     bodyText = bodyText.trim();
     if (!bodyText) {
-      await replyWith(message, "Slopcheck: the email body was empty. Paste the content to analyze in the body of the email.");
+      await replyWith(message, "Synthesis Story Review: the email body was empty. Paste the content to analyze in the body of the email.");
       return;
     }
     if (bodyText.length > MAX_INPUT_CHARS) {
       await replyWith(
         message,
-        `Slopcheck: this email body is ${bodyText.length.toLocaleString()} characters, over the ${MAX_INPUT_CHARS.toLocaleString()} email-channel limit. Send a shorter passage in the body of the email.`
+        `Synthesis Story Review: this email body is ${bodyText.length.toLocaleString()} characters, over the ${MAX_INPUT_CHARS.toLocaleString()} email-channel limit. Send a shorter passage in the body of the email.`
       );
       return;
     }
@@ -106,10 +106,10 @@ export default {
       });
       analysis = passageReview.formatPassageReview(analysis, bodyText);
     } catch (e) {
-      console.error("Slopcheck hosted call failed:", e);
+      console.error("Synthesis Story Review hosted call failed:", e);
       await replyWith(
         message,
-        "Slopcheck encountered an error processing your email. Try again later or use the web app with your own API key."
+        "Synthesis Story Review encountered an error processing your email. Try again later or use the web app with your own API key."
       );
       return;
     }
@@ -127,12 +127,12 @@ function stripHtml(html) {
 
 function buildEmailReply(analysisText) {
   return [
-    "SlopCheck writing review",
+    "Your writing review from Synthesis Story Review",
     "",
     analysisText,
     "",
     "---",
-    "To compare the passage with a reporting record, open https://tools.synthesiswriting.org/slopcheck/.",
+    "To compare the passage with a reporting record, open https://storyreview.synthesiswork.org/.",
     "Open source: https://github.com/synthesisengineering/synthesis-slopcheck",
     "Privacy: email content and analysis are not stored in this Worker's KV database. A hashed sender-address rate-limit counter expires after 90,000 seconds (25 hours). Email services and the analysis provider have their own logging and retention policies.",
     "Support the open source work: https://github.com/sponsors/rajivpant",
@@ -185,7 +185,7 @@ async function replyWith(message, body) {
   try {
     const messageId = headerText(message.headers.get("Message-ID"));
     const references = headerText(message.headers.get("References"));
-    const subject = decodeWords(headerText(message.headers.get("Subject"))) || "Slopcheck";
+    const subject = decodeWords(headerText(message.headers.get("Subject"))) || "Synthesis Story Review";
     const headers = [
       `From: ${headerText(message.to)}`,
       `To: ${headerText(message.from)}`,

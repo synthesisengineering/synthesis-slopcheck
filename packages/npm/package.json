@@ -4,7 +4,7 @@
   "description": "Command-line editorial analysis of writing, with a choice of model provider and a Markdown report.",
   "license": "MIT",
   "author": "Rajiv Pant",
-  "homepage": "https://tools.synthesiswriting.org/slopcheck",
+  "homepage": "https://storyreview.synthesiswork.org/",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/synthesisengineering/synthesis-slopcheck.git"

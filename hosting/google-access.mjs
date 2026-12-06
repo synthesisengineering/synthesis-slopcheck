@@ -101,8 +101,8 @@ async function formBody(request) {
 }
 
 function signInPage(config, nonce) {
-  const title = "Sign in to " + (config.installation?.name || "SlopCheck");
-  const operator = config.installation ? '<p>Operated by ' + config.installation.operator + ' · Built with open-source Synthesis SlopCheck.</p>' : "";
+  const title = "Sign in to " + (config.installation?.name || "Synthesis Story Review");
+  const operator = config.installation ? '<p>Operated by ' + config.installation.operator + ' · Built with open-source Synthesis Story Review.</p>' : "";
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title>'
     +'<style>body{font:1.1rem/1.6 system-ui,sans-serif;background:#faf9f5;color:#18382e;margin:0}main{max-width:30rem;margin:15vh auto;padding:2rem}h1{font:2.4rem/1.1 Georgia,serif}</style>'
     +'<main><h1>' + title + '</h1>' + operator + '<p>This installation is for approved accounts. Use your Google account to open the editor.</p>'
@@ -131,7 +131,7 @@ async function finishSignIn(config,request,keys) {
   } catch {return denied();}
   if (claims.email_verified!==true || !equal(claims.nonce,login.nonce) || claims.azp && claims.azp!==config.clientId) return denied();
   // Google is authoritative for Gmail and verified hosted accounts. A consumer account can use an external email.
-  if (typeof claims.email!=="string" || (!claims.hd && !claims.email.toLowerCase().endsWith("@gmail.com")) || !allowed(config,claims)) return response(403,"This account does not have access to this SlopCheck installation.");
+  if (typeof claims.email!=="string" || (!claims.hd && !claims.email.toLowerCase().endsWith("@gmail.com")) || !allowed(config,claims)) return response(403,"This account does not have access to this Synthesis Story Review installation.");
   const ttl=Math.min(sessionSeconds,claims.exp-Math.floor(Date.now()/1000));
   if (ttl<=0) return denied();
   const token=await seal(config,"session",{sub:claims.sub,email:claims.email,hd:claims.hd ?? null},ttl);
@@ -149,7 +149,7 @@ async function iapAccess(config,req,keys,fetchPolicy,admit) {
     ({payload:claims}=await jwtVerify(assertion,keys,{algorithms:["ES256"],issuer:iapIssuer,audience:config.audience,
       requiredClaims:["exp","iat","sub","email"],clockTolerance:30,maxTokenAge:"10m"}));
   } catch {return response(401,"The Google gateway identity could not be verified.");}
-  if (claims.aud!==config.audience || claims.exp<=claims.iat || claims.exp-claims.iat>660 || !allowed(config,claims)) return response(403,"This account does not have access to this SlopCheck installation.");
+  if (claims.aud!==config.audience || claims.exp<=claims.iat || claims.exp-claims.iat>660 || !allowed(config,claims)) return response(403,"This account does not have access to this Synthesis Story Review installation.");
   if (!config.policy) return admit(req,claims);
   try {
     const result=await fetchPolicy(config.policy,{method:"GET",headers:{Authorization:`Bearer ${assertion}`,Accept:"application/json"},
@@ -158,9 +158,9 @@ async function iapAccess(config,req,keys,fetchPolicy,admit) {
     if (result.status===200 && result.headers.get("content-type")?.includes("application/json")) {
       const decision=(await result.json())?.allowed;
       if (decision===true) return admit(req,claims);
-      if (decision===false) return response(403,"This account does not have access to this SlopCheck installation.");
+      if (decision===false) return response(403,"This account does not have access to this Synthesis Story Review installation.");
     }
-    if (result.status===401 || result.status===403) return response(403,"This account does not have access to this SlopCheck installation.");
+    if (result.status===401 || result.status===403) return response(403,"This account does not have access to this Synthesis Story Review installation.");
   } catch { /* Report the availability problem without exposing the assertion or private policy endpoint. */ }
   return response(503,"The access policy is unavailable. Try again later.");
 }
@@ -190,7 +190,7 @@ export function googleAccess(env, {google=googleKeys,iap=iapKeys,fetchPolicy=fet
       const search = path==="/saved-view.html" ? new URL(req.url || path,"http://localhost").search : "";
       return showSignIn(config,path+search);
     }
-    return response(401,"Open the SlopCheck editor and sign in with Google.");
+    return response(401,"Open the Synthesis Story Review editor and sign in with Google.");
   }
   return {mode:config.mode, check, identity:req=>admitted.get(req)};
 }

@@ -722,7 +722,7 @@ test("the direct quality question defines the rubric and leads to the illustrate
   const { browser, url } = await openSite(t);
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
   await page.goto(url + "/faq.html#quality");
-  const answer = page.getByRole("region", { name: "What does SlopCheck mean by quality?" });
+  const answer = page.getByRole("region", { name: "What does Synthesis Story Review mean by quality?" });
   const opening = await answer.locator("p").first().innerText();
   assert.match(opening.split(/[.!?]/, 1)[0], /quality.*readers/i);
   const explanation = await answer.innerText();
@@ -744,7 +744,7 @@ test("the direct quality question defines the rubric and leads to the illustrate
   }
 });
 
-test("a reader can follow a direct textGrain link and understand what SlopCheck checks", async t => {
+test("a reader can follow a direct textGrain link and understand what Synthesis Story Review checks", async t => {
   const { browser, url } = await openSite(t);
   const page = await browser.newPage({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
   t.after(() => page.close());
@@ -755,7 +755,7 @@ test("a reader can follow a direct textGrain link and understand what SlopCheck 
   assert.match(copy, /word choices/i);
   assert.match(copy, /European Union/);
   assert.match(copy, /worldwide/i);
-  assert.match(copy, /SlopCheck does not run/i);
+  assert.match(copy, /Synthesis Story Review does not run/i);
   assert.match(copy, /without a match|no match/i);
   assert.ok(await answer.getByRole("link", { name: /OpenAI’s text watermark policy/i }).isVisible());
   assert.equal(await page.locator("h2:target").textContent(), await answer.getByRole("heading").textContent());
@@ -1022,7 +1022,7 @@ test("a reporter can learn, rehearse a review and return to an untouched draft",
   await editor.goto(url);
   await editor.getByRole("textbox", {name:"Your draft", exact:true}).fill("My unfinished story.");
   const popup = context.waitForEvent("page");
-  await editor.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:/Tutorial/}).click();
+  await editor.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:/Tutorial/}).click();
   const page = await popup;
   await page.waitForURL("**/tutorial.html");
   await page.getByRole("button", {name:"Start practice review"}).click();
@@ -1061,7 +1061,7 @@ test("a reporter can learn, rehearse a review and return to an untouched draft",
   await page.getByRole("button", {name:"Restart practice review"}).click();
   assert.equal(await draft.inputValue(), guide.input.draft);
   assert.equal(await page.locator(".quality-row").count(), 5);
-  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"Quality profile"}).click();
+  await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"Quality profile"}).click();
   const diagram = page.getByRole("img", {name:"Footbridge quality profile"});
   assert.equal(await diagram.locator(".radar-profile").getAttribute("points"), shape);
   assert.deepEqual(await diagram.locator(".radar-rating").allTextContents(), ratings);
@@ -1075,20 +1075,20 @@ test("the introduction, walkthrough, rubric and FAQ are readable without scripts
   for (const file of ["about.html", "tutorial.html", "quality-profile.html", "faq.html"]) {
     assert.equal((await page.goto(url + "/" + file)).status(), 200, file);
     assert.ok(await page.locator("h1").isVisible());
-    assert.equal(await page.locator("nav[aria-label=SlopCheck] [aria-current=page]").count(), 1);
+    assert.equal(await page.locator('nav[aria-label="Synthesis Story Review"] [aria-current=page]').count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), file);
   }
-  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"Quality profile"}).click();
+  await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"Quality profile"}).click();
   for (const label of ["Reader value","Contribution","Specificity","Clarity","Engagement"]) {
     assert.ok(await page.getByRole("heading", {name:label, exact:true}).isVisible(), label);
   }
-  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"Tutorial"}).click();
+  await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"Tutorial"}).click();
   assert.ok(await page.getByText(guide.input.draft, {exact:true}).isVisible());
   assert.equal(await page.locator("#record-label").innerText(), guide.input.source.name);
   assert.equal((await page.locator("#example-record p").allTextContents()).join("\n\n"), guide.input.source.text);
   await page.getByText("Compare the ten-minute advice", {exact:true}).click();
   assert.ok(await page.getByText("Allow ten extra minutes on foot.", {exact:true}).isVisible());
-  await page.getByRole("navigation", {name:"SlopCheck"}).getByRole("link", {name:"About"}).click();
+  await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"About"}).click();
   assert.equal(await page.getByRole("link", {name:"Suggest an improvement"}).getAttribute("href"), "https://github.com/synthesisengineering/synthesis-slopcheck/issues/new");
 });
 
@@ -1315,7 +1315,7 @@ test("a stopped link preview keeps the address and offers the next editorial ste
   await preview.click();
   const notice = page.locator("#status.error");
   await notice.waitFor();
-  assert.match(await notice.innerText(), /browser check.*before SlopCheck requested the article/i);
+  assert.match(await notice.innerText(), /browser check.*before Synthesis Story Review requested the article/i);
   assert.match(await notice.innerText(), /Preview article.*again.*replace the link with the article text/i);
   assert.equal(await draft.inputValue(), address);
   assert.equal(await preview.isEnabled(), true);

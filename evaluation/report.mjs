@@ -29,6 +29,6 @@ function composePage(study,{script,css},ui,findings) {
   const setup="const ballotUI="+JSON.stringify({...ui,scale:ratingScale})+";\n"+findings+"\n";
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; connect-src \'none\'; base-uri \'none\'; form-action \'none\'">' +
-    '<title>'+ui.title+' | SlopCheck</title><style>'+css+'</style><body class="offline-comparison"><main id="workspace"></main>' +
+    '<title>'+ui.title+' | Synthesis Story Review</title><style>'+css+'</style><body class="offline-comparison"><main id="workspace"></main>' +
     '<script type="application/json" id="study-data">'+json+'</script><script>'+setup+script+'</script></body></html>';
 }

@@ -1,10 +1,10 @@
 # Review an article in Claude
 
-You can ask Claude for a written editorial review of a complete story. It will quote passages behind five writing ratings and compare claims with a reporting record you supply. For the interactive radar chart, editing controls and source comparisons beside the draft, use the [SlopCheck web editor](https://tools.synthesiswriting.org/slopcheck/).
+You can ask Claude for a written editorial review of a complete story. It will quote passages behind five writing ratings and compare claims with a reporting record you supply. For the interactive radar chart, editing controls and source comparisons beside the draft, use the [Synthesis Story Review web editor](https://storyreview.synthesiswork.org/).
 
 ## Try one article
 
-Start a new chat. Copy the instructions below, then add your article under **Draft**. You can also say who will read the piece and include a separate **Source** with the relevant interview notes, notice or other reporting. The material you paste goes into your chat account. You can try the [fictional library feature and its reporting record](https://tools.synthesiswriting.org/slopcheck/article-example.html#original-story) first.
+Start a new chat. Copy the instructions below, then add your article under **Draft**. You can also say who will read the piece and include a separate **Source** with the relevant interview notes, notice or other reporting. The material you paste goes into your chat account. You can try the [fictional library feature and its reporting record](https://storyreview.synthesiswork.org/article-example.html#original-story) first.
 
 ## Instructions to copy
 
@@ -37,7 +37,7 @@ Check a schedule, route and travel time separately, even when one sentence conta
 
 ## Save the instructions for future drafts
 
-1. Sign in to your Claude account, open [Projects in Claude](https://claude.ai/projects) and create a classic project. Give it a name you will recognize, such as **SlopCheck article reviews**.
+1. Sign in to your Claude account, open [Projects in Claude](https://claude.ai/projects) and create a classic project. Give it a name you will recognize, such as **Synthesis Story Review article reviews**.
 2. Choose **Set project instructions**, paste the instructions above and save. The instructions are what Claude reads for each new chat.
 3. Start a fresh chat inside the project for each article. Put a story's individual reporting record in its chat. Files added to **project knowledge** can be available across that project's chats.
 
@@ -49,6 +49,6 @@ Read a suggestion to keep a passage alongside its fact check. A clear sentence c
 
 The five displayed scores also let you check the arithmetic. For example, 85, 80, 92, 95 and 50 add up to 402, giving an average of 80.4. The web editor calculates this automatically.
 
-Suppose a draft says a library had twice as many visitors. Its gate log says it counted 12 entries in one hour and 24 in three hours. A returning visitor could count twice. A useful review should ask whether the reporter can establish how many distinct people came. It can still credit a strong closing scene. Compare your judgment with the [worked article](https://tools.synthesiswriting.org/slopcheck/article-example.html) or [read the illustrated five-quality guide](https://tools.synthesiswriting.org/slopcheck/quality-profile.html#radar-chart).
+Suppose a draft says a library had twice as many visitors. Its gate log says it counted 12 entries in one hour and 24 in three hours. A returning visitor could count twice. A useful review should ask whether the reporter can establish how many distinct people came. It can still credit a strong closing scene. Compare your judgment with the [worked article](https://storyreview.synthesiswork.org/article-example.html) or [read the illustrated five-quality guide](https://storyreview.synthesiswork.org/quality-profile.html#radar-chart).
 
 The web app's [reviewer instructions](../article-review.mjs) and [editorial test cases](../tests/editorial-acceptance.md) are open to inspection. A chat gives its own reading and may choose different passages from the website.

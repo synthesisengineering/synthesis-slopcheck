@@ -330,7 +330,7 @@ test("bookmark and extension send a full selection without putting its words in 
   const bookmark = capture.editorBookmark("https://desk.example.org/review/openai/?from=compare#old");
   vm.runInNewContext(decodeURIComponent(bookmark.slice("javascript:".length)),{window:browser,URL,crypto,Uint8Array});
   assert.equal(address.split("#")[0],"https://desk.example.org/review/openai/");
-  assert.ok(address.includes("#capture="));
+  assert.ok(address.includes("#capture-v2="));
   assert.ok(!address.includes("LAST"));
   const origin = new URL(address).origin, ready = address.split("=")[1];
   message({origin:"https://elsewhere.example",source:child,data:{ready}});
@@ -345,8 +345,8 @@ test("bookmark and extension send a full selection without putting its words in 
   const extension = {tabs:{create:async ({url})=>{ calls.push(url); return {id:2,status:"complete"}; }},
     scripting:{executeScript:async options=>{calls.push(options.args);return [{result:true}];}}};
   await sendToEditor(selected,extension);
-  assert.equal(calls[0],"https://tools.synthesiswriting.org/slopcheck/");
-  assert.deepEqual(calls[1],[selected,"https://tools.synthesiswriting.org/slopcheck/"]);
+  assert.equal(calls[0],"https://storyreview.synthesiswork.org/");
+  assert.deepEqual(calls[1],[selected,"https://storyreview.synthesiswork.org/"]);
   const manifest = JSON.parse(await readFile(new URL("../extensions/chrome/manifest.json",import.meta.url)));
   assert.ok(!manifest.permissions.includes("storage"));
 });
@@ -419,7 +419,7 @@ test("the saved bookmark opens the original public installation before sending a
   const child={postMessage:(data,origin)=>messages.push({data,origin})};
   const browser={getSelection:()=>"",location:{href:address},open:target=>{opened=target;return child;},
     addEventListener:(_,fn)=>{ready=fn;},removeEventListener(){},setTimeout:()=>1,clearTimeout(){}};
-  const editor="https://tools.synthesiswriting.org/slopcheck/";
+  const editor="https://storyreview.synthesiswork.org/";
   vm.runInNewContext(decodeURIComponent(capture.editorBookmark(editor).slice(11)),{window:browser,URL,crypto,Uint8Array});
   assert.equal(opened.split("#")[0],editor);
   assert.equal(messages.length,0);

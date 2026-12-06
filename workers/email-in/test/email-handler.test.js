@@ -131,7 +131,7 @@ describe("body handling", () => {
     await worker.email(message, makeEnv(kv), {});
     assert.match(seenBody.userPrompt, /Hello world/);
     assert.doesNotMatch(seenBody.userPrompt, /evil\(\)/);
-    assert.match(replies[0], /SlopCheck writing review/);
+    assert.match(replies[0], /Your writing review from Synthesis Story Review/);
   });
 });
 
@@ -163,7 +163,7 @@ describe("happy path", () => {
     await worker.email(message, makeEnv(kv), {});
     assert.equal(
       seen.url,
-      "https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze"
+      "https://storyreview.synthesiswork.org/api/hosted/analyze"
     );
     assert.equal(seen.opts.headers["X-Internal-Proxy-Key"], "test-key");
     assert.match(replies[0], /Keep the greeting/);

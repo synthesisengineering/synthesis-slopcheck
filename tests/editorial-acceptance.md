@@ -65,7 +65,7 @@ A reporter can choose **Give feedback on this reading** below the result, write 
 
 When a maintainer receives a volunteered example:
 
-1. Establish the intended reader, the passage in dispute, what SlopCheck did and what an editor would reasonably do. A preference for another wording can be a valid decision to keep the original. Ask before using private material; write a fictional example when permission is missing.
+1. Establish the intended reader, the passage in dispute, what Synthesis Story Review did and what an editor would reasonably do. A preference for another wording can be a valid decision to keep the original. Ask before using private material; write a fictional example when permission is missing.
 2. Pair the example with one that should get a different result. For instance, a photo caption saying passengers *routinely* do something calls for evidence of a pattern. A caption describing one observed passenger can stand on that observation. The two existing caption tests in [the article suite](article-review.test.mjs) exercise that distinction.
 3. Replay the old and proposed criteria with the same inputs and reviewer. Record the criteria version, reviewer and source, what changed and what the comparison case kept. Confirm the reporter can find the passage in the ordinary editor. A saved example tests repeatability; independent readers can still disagree about the edit.
 4. Record the disposition in the issue. If it led to a change, link the test, revision and released behavior. If the evidence supports more than one reading, explain where an editor’s judgment enters.

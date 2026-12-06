@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Slopcheck Discord bot.
+"""Synthesis Story Review Discord bot.
 
 A self-hosted Discord bot. Slash command `/slopcheck` accepts a text argument
 (or runs on the message a user replied to) and returns the analysis.
@@ -12,7 +12,7 @@ the messages in the server, same as any other Discord interaction.
 
 Required environment variables:
   DISCORD_BOT_TOKEN        — from your Discord application's Bot section
-  SLOPCHECK_HOSTED_URL     — optional; default https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze
+  SLOPCHECK_HOSTED_URL     — optional; default https://storyreview.synthesiswork.org/api/hosted/analyze
   SLOPCHECK_INTERNAL_KEY   — optional; shared secret to bypass Turnstile on the hosted tier
   SLOPCHECK_BYOK_PROVIDER  — optional; if set, BYOK is used instead of the hosted tier
   SLOPCHECK_BYOK_KEY       — required if SLOPCHECK_BYOK_PROVIDER is set
@@ -45,7 +45,7 @@ except ImportError:
 
 
 SLOPCHECK_HOSTED_URL = os.environ.get(
-    "SLOPCHECK_HOSTED_URL", "https://tools.synthesiswriting.org/slopcheck/api/hosted/analyze"
+    "SLOPCHECK_HOSTED_URL", "https://storyreview.synthesiswork.org/api/hosted/analyze"
 )
 INTERNAL_KEY = os.environ.get("SLOPCHECK_INTERNAL_KEY", "")
 BYOK_PROVIDER = os.environ.get("SLOPCHECK_BYOK_PROVIDER", "")
@@ -63,7 +63,7 @@ tree = app_commands.CommandTree(client)
 @client.event
 async def on_ready():
     await tree.sync()
-    print(f"Slopcheck logged in as {client.user} (ready).")
+    print(f"Synthesis Story Review logged in as {client.user} (ready).")
 
 
 @tree.command(name="slopcheck", description="Run slopcheck on the provided text.")
@@ -81,7 +81,7 @@ async def slopcheck_command(interaction: discord.Interaction, text: str):
     try:
         analysis = run_slopcheck(text)
     except Exception as e:
-        await interaction.followup.send(f"Slopcheck error: {e}")
+        await interaction.followup.send(f"Synthesis Story Review error: {e}")
         return
 
     # Discord messages cap at 2000 chars; split if needed.
@@ -89,7 +89,7 @@ async def slopcheck_command(interaction: discord.Interaction, text: str):
         await interaction.followup.send(chunk)
 
 
-@tree.context_menu(name="Slopcheck this message")
+@tree.context_menu(name="Review this message")
 async def slopcheck_context(interaction: discord.Interaction, message: discord.Message):
     await interaction.response.defer(thinking=True)
 
@@ -107,7 +107,7 @@ async def slopcheck_context(interaction: discord.Interaction, message: discord.M
     try:
         analysis = run_slopcheck(text)
     except Exception as e:
-        await interaction.followup.send(f"Slopcheck error: {e}")
+        await interaction.followup.send(f"Synthesis Story Review error: {e}")
         return
 
     for chunk in split_for_discord(format_response(analysis)):
@@ -161,7 +161,7 @@ def format_response(analysis: str) -> str:
         analysis
         + "\n\n"
         + "_Slopcheck open source: github.com/synthesisengineering/synthesis-slopcheck • "
-        + "Web app: tools.synthesiswriting.org/slopcheck • Support: github.com/sponsors/rajivpant_"
+        + "Web app: storyreview.synthesiswork.org • Support: github.com/sponsors/rajivpant_"
     )
 
 

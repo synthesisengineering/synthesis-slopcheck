@@ -113,7 +113,7 @@ class LearningSiteTest(unittest.TestCase):
                 with self.subTest(name=name):
                     self.assertIn("Copy Desk", header)
                     self.assertIn("Operated by Example &amp; Co.", header)
-                    self.assertIn("Synthesis SlopCheck", header)
+                    self.assertIn("Synthesis Story Review", header)
                     self.assertIn('href="LICENSE"', header)
             self.assertFalse((out / "public/installation.json").exists())
 

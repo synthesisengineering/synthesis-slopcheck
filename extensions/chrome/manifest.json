@@ -1,10 +1,10 @@
 {
   "manifest_version": 3,
-  "name": "Slopcheck",
-  "version": "0.2.0",
-  "description": "Open a public article link or a selected passage in the SlopCheck editor. Preview its text before requesting a writing review.",
+  "name": "Synthesis Story Review",
+  "version": "0.3.0",
+  "description": "Open a public article link or a selected passage in the Synthesis Story Review editor. Preview its text before requesting a writing review.",
   "author": "Rajiv Pant",
-  "homepage_url": "https://tools.synthesiswriting.org/slopcheck",
+  "homepage_url": "https://storyreview.synthesiswork.org/",
   "icons": {
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
@@ -12,7 +12,7 @@
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "Slopcheck",
+    "default_title": "Synthesis Story Review",
     "default_icon": {
       "16": "icons/icon-16.png",
       "48": "icons/icon-48.png",
@@ -24,5 +24,5 @@
     "type": "module"
   },
   "permissions": ["contextMenus", "activeTab", "scripting"],
-  "host_permissions": ["https://tools.synthesiswriting.org/*"]
+  "host_permissions": ["https://storyreview.synthesiswork.org/*"]
 }

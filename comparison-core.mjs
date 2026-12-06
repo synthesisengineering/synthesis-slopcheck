@@ -26,7 +26,7 @@ export function portableDraft(input, review) {
   if (!review) return {format:portableFormat,input:article,review:null};
   const lines = paragraphs(article.draft);
   if (review.schemaVersion !== "1.0" || !Array.isArray(review.profile) || review.profile.length !== axes.length ||
-      !review.factCheck || !Array.isArray(review.factCheck.claims)) throw new Error("Choose a version 1 SlopCheck article review.");
+      !review.factCheck || !Array.isArray(review.factCheck.claims)) throw new Error("Choose a version 1 Synthesis Story Review article review.");
   for (const axis of axes) {
     const row = review.profile.find(item => item.id === axis.id);
     if (!passageMatches(article.draft,row,lines)) throw new Error("A rating's quoted passage does not match this draft.");

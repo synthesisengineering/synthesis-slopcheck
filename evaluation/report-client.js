@@ -44,7 +44,7 @@
     return "";
   }
   const title=node("h1",ballotUI.title);
-  workspace.append(node("p","Synthesis SlopCheck","eyeline"),title,
+  workspace.append(node("p","Synthesis Story Review","eyeline"),title,
     node("p",ballotUI.intro));
   if(independent){
     const guide=node("dl");

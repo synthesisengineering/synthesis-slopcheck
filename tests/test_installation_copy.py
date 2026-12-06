@@ -22,6 +22,29 @@ class InstallationCopyTests(unittest.TestCase):
         cls.html = (ROOT / "index.html").read_text()
         cls.section = cls.html.split("<!-- synthesis-installation:start -->")[1].split("<!-- synthesis-installation:end -->")[0]
 
+    def test_name_and_old_identity_at_every_public_entry(self):
+        for page in ROOT.glob("*.html"):
+            with self.subTest(page=page.name):
+                html = page.read_text()
+                self.assertIn("Synthesis Story Review", re.search(r"<title>(.*?)</title>", html).group(1))
+                nav = re.search(r'<nav[^>]*>(.*?)</nav>', html, re.S).group(1)
+                self.assertIn("<!-- installation-name -->Synthesis Story Review", nav)
+                self.assertIn("formerly SlopCheck", nav)
+        self.assertIn('id="formerly-slopcheck"', (ROOT / "faq.html").read_text())
+        self.assertIn("published", self.html.split('class="editor-deck">')[1].split("</p>")[0])
+
+    def test_public_links_and_extension_permissions_agree(self):
+        origin = "https://storyreview.synthesiswork.org"
+        manifest = json.loads((ROOT / "extensions/chrome/manifest.json").read_text())
+        self.assertEqual(manifest["host_permissions"], [origin + "/*"])
+        self.assertEqual(manifest["name"], "Synthesis Story Review")
+        self.assertIn(origin + "/", (ROOT / "extensions/chrome/capture.mjs").read_text())
+        package = json.loads((ROOT / "packages/npm/package.json").read_text())
+        self.assertEqual(package["name"], "@synthesiswork/slopcheck")
+        self.assertEqual(package["homepage"].rstrip("/"), origin)
+        self.assertIn(origin + "/", (ROOT / "scripts/build_distribution.py").read_text())
+        self.assertIn('TITLE = "Synthesis Story Review"', (ROOT / "scripts/cut_release.py").read_text())
+
     def test_page_shows_every_published_command(self):
         for command in PUBLISHED:
             self.assertIn(command, self.section)

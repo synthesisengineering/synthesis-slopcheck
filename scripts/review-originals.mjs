@@ -15,7 +15,7 @@ export async function reviewOriginals(manifest, analyze, decisions = []) {
   const byVersion = new Map();
   for (const record of decisions) {
     if (record?.format !== "slopcheck-editorial-record-1" || !/^[\da-f]{64}$/.test(record.version) || !Array.isArray(record.findings))
-      throw new Error("A decision file is not a SlopCheck editorial record.");
+      throw new Error("A decision file is not a Synthesis Story Review editorial record.");
     if (byVersion.has(record.version)) throw new Error("Choose one editorial record per original version.");
     byVersion.set(record.version, record);
   }

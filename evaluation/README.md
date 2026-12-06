@@ -18,7 +18,7 @@ The revised library draft has a story mean of 85.6/100 in this worked reading. R
 
 The worked report contains the reviewer's findings in its HTML so you can reveal them offline. For an independent reading, use the separate ballot below.
 
-To compare your own revisions in the browser, open the [comparison screen](https://tools.synthesiswriting.org/slopcheck/compare.html). Pasting two texts shows changed paragraphs and an unchanged passage. A completed review from the editor or a saved comparison draft adds the five ratings and claim-by-claim evidence. The public worked example is also available on that screen.
+To compare your own revisions in the browser, open the [comparison screen](https://storyreview.synthesiswork.org/compare.html). Pasting two texts shows changed paragraphs and an unchanged passage. A completed review from the editor or a saved comparison draft adds the five ratings and claim-by-claim evidence. The public worked example is also available on that screen.
 
 ## Give independent editors the ballot
 
@@ -31,7 +31,7 @@ For a run you already have, regenerate both HTML files with `node evaluation/bat
 
 ## Replay two actual model responses
 
-Run `node evaluation/replay.mjs --out library-recorded` or open the [recorded comparison](https://tools.synthesiswriting.org/slopcheck/compare.html#recorded). This second no-key example replays the two complete local Gemma readings captured on December 3, 2026. The earlier version’s clarity received Strong (4/5). The corrected lead gained a proposed source match, but the later clarity reading was Mixed (3/5) on a different passage about which side of the door a reader stood on. Open the evidence to see exactly what changed between judgments. Neither the two drafts nor their generators constitute a comparison of competing writing models.
+Run `node evaluation/replay.mjs --out library-recorded` or open the [recorded comparison](https://storyreview.synthesiswork.org/compare.html#recorded). This second no-key example replays the two complete local Gemma readings captured on December 3, 2026. The earlier version’s clarity received Strong (4/5). The corrected lead gained a proposed source match, but the later clarity reading was Mixed (3/5) on a different passage about which side of the door a reader stood on. Open the evidence to see exactly what changed between judgments. Neither the two drafts nor their generators constitute a comparison of competing writing models.
 
 The [capture information](recorded-pair.mjs) identifies the local model tag and its observed digest, settings, input hashes and rubric. The raw replies are in [the earlier recording](recordings/library-before.json) and [the revised recording](recordings/library-after.json). Replay checks the input, response and rubric before validating the quotations again.
 

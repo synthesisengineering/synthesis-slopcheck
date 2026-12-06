@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "SlopCheck article review",
+  "title": "Synthesis Story Review article review",
   "description": "Draft and source passages use 1-based paragraph numbers and 0-based UTF-16 code-unit offsets. The end offset is exclusive. A source-match is an editor decision to make. It does not establish that the record applies.",
   "type": "object",
   "properties": {

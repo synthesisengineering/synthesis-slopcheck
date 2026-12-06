@@ -1,6 +1,6 @@
 # Monthly editorial coverage on a private installation
 
-A publication can use this offline report to answer three questions about a closed month. How many staff originals received a SlopCheck quality review? How many received a separate drafting assessment that yielded a usable result? Which drafting or feedback actions did participating tools actually record? Each original counts once, against the version first published.
+A publication can use this offline report to answer three questions about a closed month. How many staff originals received a Synthesis Story Review quality review? How many received a separate drafting assessment that yielded a usable result? Which drafting or feedback actions did participating tools actually record? Each original counts once, against the version first published.
 
 Run the report from a source checkout with Node 22 or later. The command reads two local JSON files and writes the report to standard output. It needs no server, database or provider key. The public editor collects none of these records.
 
@@ -18,7 +18,7 @@ The example tools recorded three drafting actions and two feedback actions. At t
 
 ## Prepare the two exports
 
-The [CMS census](examples/report-census.json) lists published stories, including stories SlopCheck never saw. The [activity export](examples/report-activity.json) lists completed actions. A quota counts review attempts and can include retries or failures. It cannot supply the publication inventory.
+The [CMS census](examples/report-census.json) lists published stories, including stories Synthesis Story Review never saw. The [activity export](examples/report-activity.json) lists completed actions. A quota counts review attempts and can include retries or failures. It cannot supply the publication inventory.
 
 Set the same four fields in both exports. `site` identifies the publication and `integration` identifies its publishing-system integration. Use opaque lower-case UUIDv4 values for both. `month` takes the form `YYYY-MM`. `timeZone` is `UTC` or a named IANA zone such as `America/New_York`. The month changes at local midnight at the start of the next month. A complete export requires a closed month.
 

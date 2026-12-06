@@ -6,7 +6,7 @@ let returnTarget=null, comparison=null;
 const type = value => "slopcheck-compare-v1/"+value;
 
 export async function checkedPacket(packet) {
-  if(packet?.format!==portableFormat) throw new Error("Choose a SlopCheck comparison draft.");
+  if(packet?.format!==portableFormat) throw new Error("Choose a Synthesis Story Review comparison draft.");
   const result=portableDraft(packet.input,packet.review);
   if(result.review && (result.review.draftHash!==await sha256(result.input.draft) ||
       result.review.inputHash!==await inputDigest(result.input))) throw new Error("The saved review belongs to another version of this draft or its source.");
@@ -44,8 +44,12 @@ export async function sendToComparison(input,reading,reviewer,revised) {
   }
   // A pair opens an empty comparison and leaves any other drafts the writer has open intact.
   const existing=!paired && !!(comparison&&!comparison.closed);
-  if(!existing)comparison=window.open(new URL("compare.html#receive",location.href),"_blank");
-  if(!comparison)throw new Error("Allow SlopCheck to open the comparison in another tab.");
+  if (!existing) {
+    const oldEditor = location.origin === "https://tools.synthesiswriting.org" && location.pathname.startsWith("/slopcheck/");
+    const page = oldEditor ? "legacy-compare" : "compare.html";
+    comparison = window.open(new URL(page + "#receive-v2", location.href), "_blank");
+  }
+  if(!comparison)throw new Error("Allow Synthesis Story Review to open the comparison in another tab.");
   const target=comparison;
   let listener, timer;
   const ready=new Promise((resolve,reject)=>{
@@ -68,6 +72,11 @@ export async function sendToComparison(input,reading,reviewer,revised) {
 
 export function connectComparison(onPacket,onFailure) {
   const pending=new Map(),opener=window.opener;
+  // An editor opened before the move authenticates the comparison by its original web origin.
+  if (opener && origin === "https://storyreview.synthesiswork.org" && location.hash === "#receive") {
+    location.replace("https://tools.synthesiswriting.org/slopcheck/legacy-compare#receive");
+    return;
+  }
   const accept=async (packet,side)=>{
     try{await onPacket(await checkedPacket(packet),side);}catch(error){onFailure(error.message);}
   };
@@ -88,11 +97,11 @@ export function connectComparison(onPacket,onFailure) {
     if(message?.type===type("editor-ready"))event.source.postMessage({type:type("load-editor"),input:item.input,request:item.request},origin);
     if(message?.type===type("return-review") && message.request===item.request)accept(message.packet,item.side);
   });
-  if(opener&&location.hash==="#receive")opener.postMessage({type:type("ready")},origin);
+  if(opener && ["#receive", "#receive-v2"].includes(location.hash))opener.postMessage({type:type("ready")},origin);
   return (input,side)=>{
     for(const [win] of pending) if(win.closed)pending.delete(win);
     const editor=window.open(new URL("index.html?from=compare",location.href),"_blank");
-    if(!editor)throw new Error("Allow SlopCheck to open the editor in another tab.");
+    if(!editor)throw new Error("Allow Synthesis Story Review to open the editor in another tab.");
     pending.set(editor,{input:structuredClone(input),side,request:crypto.randomUUID()});
   };
 }

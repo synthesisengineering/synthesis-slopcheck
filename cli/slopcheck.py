@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SlopCheck CLI: review writing quality from a terminal.
+"""Synthesis Story Review CLI: review writing quality from a terminal.
 
 Read a draft with the bundled editorial rubric and print a passage-based Markdown report.
 A full review uses the selected provider and the operator's API key.

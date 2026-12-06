@@ -3,7 +3,7 @@ pkgver=0.3.0
 pkgrel=1
 pkgdesc='Inspect writing quality with your chosen model provider'
 arch=('any')
-url='https://tools.synthesiswriting.org/slopcheck/'
+url='https://storyreview.synthesiswork.org/'
 license=('MIT')
 depends=('python>=3.9')
 source=('https://github.com/synthesisengineering/synthesis-slopcheck/releases/download/v0.3.0/slopcheck-0.3.0.tar.gz')
