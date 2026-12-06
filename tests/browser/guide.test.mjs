@@ -87,6 +87,43 @@ test("a first read shows change, keep and open reporting before a reporter choos
   }
 });
 
+test("a reporter can confirm trial staffing while the attendance and future decision stay open", async t => {
+  const {browser, url} = await openSite(t);
+  const page = await browser.newPage();
+  const {input, reply} = libraryTrial;
+  const funding = "Money for a second staff member on those six evenings is approved.";
+  const consideration = "At the end of the trial the board will consider whether to fund a second evening each week.";
+  const facts = [reply.facts[0],
+    {paragraph:6, quote:"The board has set aside money for the six Thursdays. That covers the second person", kind:"supported",
+      reason:"The trial has funding for the additional worker.", evidence:{paragraph:2,quote:funding}},
+    {paragraph:2, quote:"At the end of the trial the board will decide whether to pay for a second evening every week.", kind:"supported",
+      reason:"The board will consider the extra evening.", evidence:{paragraph:2,quote:consideration}},
+  ];
+  await page.route("**/api/review", route => route.request().method() === "POST"
+    ? route.fulfill({json:{text:JSON.stringify({...reply, facts})}}) : route.continue());
+  await page.goto(url);
+  await page.getByRole("textbox",{name:"Your draft",exact:true}).fill(input.draft);
+  await page.getByLabel("Name of the record").fill(input.source.name);
+  await page.getByLabel("Passage from the record").fill(input.source.text);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  const panel = page.locator(".fact-panel");
+  await panel.locator(":scope > summary").click();
+  const staffing = panel.getByRole("button",{name:/set aside money/});
+  await staffing.click();
+  const card = page.locator(".writing-note:visible");
+  const citation = card.locator(".note-passage").filter({hasText:input.source.name}).locator("mark");
+  assert.equal(await citation.innerText(),funding);
+  await card.getByRole("button",{name:"This source applies"}).click();
+  assert.match(await staffing.innerText(),/Supported/);
+  assert.match(await panel.getByRole("button",{name:/twice as many people/}).innerText(),/Insufficient evidence/);
+  const board = panel.getByRole("button",{name:/will decide/});
+  assert.match(await board.innerText(),/Insufficient evidence/);
+  await board.click();
+  assert.equal(await citation.innerText(),consideration);
+  assert.equal(await card.getByRole("button",{name:"This source applies"}).count(),0);
+  assert.equal(await card.getByRole("button",{name:"Reconsider source match"}).count(),0);
+});
+
 test("the first read keeps uncertain facts open and never invents a strength or a required edit", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage();

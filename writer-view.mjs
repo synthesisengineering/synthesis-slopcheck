@@ -238,7 +238,7 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
         citation.append(item.evidence.context.slice(0, at), element("mark", item.evidence.quote),
           item.evidence.context.slice(at + item.evidence.quote.length));
         source.append(citation);
-        if (item.kind !== "advice") {
+        if (item.sourceMatch) {
           sourceActions = element("div", "", "note-actions");
           const isView = item.kind === "viewpoint";
           const matches = button(isView ? "Attribution matches" : item.independentClaim ? "Supports this claim" : "This source applies");

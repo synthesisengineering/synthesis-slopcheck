@@ -10,10 +10,35 @@ import { privateUsagePolicy, quotaStatement } from "../hosting/usage.mjs";
 import { runInNewContext } from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { libraryStory } from "../library-reading.mjs";
 
 const draft = "On Monday the ferry logged 24 crossings.\n\nThe second boat carried the mail.";
 const source = { name: "Monday ledger", text: "Monday: 21 crossings." };
 const ids = ["reader-value", "contribution", "specificity", "clarity", "engagement"];
+
+test("one allocation and its stated use keep the board notice alongside the full library story", async () => {
+  const {input, reply} = libraryStory;
+  const allocation = "The board has set aside money for the six Thursdays. That covers the second person";
+  const approval = "Money for a second staff member on those six evenings is approved.";
+  const attendance = "Longer Thursday hours brought twice as many people to the library.";
+  const decision = "At the end of the trial the board will decide whether to pay for a second evening every week.";
+  const facts = [
+    {paragraph:2, quote:attendance, kind:"unconfirmed", reason:"The gate counted entries during different hours and can count a reader twice."},
+    {paragraph:6, quote:allocation, kind:"supported", reason:"The trial notice approves funding for the second staff member on all six evenings.", evidence:{paragraph:2,quote:approval}},
+    {paragraph:2, quote:decision, kind:"unconfirmed", reason:"The notice promises consideration at the end of the trial. It gives no deadline for a decision."},
+  ];
+  const result = await readArticle(input, async () => JSON.stringify({...reply, facts}));
+  assert.equal(result.paragraphCount,9);
+  assert.equal(result.profile.length,5);
+  const staffing = result.facts.filter(note => note.start >= input.draft.indexOf(allocation) && note.start < input.draft.indexOf(allocation) + allocation.length);
+  assert.deepEqual(staffing.map(note => [note.quote, note.kind, note.evidence?.quote]), [[allocation, "source-match", approval]]);
+  assert.equal(staffing[0].sourceMatch,"pending");
+  assert.equal(staffing[0].evidence.context,input.source.text.split("\n\n")[1]);
+  setSourceMatch(staffing[0],"confirmed");
+  assert.equal(staffing[0].kind,"supported");
+  for (const quote of [attendance,decision]) assert.equal(result.facts.find(note => note.quote === quote).kind,"unconfirmed");
+});
+
 function reply() {
   return { genre: "Report", profile: ids.map((id, i) => ({id, rating: ["Strong","Mixed","Strong","Strong","Limited"][i], paragraph: 2, quote: "carried the mail", reason: "The mail explains why there was a second boat."})), findings: [], facts: [{kind:"contradicted", paragraph:1, quote:"24 crossings", reason:"The ledger gives 21 crossings.", evidence:{paragraph:1, quote:"21 crossings"}}] };
 }
