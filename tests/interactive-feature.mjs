@@ -1,6 +1,14 @@
 export const pollClaim = "The poll below shows that evening service won 60 percent of the votes.";
 export const ferryQuestion = "Which ferry departure suits you?";
 export const ferryInvitation = "Cast your vote below.";
+export function timetablePage(headerCells) {
+  return `<!doctype html><html><head><title>Weekend ferry departures</title></head><body><article>
+    <h1>Weekend ferry departures</h1><p>The ferry leaves the market landing from the berth beside the ticket office.</p>
+    <table><caption>Weekend departures</caption><thead><tr>${headerCells}</tr></thead>
+    <tbody><tr><td>7 a.m.</td><td>8 a.m.</td><td>9 a.m.</td></tr></tbody></table>
+    <p>Passengers with bicycles can use the ramp at the east end of the dock.</p>
+    <p>The ticket window opens fifteen minutes before the first sailing.</p></article></body></html>`;
+}
 export const boardVote = "The harbor board voted on Tuesday.";
 export const choiceNote = {name:"Reporter’s ballot observation",text:"The ballot listed four choices: dawn, morning, afternoon and evening. Results appear after a vote."};
 export const ferryPage = `<!doctype html><html><head><title>Choosing a ferry departure</title></head><body><article>
