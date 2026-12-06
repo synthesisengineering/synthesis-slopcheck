@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "adapters": [{
+    "id": "essay-source",
+    "version": "1.0.0",
+    "hosts": ["rajiv.com"],
+    "pathPrefixes": ["/blog"],
+    "endpoint": "https://essay-adapter.example.org/v1/articles/resolve",
+    "auth": {
+      "type": "bearer-env",
+      "env": "SLOPCHECK_SOURCE_CALLER_TOKEN"
+    },
+    "identity": "none"
+  }]
+}

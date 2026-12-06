@@ -49,8 +49,8 @@ async function refreshSponsor() {
       const savedNav = $("saved-reviews-nav");
       savedNav.hidden = config.installation !== "self-hosted" || config.history?.enabled !== true;
       const eligibility = $("private-draft-eligibility");
-      eligibility.hidden = savedNav.hidden || config.history.mode !== "standalone";
-      eligibility.textContent = eligibility.hidden ? "" : "You can save a private review before you have a newsroom story link. Reviews with a reporting attachment are available to read here, but cannot be saved on this installation.";
+      eligibility.hidden = savedNav.hidden || config.history.mode !== "standalone" || Boolean(articleIntake?.publisher);
+      eligibility.textContent = !savedNav.hidden && config.history.mode === "standalone" ? "You can save a private review before you have a newsroom story link. Reviews with a reporting attachment are available to read here, but cannot be saved on this installation." : "";
       if (savedNav.hidden) savedNav.replaceChildren();
       else if (!savedNav.firstChild) {
         const saved = document.createElement("a");
@@ -59,6 +59,7 @@ async function refreshSponsor() {
         savedNav.append(saved);
       }
       updateReviewRoute();
+      articleIntake?.syncInstallation();
       return config;
     } catch (error) {
       if (!sponsor) throw error;
@@ -84,7 +85,7 @@ function scheduleAllowanceRead() {
 
 function updateReviewButton() {
   const exhausted = currentTier === "hosted" && (sponsor?.allowance?.remaining === 0 || fundingPausedUntil > Date.now());
-  el.analyzeButton.setAttribute("aria-disabled", String(exhausted && !isArticleLink(el.content.value)));
+  el.analyzeButton.setAttribute("aria-disabled",String(Boolean(articleIntake?.reviewRestriction()) || (exhausted && !isArticleLink(el.content.value))));
 }
 
 function renderAllowance() {
@@ -101,7 +102,9 @@ function renderAllowance() {
   let summary, detail = "";
   if (fundingPaused) {
     summary = "Sponsored reviews are paused.";
-    detail = "This site’s provider has reported a spending limit or exhausted credits. You can try the saved example or use another review option below.";
+    detail = articleIntake?.publisher
+      ? "This installation’s provider has reached its spending limit. Your draft stays in this tab. Ask your installation operator when reviews will resume."
+      : "This site’s provider has reported a spending limit or exhausted credits. You can try the saved example or use another review option below.";
     if (known) detail += " " + quota.remaining + " of " + quota.limit + " daily slots remain.";
   } else if (known) {
     const reviews = isPublic ? "free reviews" : "hosted reviews";
@@ -195,7 +198,9 @@ function init() {
   });
   setupCharCount();
   articleIntake = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,
-    installation:() => sponsor?.installation,fetchPreview:async (url,signal) => {
+    configuration:() => sponsor,usingHosted:() => currentTier === "hosted",
+    chooseHosted:() => document.querySelector('input[name="tier"][value="hosted"]').click(),
+    onSourceChange:updateSourceControls,clearReview:abandonReview,fetchPreview:async (url,signal) => {
     const config = sponsor || await refreshSponsor().catch(() => null);
     const token = await getTurnstileToken(signal, config?.siteKey || "").catch(cause => {
       throw Object.assign(new Error("The browser check stopped before SlopCheck requested the article. Choose Preview article to try again, or replace the link with the article text.", {cause}), {code:"browser_check"});
@@ -241,6 +246,12 @@ function setupTierSelect() {
     r.checked = r.value === savedTier;
     r.addEventListener("change", () => {
       if (r.checked) {
+        if (r.value === "byok" && articleIntake?.publisher) {
+          document.querySelector('input[name="tier"][value="hosted"]').checked = true;
+          currentTier = "hosted";
+          applyTierUi();
+          return;
+        }
         currentTier = r.value;
         abandonReview();
         localStorage.setItem(STORAGE.tier, currentTier);
@@ -264,6 +275,7 @@ function applyTierUi() {
 
   if (currentTier === "hosted") el.hostedStatusText.textContent =
     "Your site provides the review. You can use your own provider key here if you prefer.";
+  articleIntake?.syncInstallation();
   renderAllowance();
   scheduleAllowanceRead();
 }
@@ -293,11 +305,32 @@ function setupProviderSelect() {
 }
 
 function updateReviewRoute() {
+  if (articleIntake?.publisher) {
+    el.route.textContent = currentTier === "hosted"
+      ? "Review sends this edition, your edits and any reporting you attach to " + (sponsor?.provider || "the installation reviewer") + " if the publisher permits it."
+      : "This edition requires the installation reviewer. Choose Use installation reviewer in the publisher preview.";
+    return;
+  }
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
     ? (sponsor ? "This review sends your draft, any audience note and any attached source to " + sponsor.provider + ". No personal API key required." : "The hosted review needs no personal API key.")
     : `This review sends your draft, any audience note and any attached source directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
+}
+
+function updateSourceControls(hasPublisher) {
+  document.querySelector('input[name="tier"][value="byok"]').disabled = hasPublisher;
+  el.byokOnlyEls.forEach(node => {
+    node.style.display = !hasPublisher && currentTier === "byok" ? "" : "none";
+  });
+  el.detailedButton.disabled = Boolean(activeRun) || hasPublisher;
+  $("allowance-alternatives").hidden = hasPublisher;
+  el.hostedStatusText.textContent = hasPublisher ? "The publisher’s permission applies to this installation’s reviewer."
+    : "Your site provides the review. You can use your own provider key here if you prefer.";
+  $("private-draft-eligibility").hidden = hasPublisher || sponsor?.installation !== "self-hosted" ||
+    sponsor.history?.enabled !== true || sponsor.history.mode !== "standalone";
+  updateReviewRoute();
+  updateReviewButton();
 }
 
 function populateModelOptions() {
@@ -444,7 +477,8 @@ function abandonReview() {
   $("record-miss").value = "";
   activeRun?.abort();
   activeRun = null;
-  el.analyzeButton.disabled = el.detailedButton.disabled = false;
+  el.analyzeButton.disabled = false;
+  el.detailedButton.disabled = Boolean(articleIntake?.publisher);
   el.retryButton.hidden = true;
   el.resultSection.hidden = el.reportActions.hidden = true;
   el.result.replaceChildren();
@@ -497,7 +531,9 @@ function restoreEarlierRevision(prior) {
 }
 
 async function runAnalysis(kind) {
-  const prior=kind==="writing" && pendingRevision?.revised===el.content.value ? pendingRevision:null;
+  const edition = articleIntake.publisher?.editionFingerprint ?? null;
+  const prior = kind === "writing" && pendingRevision?.revised === el.content.value && pendingRevision.edition === edition
+    ? pendingRevision : null;
   if (!prior && kind === "writing" && currentTier === "hosted" &&
       fundingPausedUntil > Date.now() && !isArticleLink(el.content.value)) {
     showFundingPause();
@@ -514,6 +550,16 @@ async function runAnalysis(kind) {
   if (kind === "wording") {
     showWordingNotes(checkWording(draft));
     return;
+  }
+
+  const publisher = articleIntake.publisher;
+  if (publisher) {
+    const restriction = kind === "detailed" ? "Use the installation reviewer for this publisher edition." : articleIntake.reviewRestriction();
+    if (restriction) {
+      setStatus(restriction,true);
+      $("publisher-heading").focus();
+      return;
+    }
   }
 
   const tier = currentTier;
@@ -546,7 +592,9 @@ async function runAnalysis(kind) {
   const coverage = articleIntake.coverage;
   const inputLength = articleSize({draft, source:sourceText ? {text:sourceText,name:sourceName} : null, assignment, coverage});
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
-    const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, imported page material, audience note and source. Try a shorter source or use a provider key under Review options for a longer draft. If you submit an excerpt, the ratings apply only to that text.";
+    const sizeHelp = publisher ? "Try a shorter reporting attachment or ask your installation operator about the article limit."
+      : "Try a shorter source or use a provider key under Review options for a longer draft.";
+    const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, imported page material, audience note and source. " + sizeHelp + " If you submit an excerpt, the ratings apply only to that text.";
     setStatus(notice, true);
     el.content.focus();
     return;
@@ -571,9 +619,12 @@ async function runAnalysis(kind) {
     let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
     let privateCopy = null;
     const review = await readArticle(input, async request => {
-      if (tier === "byok") return analyze(request);
+      if (!publisher && tier === "byok") return analyze(request);
       const config = await refreshSponsor();
       run.signal.throwIfAborted();
+      if (publisher && (articleIntake.publisher !== publisher || tier !== "hosted" || articleIntake.reviewRestriction())) {
+        throw Object.assign(new Error("The installation cannot review this edition."),{code:"publisher_reviewer_denied"});
+      }
       if (fundingPausedUntil > Date.now()) {
         const error = new Error("Sponsored reviews are paused.");
         error.code = "sponsor_funding_paused";
@@ -599,21 +650,20 @@ async function runAnalysis(kind) {
         deadline = setTimeout(() => run.abort(), config.timeoutMs + 5000);
       }
       sentSponsoredReview = true;
-      const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,
-        headers:{"Content-Type":"application/json","X-Turnstile-Token":token},body:JSON.stringify(input)});
+      const headers = {"Content-Type":"application/json","X-Turnstile-Token":token};
+      if (publisher) headers["X-SlopCheck-Article-Source"] = publisher.receipt;
+      const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,headers,body:JSON.stringify(input)});
       if (!response.ok) {
         const failure = new Error("The sponsored review could not finish.");
         failure.status = response.status;
-        if (response.status === 429) {
-          const details = await response.json().catch(() => null);
-          failure.code = details?.code;
-          failure.fundingPausedUntil = details?.fundingPausedUntil;
-        }
+        const details = await response.json().catch(() => null);
+        failure.code = details?.code;
+        failure.fundingPausedUntil = details?.fundingPausedUntil;
         throw failure;
       }
       const answer = await response.json();
       reviewer = answer.reviewer || null;
-      if (config.installation === "self-hosted" && config.history?.enabled === true) {
+      if (!publisher && config.installation === "self-hosted" && config.history?.enabled === true) {
         if (typeof answer.saveReceipt === "string" || (config.history.mode === "standalone" && input.source)) {
           privateCopy = {receipt:answer.saveReceipt, input, text:answer.text, settings:config.history};
         }
@@ -636,7 +686,7 @@ async function runAnalysis(kind) {
     el.resultHeading.textContent = input.excerpt ? "Your excerpt review" : "Your article review";
     el.summary.textContent = review.takeaway;
     el.result.className = "writing-notes";
-    if (review.sourceName) {
+    if (review.sourceName && !publisher) {
       sourcedReading = review;
       $("reading-record").hidden = false;
       const scope = [review.factCheckIncomplete
@@ -653,14 +703,14 @@ async function runAnalysis(kind) {
       if (decision?.restored) {
         pendingRevision = null;
         el.summary.textContent = review.takeaway;
-        sourcedReading = review.sourceName ? review : null;
+        sourcedReading = review.sourceName && !publisher ? review : null;
         $("reading-record").hidden = !sourcedReading;
         $("compare-reviewed").textContent = "Compare a revision";
         setStatus("Original draft restored.");
         return;
       }
       if (decision?.fromPlan) {
-        pendingRevision = decision.change ? {input, reading: review, reviewer, change: decision.change, revised: decision.revised} : null;
+        pendingRevision = decision.change ? {input, reading: review, reviewer, edition, change: decision.change, revised: decision.revised} : null;
         sourcedReading = null;
         $("reading-record").hidden = true;
       } else {
@@ -674,7 +724,7 @@ async function runAnalysis(kind) {
       revision: prior ? {change: prior.change, conditions, restore: () => restoreEarlierRevision(prior)} : null,
       reviewAgain: () => runAnalysis("writing"),
     });
-    el.result.append(reporterFeedback(rubricVersion,sponsor));
+    if (!publisher) el.result.append(reporterFeedback(rubricVersion,sponsor));
     const compare = $("compare-reviewed");
     if (privateCopy) {
       // The history module is served only by an authenticated installation with storage enabled.
@@ -689,8 +739,8 @@ async function runAnalysis(kind) {
       }
     }
     compare.textContent = "Compare a revision";
-    compare.hidden = false;
-    compare.onclick = () => sendToComparison({...input,draftId:comparisonDraftId},review,reviewer)
+    compare.hidden = Boolean(publisher);
+    compare.onclick = publisher ? null : () => sendToComparison({...input,draftId:comparisonDraftId},review,reviewer)
       .catch(error=>setStatus(error.message,true));
     setStatus("");
     focusArticleReview();
@@ -698,6 +748,7 @@ async function runAnalysis(kind) {
   } catch (error) {
     if (activeRun !== run) return;
     if (kind === "writing") {
+      if (publisher && articleIntake.refusePublisherReview(error.code)) return;
       let notice = "The service couldn’t complete the reading. Try again in a moment.";
       if (tier === "hosted" && error.code === "sponsor_funding_paused") {
         const reported = Date.parse(error.fundingPausedUntil);
@@ -738,7 +789,8 @@ async function runAnalysis(kind) {
     if (sentSponsoredReview) refreshSponsor().catch(() => {});
     if (activeRun === run) {
       activeRun = null;
-      el.analyzeButton.disabled = el.detailedButton.disabled = false;
+      el.analyzeButton.disabled = false;
+      el.detailedButton.disabled = Boolean(articleIntake.publisher);
     }
   }
 }

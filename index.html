@@ -33,7 +33,7 @@
         <p id="allowance-summary" role="status" tabindex="-1">Checking today’s review availability…</p>
         <div id="allowance-options" hidden>
           <p id="allowance-detail"></p>
-          <p><a href="tutorial.html#practice" target="_blank" rel="noopener">Try a saved review</a>,
+          <p id="allowance-alternatives"><a href="tutorial.html#practice" target="_blank" rel="noopener">Try a saved review</a>,
             <button type="button" class="link-button" id="allowance-own-key">use your own provider key</button>, or
             <a href="developers.html#install" target="_blank" rel="noopener">run the open-source editor yourself</a>.</p>
           <button type="button" class="link-button" id="check-allowance">Check availability again</button>
@@ -49,12 +49,43 @@
           <button type="button" id="paste-import-passage">Paste a passage</button>
         </div>
         <p id="link-access-guidance"></p>
-        <a href="faq.html#link-preview-help">Help with article links</a>
+        <a id="link-recovery-help" href="faq.html#link-preview-help" target="_blank" rel="noopener">Help with article links</a>
       </section>
       <div id="import-preview" class="import-preview" hidden>
         <p>Imported from <a id="import-site" target="_blank" rel="noopener noreferrer"></a></p>
+        <section class="publisher-edition" id="publisher-edition" aria-labelledby="publisher-heading" hidden>
+          <h3 id="publisher-heading" tabindex="-1">Publisher edition</h3>
+          <p id="publisher-identity"></p>
+          <p id="publisher-scope"></p>
+          <p id="publisher-rights"></p>
+          <p id="publisher-review-status" role="status"></p>
+          <a href="faq.html#publisher-edition-help" target="_blank" rel="noopener">Help with publisher editions</a>
+          <div class="recovery-actions">
+            <button type="button" id="publisher-use-site" hidden>Use installation reviewer</button>
+            <button type="button" id="publisher-refresh">Refresh from publisher</button>
+            <button type="button" id="publisher-new-draft">Start a different draft</button>
+          </div>
+          <div id="publisher-discard" hidden>
+            <p>Starting another draft clears this text, its publisher edition and your reporting notes from the editor.</p>
+            <button type="button" id="publisher-cancel">Keep editing</button>
+            <button type="button" id="publisher-clear">Clear and start another draft</button>
+          </div>
+        </section>
+        <section class="publisher-edition" id="publisher-candidate" aria-labelledby="publisher-candidate-heading" hidden>
+          <h3 id="publisher-candidate-heading" tabindex="-1">Refreshed publisher edition</h3>
+          <p id="publisher-candidate-info"></p>
+          <p id="publisher-candidate-scope"></p>
+          <p id="publisher-candidate-rights"></p>
+          <label for="publisher-candidate-text">New text from the publisher</label>
+          <textarea id="publisher-candidate-text" rows="5" readonly></textarea>
+          <p>Your draft is still in the editor below. Using the refreshed edition replaces its text.</p>
+          <div class="recovery-actions">
+            <button type="button" id="publisher-accept">Use refreshed edition</button>
+            <button type="button" id="publisher-keep">Keep my draft</button>
+          </div>
+        </section>
         <p id="import-guidance"></p>
-        <a id="excerpt-help" href="faq.html#link-preview-help" hidden>Why is this an excerpt?</a>
+        <a id="excerpt-help" href="faq.html#link-preview-help" target="_blank" rel="noopener" hidden>Why is this an excerpt?</a>
         <button id="import-complete" type="button" class="link-button" hidden>I’ve checked the whole article</button>
       </div>
       <div id="import-material"></div>
@@ -76,7 +107,7 @@
         <p class="form-help">The reviewer receives this excerpt with your draft. Include dates, places and qualifications. For a sports schedule, put both teams above the venue, kickoff time and TV network for each game.</p>
       </section>
       <p class="form-help" id="provider-disclosure"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
-      <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s page. You can edit the article before sending it for review.</p>
+      <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s public page. You can edit the article before sending it for review.</p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
       <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route allowance-summary">Review my draft</button>
       <a id="example-button" class="example-link" href="article-example.html" target="_blank" rel="noopener">Explore a full article review</a>
@@ -176,7 +207,8 @@
     <details class="review-options">
       <summary>How SlopCheck reads and handles your draft</summary>
       <p>SlopCheck asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
-      <p id="draft-privacy" tabindex="-1">Preview article asks this site to retrieve the public link you entered and shows the text it found. Review my draft sends the named provider your draft, the page material shown in the preview, any audience note and any reporting record you attach. The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. The provider’s own data policies apply. With your own key, the browser sends the draft directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
+      <p id="draft-privacy" tabindex="-1">Preview article shows the text the editor can retrieve from your link. The public editor reads publicly available pages. A newsroom can also connect its installation to editions its publisher permits staff to read. Review my draft sends the named provider your draft, the page material shown in the preview, any audience note and any reporting record you attach. The provider’s own data policies apply. A publisher-supplied edition can go only to an authorized reviewer on that installation.</p>
+      <p>The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. When you use your own key for a draft you supply, the browser sends it directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
       <p>The editor and the detailed report use the same <a href="quality-profile.html#dimensions">five editorial criteria</a>. You can <a href="editorial-rubric.json">inspect the exact scoring rules shipped with this edition</a>.</p>
     </details>
 

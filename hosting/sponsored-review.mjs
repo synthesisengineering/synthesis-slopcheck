@@ -1,6 +1,7 @@
 import { quotaStatement } from "./usage.mjs";
 import { articleCharacterLimit, articleInput, articleRequest, articleSize } from "../article-review.mjs";
 import { callModel, modelCatalog } from "../model-api.mjs";
+import { ImportProblem } from "../article-input/errors.mjs";
 
 export const maxCharacters = articleCharacterLimit;
 export const fundingPauseSeconds = 300;
@@ -71,10 +72,19 @@ export async function sponsoredReview(request, settings) {
     return error instanceof RangeError ? json({error:"This draft exceeds the hosted length limit."},413)
       : json({error:"Provide a draft, a listed genre and, optionally, a named independent record."},400);
   }
+  const sourceReceipt = request.headers.get("X-SlopCheck-Article-Source");
   try {
     if (settings.verify && !(await settings.verify(request))) return json({error:"Please complete the browser check."},403);
+    if (sourceReceipt !== null) {
+      if (!settings.authorizeSource) throw new ImportProblem("publisher_receipt_expired",409);
+      const current = await settings.authorizeSource(sourceReceipt,{provider:settings.provider,model:settings.model},request.signal);
+      if (current.excerpt) input.excerpt = true;
+    }
     if (!(await settings.reserve())) return json({code:"daily_allowance_exhausted",error:"Today's sponsored reviews have been used."},429);
-  } catch { return json({error:"Review admission is unavailable. Try again later."},503); }
+  } catch (error) {
+    if (error instanceof ImportProblem) return json({error:error.message,code:error.code},error.status);
+    return json({error:"Review admission is unavailable. Try again later."},503);
+  }
   // An upstream timeout can still be billable. Keep its slot. No automatic paid retry.
   const deadline = AbortSignal.timeout(settings.timeoutMs ?? 85000);
   try {
@@ -83,7 +93,7 @@ export async function sponsoredReview(request, settings) {
     const text = await generateReading(settings,job,signal);
     const reviewer = reviewerIdentity(settings);
     const result = {text, reviewer};
-    if (settings.issueSaveReceipt) {
+    if (settings.issueSaveReceipt && sourceReceipt === null) {
       // Optional private storage can be unavailable while the editorial reading succeeds.
       try { result.saveReceipt = await settings.issueSaveReceipt(input, text, reviewer); } catch { /* No receipt grants a save. */ }
     }

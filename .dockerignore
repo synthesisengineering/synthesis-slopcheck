@@ -32,6 +32,9 @@
 !article-input/*.mjs
 !hosting/schema/
 !hosting/schema/*
+!publisher-sources/
+!publisher-sources/schema/
+!publisher-sources/schema/*.json
 !evaluation/
 !evaluation/*.mjs
 !evaluation/*.js

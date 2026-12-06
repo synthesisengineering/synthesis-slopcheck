@@ -85,11 +85,15 @@ async function publisherProblem(response,type,html) {
   return new ImportProblem("unreadable");
 }
 
-export async function previewArticle(value, fetchPublic, requestSignal) {
+export async function previewArticle(value, fetchPublic, requestSignal, resolvePublisher) {
   let url = checkedUrl(value);
   const timeout = AbortSignal.timeout(14000);
   const signal = requestSignal ? AbortSignal.any([timeout,requestSignal]) : timeout;
   for (let hop = 0;hop <= 4;hop++) {
+    if (resolvePublisher) {
+      const owned = await resolvePublisher(url,signal);
+      if (owned !== null) return owned;
+    }
     let response;
     try { response = await fetchPublic(url,signal); }
     catch (error) {
@@ -115,7 +119,7 @@ export async function previewArticle(value, fetchPublic, requestSignal) {
 }
 
 export const pageHeaders = {Accept:"text/html, application/xhtml+xml", "User-Agent":"SlopCheck-Article-Preview/1.0"};
-export async function importResponse(request, fetchPublic, verify) {
+export async function importResponse(request, fetchPublic, verify, resolvePublisher) {
   const reply = (body,status=200) => Response.json(body,{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
   try {
     if (request.method !== "POST") throw new ImportProblem("invalid_link",405,"Use POST to preview an article.");
@@ -129,7 +133,7 @@ export async function importResponse(request, fetchPublic, verify) {
       try { verified = await verify(request); } catch { /* The publisher has not been contacted. */ }
       if (!verified) throw new ImportProblem("browser_check",403);
     }
-    return reply(await previewArticle(url.href,fetchPublic,request.signal));
+    return reply(await previewArticle(url.href,fetchPublic,request.signal,resolvePublisher));
   } catch (error) {
     const problem = error instanceof ImportProblem ? error : new ImportProblem("unreadable");
     return reply({error:problem.message,code:problem.code},problem.status);
