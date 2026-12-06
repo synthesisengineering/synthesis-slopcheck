@@ -18,10 +18,15 @@ test("a revision remembers the exact wording or paragraph that was moved, even w
   const multiline="the phrase.\n\nA second thought.";
   const wrapped=revisionPassages(draft,applySuggestion(draft,draft,replace,multiline),replace,multiline);
   assert.equal(wrapped.after.paragraph,2);assert.equal(wrapped.after.endParagraph,3);
-  for(const [edit,target] of [[move,1],[forward,3]]) {
+  for(const [edit,target,preceding,following] of [
+    [move,1,undefined,"First word."],
+    [forward,3,"Move this paragraph.","A final line."],
+  ]) {
     const changed=applySuggestion(draft,draft,edit), span=revisionPassages(draft,changed,edit);
     assert.equal(span.before.paragraph,edit.paragraph);assert.equal(span.after.paragraph,target);
     assert.equal(changed.slice(span.after.start,span.after.end),span.before.text);
+    assert.equal(span.after.precedingText,preceding);
+    assert.equal(span.after.followingText,following);
   }
 });
 

@@ -379,12 +379,49 @@ function revisionReporting(panel,change,reading,inspect) {
   }
 }
 
+function paragraphEdge(text, fromEnd) {
+  const sentences = typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter(undefined, {granularity:"sentence"}).segment(text)
+    : null;
+  const edge = sentences?.containing(fromEnd ? text.length - 1 : 0)?.segment.trim() || text;
+  const characters = Array.from(edge);
+  const limit = 112;
+  if (characters.length <= limit) return edge;
+  if (fromEnd) {
+    const ending = characters.slice(-limit).join("").replace(/^\S+\s+/u, "");
+    return "…" + ending;
+  }
+  const opening = characters.slice(0, limit).join("").replace(/\s+\S*$/u, "");
+  return opening + "…";
+}
+
+function paragraphMovePreview(change) {
+  const group = el("div");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", "Paragraph in its new position");
+  const position = change.after.paragraph;
+  group.append(el("p", "This passage moved from paragraph " + change.before.paragraph +
+    " to paragraph " + position + ". Its wording is unchanged."));
+
+  function addNeighbor(number, text, fromEnd) {
+    if (!text) return;
+    const row = el("p");
+    const label = (fromEnd ? "End of paragraph " : "Start of paragraph ") + number;
+    row.append(el("span", label, "edit-location"), " ", el("q", paragraphEdge(text, fromEnd)));
+    group.append(row);
+  }
+
+  addNeighbor(position - 1, change.after.precedingText, true);
+  group.append(el("blockquote", change.after.text));
+  addNeighbor(position + 1, change.after.followingText, false);
+  return group;
+}
+
 export function revisionComparison(change,conditions,earlier,reading,restore) {
   const box=el("section",null,"revision-comparison");box.setAttribute("aria-label","Your revision comparison");
   box.append(el("h3","What changed in your draft"));
   if(change.kind==="move") {
-    box.append(el("p","This passage moved from paragraph "+change.before.paragraph+" to paragraph "+change.after.paragraph+". Its wording is unchanged."),
-      el("blockquote",change.after.text));
+    box.append(paragraphMovePreview(change));
   } else {
     const pair=el("div",null,"revision-pair"),words=changedWords(change.before.text,change.after.text);
     for(const [side,label] of [["before","Earlier wording"],["after","Revised wording"]]) {
@@ -555,9 +592,10 @@ export function showArticle(container, reading, textarea, onEdit, options = {}) 
       const receipt = el("section", null, "editor-desk");
       const title = el("h3", "Your revision");
       title.tabIndex = -1;
-      receipt.append(title, el("p", edit.kind === "move" ? "The paragraph is in its new position." : "Your draft now reads:"),
-        el("blockquote", edit.kind === "move" ? edit.sourceText : wording),
-        el("p", "The earlier ratings describe the previous draft."));
+      receipt.append(title);
+      if (change?.kind === "move") receipt.append(paragraphMovePreview(change));
+      else receipt.append(el("p", "Your draft now reads:"), el("blockquote", wording));
+      receipt.append(el("p", "The earlier ratings describe the previous draft."));
       const undo = button("Undo this change", "link-button");
       undo.addEventListener("click", () => {
         if (textarea.value !== revised) {
