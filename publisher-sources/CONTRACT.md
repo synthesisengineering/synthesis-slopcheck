@@ -53,6 +53,8 @@ Include the public canonical URL. If the incoming link uses a different address,
 
 Include the publisher’s stable story ID, revision, edition, byline and publication or update timestamp when available. Use `completeness: "partial"` for a known omission and `"unknown"` when the ending cannot be confirmed. Describe missing material in `missing`. Use `coverage` for published media, tables or other components that the reader encounters. The full [response schema](schema/result.v1.json) specifies the block types and field limits.
 
+For an embedded social post, use the component kind `post`. Put the wording printed in the article in `text` and its printed credit or label in `label`. Either field can be empty. An author handle or a post address alone supplies no wording. The reporter can check the post’s current contents at the publisher.
+
 ## Recheck permission before scoring
 
 The preview includes a signed receipt that expires in one hour. The editor sends it in `X-SlopCheck-Article-Source` on the review request. The host repeats the lookup with `purpose: "review"` and a `reviewer` object naming the actual provider and model. The adapter rechecks the reader, the current edition and the publisher’s permitted uses. It receives the original URL and identity again. The reporter’s edits go only to the permitted reviewer.

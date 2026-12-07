@@ -67,7 +67,7 @@ jobs:
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright-core install webkit
           node --test header.test.mjs
-          node --test --test-name-pattern='a phone tap|file the full library story|first editor screen' guide.test.mjs
+          node --test --test-name-pattern='a phone tap|file the full library story|first editor screen|words came through from an embedded post' guide.test.mjs
       - run: python3 -m compileall -q cli scripts
 
   email-worker:
