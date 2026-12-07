@@ -64,6 +64,7 @@ jobs:
         env:
           SLOPCHECK_TEST_BROWSER: webkit
         run: |
+          npm ci --prefix ../../article-input --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright-core install webkit
           node --test header.test.mjs
