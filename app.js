@@ -50,11 +50,16 @@ async function refreshSponsor() {
       const pause = Date.parse(config.fundingPausedUntil);
       if (pause > Date.now()) fundingPausedUntil = Math.max(fundingPausedUntil,pause);
       sponsor = config;
+      return config;
+    } catch (error) {
+      if (!sponsor) throw error;
+      sponsor = {...sponsor, allowance:undefined, history:undefined};
+      return sponsor;
+    } finally {
+      availabilityRead = true;
+      sponsorRead = null;
       const savedNav = $("saved-reviews-nav");
-      savedNav.hidden = config.installation !== "self-hosted" || config.history?.enabled !== true;
-      const eligibility = $("private-draft-eligibility");
-      eligibility.hidden = savedNav.hidden || config.history.mode !== "standalone" || Boolean(articleIntake?.publisher);
-      eligibility.textContent = !savedNav.hidden && config.history.mode === "standalone" ? "You can save a private review before you have a newsroom story link. Reviews with a reporting attachment are available to read here, but cannot be saved on this installation." : "";
+      savedNav.hidden = sponsor?.installation !== "self-hosted" || sponsor.history?.enabled !== true;
       if (savedNav.hidden) savedNav.replaceChildren();
       else if (!savedNav.firstChild) {
         const saved = document.createElement("a");
@@ -64,14 +69,6 @@ async function refreshSponsor() {
       }
       updateReviewRoute();
       articleIntake?.syncInstallation();
-      return config;
-    } catch (error) {
-      if (!sponsor) throw error;
-      sponsor = {...sponsor, allowance:undefined};
-      return sponsor;
-    } finally {
-      availabilityRead = true;
-      sponsorRead = null;
       renderAllowance();
       scheduleAllowanceRead();
     }
@@ -208,6 +205,7 @@ function init() {
     el.content.scrollIntoView({block:"nearest"});
   });
   reportingIntake = setupReportingIntake(() => {
+    updateReviewAudience();
     if (activeRun || !el.resultSection.hidden) abandonReview();
   });
   articleIntake = setupArticleIntake({draft:el.content,submit:el.analyzeButton,status:setStatus,
@@ -311,7 +309,46 @@ function setupProviderSelect() {
   populateModelOptions();
 }
 
+function updateReviewAudience() {
+  const audience = $("review-audience");
+  if (!audience) return;
+  const ownKey = currentTier === "byok";
+  const publisher = Boolean(articleIntake?.publisher);
+  const privateHistory = !ownKey && !publisher && sponsor?.installation === "self-hosted" && sponsor.history?.enabled === true
+    ? sponsor.history : null;
+  const standalone = privateHistory?.mode === "standalone";
+  $("private-draft-eligibility").hidden = !standalone;
+  $("review-policies").textContent = ownKey
+    ? "Your provider sets its own rules for staff access and retention."
+    : sponsor?.provider === "the local model"
+      ? "The host controls staff access to its systems and logs."
+      : "The provider and site host set their own rules for staff access and retention.";
+  if (ownKey && !publisher) {
+    audience.textContent = "The review opens in this tab. Other visitors can’t open it here. The app keeps no server copy of your draft, reporting or review.";
+    return;
+  }
+  if (sponsor?.installation === "public") {
+    audience.textContent = "The site returns the review to this tab. Other visitors can’t open it. The app records a daily count without saving your draft, reporting or review.";
+    return;
+  }
+  if (standalone && reportingIntake?.names().length) {
+    audience.textContent = "Reviews with attached reporting stay in this tab. Other users can’t open this draft or review in the app.";
+    return;
+  }
+  if (privateHistory && (standalone || !privateHistory.mode || privateHistory.mode === "cms")) {
+    const days = privateHistory.retentionDays;
+    const duration = Number.isSafeInteger(days) && days > 0 ? ` for up to ${days} ${days === 1 ? "day" : "days"}` : "";
+    const save = `The review opens in this tab. If you choose to save, this installation keeps your draft and review${duration}. `;
+    audience.textContent = save + (standalone
+      ? "Only your signed-in account can reopen that copy here."
+      : "Only you can reopen the full review here. You choose which reporting to keep and can share one finding with a colleague who has access to the story.");
+    return;
+  }
+  audience.textContent = "The review opens in this tab. Other users can’t open it here. Submitting creates no saved copy of your draft, reporting or review in the app.";
+}
+
 function updateReviewRoute() {
+  updateReviewAudience();
   if (articleIntake?.publisher) {
     el.route.textContent = currentTier === "hosted"
       ? "Review sends this edition, your edits and any reporting you attach to " + (sponsor?.provider || "the installation reviewer") + " if the publisher permits it."
@@ -321,8 +358,8 @@ function updateReviewRoute() {
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
-    ? (sponsor ? "This review sends your draft, any audience note and any attached source to " + sponsor.provider + ". No personal API key required." : "The hosted review needs no personal API key.")
-    : `This review sends your draft, any audience note and any attached source directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
+    ? (sponsor ? "This site sends your draft, any audience note and attached reporting to " + sponsor.provider + ". No personal API key required." : "This site hasn’t yet confirmed which reviewer will receive your draft and attached reporting.")
+    : `Your browser sends your draft, any audience note and attached reporting directly to ${provider.name} with your own key.`;
 }
 
 function updateSourceControls(hasPublisher) {
@@ -334,8 +371,6 @@ function updateSourceControls(hasPublisher) {
   $("allowance-alternatives").hidden = hasPublisher;
   el.hostedStatusText.textContent = hasPublisher ? "The publisher’s permission applies to this installation’s reviewer."
     : "Your site provides the review. You can use your own provider key here if you prefer.";
-  $("private-draft-eligibility").hidden = hasPublisher || sponsor?.installation !== "self-hosted" ||
-    sponsor.history?.enabled !== true || sponsor.history.mode !== "standalone";
   updateReviewRoute();
   updateReviewButton();
 }

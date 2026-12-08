@@ -253,6 +253,79 @@ async function openSite(t, env={}, engine=chromium) {
   return {browser, url: "http://127.0.0.1:" + port};
 }
 
+test("the first editor screen explains who receives the text and who sees the review", async t => {
+  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
+  const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1280,height:900}});
+  const requests = [];
+  await page.route("**/api/review", route => {
+    requests.push(route.request().method());
+    return route.fulfill({json:{provider:"OpenAI",installation:"public",maxCharacters:48000,allowance:{limit:1000,remaining:900}}});
+  });
+  await page.goto(url);
+  const notice = page.locator("#provider-disclosure");
+  await notice.getByText(/OpenAI/).waitFor();
+  const visible = await notice.innerText();
+  assert.match(visible,/draft.*(source|reporting).*OpenAI/);
+  assert.match(visible,/this tab/i);
+  assert.match(visible,/other visitors can’t open/i);
+  assert.match(visible,/daily count/i);
+  assert.match(visible,/without saving your draft, reporting or review/i);
+  assert.match(visible,/provider and (?:site )?host/i);
+  assert.doesNotMatch(visible,/save a private review|share a finding|signed-in account/i);
+  assert.equal(await notice.evaluate(n=>!!n.closest("details:not([open])")),false);
+  assert.ok((await page.locator("#analyze-button").getAttribute("aria-describedby")).split(/\s+/).includes("provider-disclosure"));
+  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+    await notice.scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,phone ? "phone.png" : "desktop.png")});
+  }
+  await page.locator("#review-settings > summary").click();
+  await page.getByLabel("Use my own provider key").check();
+  await page.locator("#provider").selectOption("anthropic");
+  const direct = await notice.innerText();
+  assert.match(direct,/directly to Anthropic/);
+  assert.match(direct,/this tab/i);
+  assert.doesNotMatch(direct,/daily count|share a finding|can save/i);
+  assert.ok(requests.every(method=>method === "GET"));
+});
+
+test("the submission notice describes only the private history available for this review", async t => {
+  const {browser,url} = await openSite(t);
+  for (const mode of ["off","standalone","cms"]) {
+    const page = await browser.newPage();
+    const settings = {provider:"the local model",installation:"self-hosted",maxCharacters:48000,allowance:{limit:null}};
+    if (mode !== "off") settings.history = {enabled:true,retentionDays:14,...(mode === "standalone" ? {mode} : {})};
+    await page.route("**/api/review",route=>route.fulfill({json:settings}));
+    await page.goto(url);
+    const notice = page.locator("#provider-disclosure");
+    await notice.getByText(/the local model/).waitFor();
+    const visible = await notice.innerText();
+    assert.match(visible,/this tab/i);
+    assert.doesNotMatch(visible,/public site|daily count/i);
+    if (mode === "off") {
+      assert.match(visible,/other users can’t open/i);
+      assert.doesNotMatch(visible,/choose to save|share a finding/i);
+    } else {
+      assert.match(visible,/choose to save/i);
+      assert.match(visible,/14 days/i);
+      if (mode === "cms") {
+        assert.match(visible,/one finding.*colleague.*access to the story/i);
+      } else {
+        assert.match(visible,/only your signed-in account/i);
+        assert.doesNotMatch(visible,/share a finding|colleague/i);
+        await page.getByLabel("Name of the record",{exact:true}).fill("Field notes");
+        await page.getByLabel("Passage from the record",{exact:true}).fill("The last ferry departed at six.");
+        assert.match(await notice.innerText(),/reviews with attached reporting stay in this tab/i);
+        assert.doesNotMatch(await notice.innerText(),/choose to save|14 days/i);
+        await page.getByLabel("Passage from the record",{exact:true}).fill("");
+        await page.getByLabel("Name of the record",{exact:true}).fill("");
+        assert.match(await notice.innerText(),/only your signed-in account/i);
+      }
+    }
+    await page.close();
+  }
+});
+
 test("a reporter can see the real submit and worked example on the first editor screen", async t => {
   const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);

@@ -101,17 +101,22 @@
       <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s public page. You can edit the article before sending it for review.</p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
       <div class="draft-actions">
-        <button type="button" id="analyze-button" class="primary-button" aria-describedby="review-route allowance-summary">Review my draft</button>
+        <button type="button" id="analyze-button" class="primary-button" aria-describedby="provider-disclosure allowance-summary">Review my draft</button>
         <a id="example-button" class="example-link" href="article-example.html" target="_blank" rel="noopener">Explore a full article review</a>
         <a class="example-link" href="#source-name">Add reporting</a>
       </div>
-      <p class="form-help" id="provider-disclosure"><span id="review-route">The hosted review needs no personal API key.</span> <a href="#draft-privacy">How your draft is handled</a></p>
+      <p class="form-help" id="provider-disclosure">
+        <span id="review-route">Checking which service will receive your draft and attached reporting.</span><br>
+        <span id="review-audience">The review opens in this tab.</span>
+        <span id="review-policies">The provider and site host set their own rules for staff access and retention.</span>
+        <a href="#draft-privacy">How your draft is handled</a>
+      </p>
       <p id="status" class="status" role="status"></p>
       <noscript>Enable JavaScript in your browser to review a draft.</noscript>
       <section class="source-entry" aria-labelledby="source-summary">
         <h3 id="source-summary">Reporting source (optional)</h3>
+        <p id="private-draft-eligibility" class="form-help" hidden>You can save a private review before you have a newsroom story link. Adding a reporting attachment makes that review ineligible for saving.</p>
         <p class="form-help">Add a passage from a notice, interview or other record to compare its words with a claim in your article.</p>
-        <p id="private-draft-eligibility" class="form-help" hidden></p>
         <div id="reporting-records">
           <fieldset class="reporting-record">
             <legend class="visually-hidden">Reporting record 1</legend>
@@ -219,7 +224,7 @@
       <summary>How Synthesis Story Review reads and handles your draft</summary>
       <p>Synthesis Story Review asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
       <p id="draft-privacy" tabindex="-1">Preview article shows the text the editor can retrieve from your link. The public editor reads publicly available pages. A newsroom can also connect its installation to editions its publisher permits staff to read. Review my draft sends the named provider your draft, the page material shown in the preview, any audience note and any reporting record you attach. The provider’s own data policies apply. A publisher-supplied edition can go only to an authorized reviewer on that installation.</p>
-      <p>The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. When you use your own key for a draft you supply, the browser sends it directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
+      <p>When you submit to the public site, its review service passes your material to the model provider and returns the result to your tab. Other visitors cannot search for or reopen it. The public review database records a daily count. It holds no draft text, attached reporting, bylines or ratings. The model provider and the site host control staff access to their own systems and how long they keep logs. With your own provider key, your browser sends the review request directly to that provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
       <p>The editor and the detailed report use the same <a href="quality-profile.html#dimensions">five editorial criteria</a>. You can <a href="editorial-rubric.json">inspect the exact scoring rules shipped with this edition</a>.</p>
     </details>
 
