@@ -9,6 +9,7 @@ export const components = Object.freeze({
   game:["Game","Play and scoring need a separate check."],
   tool:["Toolkit","Open the tool to check its contents and how it works."],
   graphic:["Graphic","Check the visual relationships and any values revealed by interaction."],
+  post:["Embedded post","Open the original post to check its wording, attribution and any attached media."],
   interactive:["Interactive","Open the component on the published page to check how it works."]
 });
 
@@ -43,6 +44,15 @@ export const ballotLimits = "The ballot choices and vote tally did not come thro
 export const ballotNextStep = "Check the choices on the published page. If the story reports a result, cite a tally that shows the outcome.";
 export const missingTableRows = "Synthesis Story Review could not read the table rows. To check a figure, open the published table. Under Reporting source, name the table and paste the relevant row with its column headings.";
 
+export function componentGuidance(item) {
+  if (item.kind === "table" && !item.text) return missingTableRows;
+  if (item.kind === "post") {
+    const available = item.text ? "The publisher supplied this wording with the article." : "No post text came through with the article.";
+    return available + " " + components.post[1];
+  }
+  return components[item.kind][1];
+}
+
 export function ballotInvitation(words, coverage) {
   const match = ballotCommand.exec(words);
   if (!match) return undefined;
@@ -54,6 +64,7 @@ export function ballotInvitation(words, coverage) {
 }
 
 function namedReference(words, coverage) {
+  if (/\b(?:(?:this|the following) (?:embedded|bluesky) post|(?:embedded|bluesky) post (?:below|above|alongside))\b/iu.test(words)) return "post";
   if (/\b(?:sidebar\s+(?:data\s+)?(?:table|timetable)|(?:table|timetable)\s+in\s+(?:the|this|our)\s+sidebar)\b/iu.test(words)) return "table";
   const match = cue.exec(words);
   if (!match || !categoryCue.test(words)) return undefined;
@@ -93,6 +104,7 @@ export function passageScope(words, coverage, quote = words) {
   if (!related) return available.length
     ? name + ": check which item this passage refers to on the published page. " + components[kind][1]
     : name + ": the submitted words refer to material the reviewer could not inspect directly. " + components[kind][1];
+  if (kind === "post") return name + ". " + componentGuidance(related);
   const availableText = related.text ? "The preview includes text from this " + name.toLowerCase() + "." :
     related.label ? "Only its label was available." : "No readable description was available.";
   return [name + (related.label ? " · " + related.label + "." : "."),availableText,components[kind][1]].join(" ");

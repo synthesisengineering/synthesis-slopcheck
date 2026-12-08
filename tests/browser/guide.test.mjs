@@ -2226,6 +2226,43 @@ test("a reporter can read the middle departure under the right day when a timeta
   }
 });
 
+test("the reporter sees which words came through from an embedded post and can check the original", async t => {
+  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
+  const {postCredit,postFrame,postWording,quotedPost,socialPostPage} = await import("../interactive-feature.mjs");
+  const {extractArticle} = await import("../../article-input/extract.mjs");
+  const examples = [quotedPost(postWording),quotedPost(""),postFrame];
+  const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1152,height:820}});
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  let imports = 0;
+  await page.route("**/api/import",route=>{
+    const preview = extractArticle(socialPostPage(examples[imports++]),route.request().postDataJSON().url);
+    return route.fulfill({json:preview});
+  });
+  for (const [index,example] of examples.entries()) {
+    await page.goto(url);
+    await draft.fill("https://news.example.org/river/"+index);
+    await page.getByRole("button",{name:"Preview article",exact:true}).click();
+    const entry = page.locator("#import-material li").filter({hasText:"Embedded post"});
+    await entry.getByText(/Open the original post/).waitFor();
+    const words = await entry.innerText();
+    assert.match(words,/wording, attribution and any attached media/);
+    if (index < 2) assert.ok(words.includes(postCredit));
+    if (index === 0) {
+      assert.ok(words.includes(postWording));
+      assert.ok((await draft.inputValue()).includes(postWording));
+    } else {
+      assert.match(words,/No post text/);
+      assert.ok(!words.includes(postWording));
+    }
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
+    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await entry.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,
+      "post-"+(phone?"phone":"desktop")+"-"+index+".png")});
+  }
+  assert.equal(imports,examples.length);
+  await page.close();
+});
+
 test("a reader's ballot invitation stays visible from a link preview to the passage on desktop and phone", async t => {
   const {browser,url} = await openSite(t);
   const {boardVote,choiceNote,ferryInvitation,ferryPage} = await import("../interactive-feature.mjs");

@@ -11,7 +11,65 @@ import {readFile} from "node:fs/promises";
 import vm from "node:vm";
 import * as capture from "../page-capture.mjs";
 import {boardVote, choiceNote, ferryInvitation, ferryPage, ferryQuestion, sidebarEnding, sidebarIntro, sidebarPage, timetablePage} from "./interactive-feature.mjs";
-import {componentReference, passageScope} from "../article-coverage.mjs";
+import {components, componentReference, passageScope} from "../article-coverage.mjs";
+import {postCredit, postFrame, postWording, quotedPost, socialPostPage} from "./interactive-feature.mjs";
+
+test("an embedded post keeps the printed wording and attribution through the review request", () => {
+  const html = socialPostPage(quotedPost(postWording));
+  const preview = extractArticle(html,address);
+  assert.deepEqual(preview.coverage?.components.map(item=>item.kind),["post"]);
+  const [post] = preview.coverage.components;
+  assert.equal(post.text,postWording);
+  assert.equal(post.label,postCredit);
+  for (const words of [postWording, postCredit, "A separate witness saw the gatekeeper."]) {
+    assert.equal(preview.text.split(words).length,2,words);
+  }
+  const input = reviewInput({draftId:"river",draft:preview.text,coverage:preview.coverage});
+  assert.deepEqual(JSON.parse(articleRequest(input).userPrompt).publishedPage.components,[post]);
+  const reference = "The embedded post below appeared on Sunday.";
+  assert.match(passageScope(reference,preview.coverage),/original post/i);
+  assert.equal(componentReference("The post office opens below the station.",preview.coverage),undefined);
+  assert.equal(componentReference("This week the guide explains how to embed a Bluesky post.",preview.coverage),undefined);
+});
+
+test("an embedded post can have only a credit, an empty placeholder or a frame", () => {
+  for (const [markup,label] of [
+    [quotedPost(""),postCredit],
+    ['<blockquote data-bluesky-uri="at://river.example/app.bsky.feed.post/abc"><span hidden>Hidden words</span></blockquote>',""],
+    ['<blockquote class="bluesky-embed"><a href="https://bsky.app/profile/river.example/post/abc">View on Bluesky</a></blockquote>',"View on Bluesky"],
+    ['<blockquote class="bluesky-embed"><cite>River desk, Sunday edition</cite></blockquote>',"River desk, Sunday edition"],
+    [postFrame,"River desk post"]
+  ]) {
+    const preview = extractArticle(socialPostPage(markup),address);
+    assert.deepEqual(preview.coverage?.components.map(item=>item.kind),["post"]);
+    const [post] = preview.coverage.components;
+    assert.equal(post.text,"");
+    assert.equal(post.label,label);
+    if (label === postCredit) assert.ok(preview.text.includes(postCredit));
+    assert.doesNotMatch(preview.text,/Hidden words/);
+    assert.match(passageScope("The embedded post below appeared on Sunday.",preview.coverage),/no post text/i);
+  }
+});
+
+test("a post with its own frame is counted once and keeps its separately described image", () => {
+  const block = quotedPost(postWording).replace("</blockquote>",postFrame + '<img alt="The painted gate."></blockquote>');
+  const preview = extractArticle(socialPostPage(block),address);
+  assert.deepEqual(preview.coverage?.components.map(item=>item.kind),["post","image"]);
+  assert.equal(preview.coverage.components[1].text,"The painted gate.");
+  const otherFrame = socialPostPage(block.replace(postFrame,postFrame.replace("/abc","/def")));
+  assert.equal(extractArticle(otherFrame,address).coverage.components.filter(item=>item.kind === "post").length,2);
+  const unmarked = extractArticle(socialPostPage('<blockquote>One more printed quotation.</blockquote>'),address);
+  assert.equal(unmarked.coverage,undefined);
+});
+
+test("the publisher and both machine review schemas accept the component kinds shown to reporters", async () => {
+  for (const file of ["publisher-sources/schema/result.v1.json","hosting/schema/review-input.json","hosting/schema/review-result.json"]) {
+    const schema = JSON.parse(await readFile(new URL("../"+file,import.meta.url)));
+    const coverage = schema.definitions?.coverage ?? schema.properties.coverage;
+    const kinds = coverage.properties.components.items.properties.kind.enum;
+    assert.deepEqual([...kinds].sort(),Object.keys(components).sort(),file);
+  }
+});
 
 test("an editorial sidebar retains a source table between its paragraphs and excludes unrelated sidebars", () => {
   const inline = extractArticle(sidebarPage("body"),address);
