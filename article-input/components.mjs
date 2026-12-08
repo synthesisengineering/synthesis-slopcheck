@@ -28,12 +28,16 @@ function namedKind(value) {
 
 function kindOf(el) {
   const tag = el.tagName;
+  if (tag !== "IFRAME" && ((tag === "BLOCKQUOTE" && el.classList.contains("bluesky-embed")) ||
+      /^at:\/\/[^/]+\/app\.bsky\.feed\.post\/[^/?#]+$/u.test(el.getAttribute("data-bluesky-uri") || ""))) return "post";
   const marker = [el.getAttribute("data-component"),el.getAttribute("data-type"),el.getAttribute("class"),el.id]
     .filter(Boolean).join(" ").replace(/[_-]/g," ");
   if (tag === "IFRAME") {
     const src = el.getAttribute("src") || el.getAttribute("data-src") || "";
-    let host = "";
-    try { host = new URL(src,"https://example.invalid").hostname; } catch { /* A frame may have no address. */ }
+    let address;
+    try { address = new URL(src,"https://example.invalid"); } catch { /* A frame may have no address. */ }
+    const host = address?.hostname ?? "";
+    if (host === "embed.bsky.app" && /^\/embed\/[^/]+\/app\.bsky\.feed\.post\/[^/]+\/?$/u.test(address.pathname)) return "post";
     if (/(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be|vimeo\.com)$/.test(host)) return "video";
     return namedKind([marker,el.title,el.getAttribute("aria-label")].join(" ")) || "interactive";
   }
@@ -140,13 +144,34 @@ export function tableRows(table) {
   return hasContent ? lines : [];
 }
 
+function printedPost(el) {
+  const text = visibleText(el);
+  const link = el.querySelector('a[href^="https://bsky.app/profile/"]');
+  // A permalink, handle or credit may be all the publisher printed.
+  if (text && (visibleText(el.querySelector("cite,time")) === text ||
+      (link && visibleText(link) === text && (text === link.getAttribute("href") ||
+      /^@[\w.-]+$|^(?:view|read|open|see)(?: (?:the|this))?(?: post)? on bluesky[.!]?$/iu.test(text))))) {
+    return {label:text,text:""};
+  }
+  // In the standard fallback the credit follows the post's paragraphs.
+  // Leave other layouts in their original order instead of guessing a byline.
+  const body = [...el.children].filter(child=>child.tagName === "P").map(visibleText).filter(Boolean).join(" ");
+  const credit = text.startsWith(body) ? text.slice(body.length).trim() : "";
+  if (link && /^—\s*\S/u.test(credit)) return {label:credit.slice(1).trim(),text:body};
+  return {label:"",text};
+}
+
 function descriptor(el,kind,near) {
   const figure = el.closest("figure");
   const caption = visibleText(figure?.querySelector("figcaption")) || visibleText(el.querySelector("caption"));
-  const label = compact(el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("alt") ||
+  let label = compact(el.getAttribute("aria-label") || el.getAttribute("title") || el.getAttribute("alt") ||
     visibleText(el.querySelector("legend,title")) || caption || (el.tagName === "A" ? visibleText(el) : ""));
   let text;
-  if (kind === "table") {
+  if (kind === "post") {
+    const printed = el.tagName === "IFRAME" ? {label:"",text:""} : printedPost(el);
+    label = printed.label || label;
+    text = printed.text;
+  } else if (kind === "table") {
     const rows = tableRows(el);
     text = rows.length ? [caption,...rows].filter(Boolean).join("\n") : "";
   }
@@ -208,20 +233,26 @@ export function pageComponents(root) {
   if (!root) return undefined;
   const items = [];
   let total = 0, near = "";
-  function walk(el,depth) {
+  function walk(el,depth,parentPost) {
     if (depth > 220 || el.matches(excluded)) return;
     if (el.tagName === "IMG" && !el.getAttribute("alt")?.trim() && !el.closest("figure") && el.closest("a")) return;
     const kind = kindOf(el);
     if (kind) {
+      if (kind === "post" && el.tagName === "IFRAME" && parentPost) {
+        const frame = new URL(el.getAttribute("src") || el.getAttribute("data-src"),"https://example.invalid");
+        const uri = parentPost.getAttribute("data-bluesky-uri");
+        if (!uri || uri.slice("at://".length) === frame.pathname.slice("/embed/".length).replace(/\/$/u,"")) return;
+      }
       if (items.length < limits.items) items.push(descriptor(el,kind,near));
       total++;
-      return;
+      if (kind !== "post" || el.tagName === "IFRAME") return;
+      parentPost = el;
     }
     if (el.tagName === "P" || /^H[1-6]$/.test(el.tagName)) {
       const words = visibleText(el);
       if (words) near = words.slice(0,limits.near);
     }
-    for (const child of el.children) walk(child,depth+1);
+    for (const child of el.children) walk(child,depth+1,parentPost);
   }
   walk(root,0);
   return total ? {components:items,additional:total-items.length} : undefined;

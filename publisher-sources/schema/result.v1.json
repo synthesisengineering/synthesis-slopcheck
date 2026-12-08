@@ -28,7 +28,7 @@
           "type": "array", "minItems": 1, "maxItems": 32, "items": {
             "type": "object", "required": ["kind","label","near","text","clipped"], "additionalProperties": false,
             "properties": {
-              "kind": { "enum": ["video","audio","image","table","poll","quiz","game","tool","graphic","interactive"] },
+              "kind": { "enum": ["video","audio","image","table","poll","quiz","game","tool","graphic","post","interactive"] },
               "label": { "type": "string", "maxLength": 160 },
               "near": { "type": "string", "maxLength": 140 },
               "text": { "type": "string", "maxLength": 800 },

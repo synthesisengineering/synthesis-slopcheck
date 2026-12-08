@@ -64,10 +64,11 @@ jobs:
         env:
           SLOPCHECK_TEST_BROWSER: webkit
         run: |
+          npm ci --prefix ../../article-input --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
           npx --no-install playwright-core install webkit
           node --test header.test.mjs
-          node --test --test-name-pattern='a phone tap|file the full library story|first editor screen' guide.test.mjs
+          node --test --test-name-pattern='a phone tap|file the full library story|first editor screen|words came through from an embedded post' guide.test.mjs
       - run: python3 -m compileall -q cli scripts
 
   email-worker:
