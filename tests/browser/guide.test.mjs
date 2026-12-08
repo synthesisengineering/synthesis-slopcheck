@@ -154,7 +154,8 @@ test("the first read keeps uncertain facts open and never invents a strength or 
   await submit("Strong",[],true);
   assert.match(await page.locator(".review-change").innerText(), /Give the figures behind this comparison/);
   const reportingQuestion = "What did each figure measure, and over what period?";
-  assert.ok((await page.locator(".review-check").innerText()).includes(reportingQuestion));
+  assert.match(await page.locator(".review-check").innerText(),/This record schedules discussion/);
+  assert.ok((await page.locator(".more-open-claims").innerText()).includes(reportingQuestion));
   assert.equal((await page.locator(".review-change").innerText()).includes(reportingQuestion),false);
   const two = libraryTrial.reply.facts.slice(0,2).map(fact=>({...fact,kind:"unconfirmed"}));
   await submit("Developing",two,true);
@@ -987,7 +988,8 @@ test("a reporter's own complete story reaches sponsored review, with genre, reco
   await page.getByRole("button",{name:"Find paragraph 5",exact:true}).click();
   assert.ok(await page.getByRole("textbox",{name:"Your draft"}).evaluate(field => field.value.slice(field.selectionStart,field.selectionEnd).includes("made two entries")));
   await page.locator(".fact-panel > summary").click();
-  assert.equal(await page.locator(".fact-link").count(),3);
+  assert.equal(await page.locator(".fact-link").count(),4);
+  assert.ok(await page.locator(".fact-panel").getByText(/At the end of the trial the board will decide/).first().isVisible());
   await page.getByText("Compare the draft and record yourself",{exact:true}).click();
   await page.getByRole("button",{name:"Find paragraph 8 in draft",exact:true}).click();
   assert.match(await page.getByRole("textbox",{name:"Your draft"}).evaluate(field=>field.value.slice(field.selectionStart,field.selectionEnd)), /clipboard/);

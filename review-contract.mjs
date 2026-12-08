@@ -5,7 +5,7 @@ import { editorialRubric } from "./article-edits.mjs";
 
 export const schemaVersion = "1.0";
 export const rubricVersion = "whole-article-9";
-export const reviewEngineVersion = "1.10";
+export const reviewEngineVersion = "1.11";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 let artifactIdentity;
 export function sharedEditorialRubric() {
