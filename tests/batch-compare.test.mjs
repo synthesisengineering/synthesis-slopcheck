@@ -106,6 +106,9 @@ test("an interrupted hundred-pair run resumes with 200 accounted originals and z
   await writeRunFiles(run);
   assert.equal((await readFile(join(dir,"reviews.jsonl"),"utf8")).trim().split("\n").length,200);
   const ballot=embeddedStudy(await readFile(join(dir,"editor-ballot.html"),"utf8"));
+  const reverse=embeddedStudy(await readFile(join(dir,"editor-ballot-reverse.html"),"utf8"));
+  assert.equal(reverse.runId,ballot.runId);
+  assert.deepEqual(reverse.cases,[...ballot.cases].reverse().map(c=>({...c,drafts:[...c.drafts].reverse()})));
   const key=JSON.parse(await readFile(join(dir,"comparison-key.json"),"utf8"));
   assert.equal(new Set(ballot.cases.map(c=>c.id)).size,100);
   const byId=new Map(input.map(row=>[row.draftId,row]));
@@ -187,7 +190,7 @@ test("the blind editor handout excludes writer identities and compares separate 
   assert.match(html,/Reveal review/);
   const pair=study.cases[0];
   const ballots=pair.drafts.map(d=>({draft:d.label,ratings:Object.fromEntries(["reader-value","contribution","specificity","clarity","engagement"].map(id=>[id,id==="clarity"?1:4])),notes:{clarity:"An editor questions the comparison."}}));
-  const ballot={format:"slopcheck-editor-judgments/1",runId:study.runId,editor:"Desk one",cases:[{id:pair.id,drafts:ballots}]};
+  const ballot={format:"slopcheck-independent-judgments/1",order:"forward",runId:study.runId,editor:"Desk one",cases:[{id:pair.id,sealed:true,drafts:ballots}]};
   const summary=summarizeStudy(study,key,[ballot]);
   assert.equal(summary.editors[0].axes.clarity.disagree,2);
   assert.equal(summary.editors[0].axes.clarity.compared,2);
@@ -198,6 +201,30 @@ test("the blind editor handout excludes writer identities and compares separate 
   const both=summarizeStudy(study,key,[ballot,next]);
   assert.equal(both.editorAgreement[0].axes.clarity.compared,2);
   assert.equal(both.editorAgreement[0].axes.clarity.disagree,1);
+});
+
+test("independent agreement counts finished assignments and excludes practice and unfinished marks",async()=>{
+  const rows=await Promise.all(["one","two","three"].map(async caseId=>{
+    const row=demoCases()[0];
+    return {...row,caseId,draftId:caseId,status:"complete",review:await workedJudge(row)};
+  }));
+  const {study,key}=makeBlindStudy(rows,"private-seed","trial-run");
+  const [finished,inProgress]=study.cases;
+  const mark=c=>({id:c.id,sealed:c===finished,drafts:[{draft:"A",ratings:{clarity:3}}]});
+  const saved={format:"slopcheck-editor-judgments/1",runId:study.runId,editor:"Reader A",cases:[mark(finished),mark(inProgress)]};
+  assert.throws(()=>summarizeStudy(study,key,[saved]),/older|origin/i);
+  const blind={...saved,format:"slopcheck-independent-judgments/1",order:"forward"};
+  const practice={...blind,format:"slopcheck-comparison-notes/1"};
+  assert.throws(()=>summarizeStudy(study,key,[practice]),/comparison report/i);
+  assert.throws(()=>summarizeStudy(study,key,[{...blind,cases:[mark(inProgress)]}]),/finish at least one assignment/i);
+  assert.throws(()=>summarizeStudy(study,key,[{...blind,cases:[mark(finished),mark(finished)]}]),/repeated assignment/i);
+  assert.throws(()=>summarizeStudy(study,key,[blind,{...blind,editor:" reader a "}]),/distinct editor label/i);
+  const summary=summarizeStudy(study,key,[blind,{...blind,editor:"Reader B"}]);
+  assert.deepEqual(summary.editors[0].assignments,{finished:1,inProgress:1,unvisited:1});
+  assert.equal(summary.editors[0].axes.clarity.compared,1);
+  assert.equal(summary.editors[0].axes.clarity.unassessed,2);
+  assert.equal(summary.editorAgreement[0].axes.clarity.compared,1);
+  assert.deepEqual([...new Set(summary.editors[0].decisions.map(d=>d.case))],[finished.id]);
 });
 
 test("the independent ballot contains the anonymous inputs and stays byte-identical when machine answers arrive",async t=>{
@@ -331,7 +358,7 @@ test("blind exports keep point movement inside one rating band and leave human m
   }
   const {study,key}=makeBlindStudy(rows,"example","run");
   const assignment=study.cases[0],letter=key.cases[0].drafts.find(draft=>draft.variant==="B").label;
-  const marks={format:"slopcheck-editor-judgments/1",runId:"run",editor:"Test reader",cases:[{id:assignment.id,sealed:true,
+  const marks={format:"slopcheck-independent-judgments/1",order:"forward",runId:"run",editor:"Test reader",cases:[{id:assignment.id,sealed:true,
     drafts:[{draft:letter,ratings:{"reader-value":4}}]}]};
   const summary=summarizeStudy(study,key,[marks]);
   assert.equal(summary.pairs[0].axes["reader-value"].ties,1);

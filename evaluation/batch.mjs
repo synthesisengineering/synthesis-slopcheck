@@ -177,7 +177,9 @@ export async function writeRunFiles(run) {
     const jsonl=rows.map(row=>JSON.stringify({caseId:row.caseId,draftId:row.draftId,writer:row.writer,variant:row.variant,
       status:row.status==="running"?"indeterminate":row.status,error:row.error,review:row.review})).join("\n")+"\n";
     const files=[["reviews.jsonl",jsonl],["comparison-key.json",JSON.stringify(key,null,2)+"\n"],
-      ["editor-ballot.html",composeBallot(study,assets)],["blind-report.html",composeReport(study,assets)],
+      ["editor-ballot.html",composeBallot(study,assets)],
+      ["editor-ballot-reverse.html",composeBallot(study,assets,"reverse")],
+      ["blind-report.html",composeReport(study,assets)],
       ["summary.json",JSON.stringify(summarizeStudy(study,key,[]),null,2)+"\n"]];
     for(const [name,data] of files){
       const target=join(run.dir,name),tmp=target+"."+randomUUID()+".tmp";
@@ -293,7 +295,7 @@ export async function main(argv) {
     await writeRunFiles(run);
     const log=o.stream?console.error:console.log;
     log(JSON.stringify(counts));
-    log("Send independent editors only "+join(dir,"editor-ballot.html"));
+    log("Independent ballots in two reading orders: "+join(dir,"editor-ballot.html")+" and "+join(dir,"editor-ballot-reverse.html"));
     log("Coordinator comparison: "+join(dir,"blind-report.html"));
     if(counts.complete<counts.total) process.exitCode=2;
   } finally{process.off("SIGINT",stop);process.off("SIGTERM",stop);run.close();}
