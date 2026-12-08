@@ -626,6 +626,7 @@ textarea:focus {
 .editor-desk h3 { margin: 0 0 .4rem; font-size: 1.15rem; }
 .draft-score-summary { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem 1rem; padding-bottom:.65rem; }
 .draft-score-summary h3 { margin:0 auto 0 0; font:650 clamp(1.35rem,3vw,2.05rem)/1.2 var(--font-serif); letter-spacing:-.035em; }
+.score-explanation { flex-basis:100%; margin:0; font-size:.9rem; }
 .story-average { margin:0; font:600 .92rem/1.4 var(--font-sans); }
 .story-average small, .component-scores small { margin-inline-start: .4rem; font-size: .8rem; font-weight: 400; }
 .component-scores { display:flex; flex-wrap:wrap; list-style:none; gap:.05rem .85rem; margin:.3rem 0 0; padding:0; flex-basis:100%; }
