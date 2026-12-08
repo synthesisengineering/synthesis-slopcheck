@@ -119,6 +119,7 @@ export function changedReviewConditions(previous,current) {
   if (!same(reportingRecords(earlier),reportingRecords(revised))) differences.push("reporting record");
   if (earlier.genre!==revised.genre) differences.push("genre");
   if (earlier.assignment!==revised.assignment) differences.push("assignment");
+  if (earlier.question!==revised.question) differences.push("editorial question");
   if (earlier.excerpt!==revised.excerpt || !same(earlier.coverage,revised.coverage)) differences.push("review scope");
   return differences;
 }

@@ -5,7 +5,7 @@ import { editorialRubric } from "./article-edits.mjs";
 
 export const schemaVersion = "1.0";
 export const rubricVersion = "whole-article-9";
-export const reviewEngineVersion = "1.9";
+export const reviewEngineVersion = "1.10";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 let artifactIdentity;
 export function sharedEditorialRubric() {
@@ -14,7 +14,7 @@ export function sharedEditorialRubric() {
     .then(digest => Object.freeze({version:editorialRubric.version, sha256:digest}));
   return artifactIdentity;
 }
-const allowedInput = new Set(["draftId", "draft", "genre", "source", "sources", "assignment", "excerpt", "coverage"]);
+const allowedInput = new Set(["draftId", "draft", "genre", "source", "sources", "assignment", "question", "excerpt", "coverage"]);
 
 export function reviewInput(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw) ||
@@ -27,7 +27,7 @@ export function reviewInput(raw) {
     throw new TypeError("Supply a source with a name and text.");
   }
   const article = articleInput(raw);
-  if (articleSize(article) > articleCharacterLimit) throw new RangeError("The draft, assignment, page material and source exceed 48,000 UTF-16 code units.");
+  if (articleSize(article) > articleCharacterLimit) throw new RangeError("The draft, question, assignment, page material and source exceed 48,000 UTF-16 code units.");
   return { draftId: raw.draftId, ...article };
 }
 
@@ -100,6 +100,7 @@ export async function serializeReview(raw, reading, reviewer, recordedRubric) {
   ]);
   if (reading.inputHash !== inputHash) throw new Error("This reading belongs to a different draft, assignment or source.");
   return { ...meta, draftId: input.draftId, inputHash, draftHash, genre: reading.genre,
+    ...(reading.writerAnswer ? {writerAnswer:reading.writerAnswer} : {}),
     paragraphCount: reading.paragraphCount, profile, factCheck, findings, structure,
     ...(input.coverage ? {coverage:input.coverage} : {}),
     editing:{version:"1.0", mean:reading.average ?? null, suggestions:reading.plan ?? []} };

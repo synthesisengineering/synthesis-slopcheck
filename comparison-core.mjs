@@ -21,6 +21,11 @@ export function portableDraft(input, review) {
   if (input.excerpt === true) article.excerpt = true;
   if (input.coverage) article.coverage = checkedCoverage(input.coverage);
   if (input.assignment) article.assignment = input.assignment;
+  if (input.question !== undefined) {
+    if (typeof input.question !== "string" || !input.question.trim() || input.question.length > 600)
+      throw new Error("Use 1 to 600 characters for your editorial question.");
+    article.question = input.question;
+  }
   const sources = checkedReporting(input);
   if (sources.length) Object.assign(article,reportingInput(sources));
   if (!review) return {format:portableFormat,input:article,review:null};
@@ -36,6 +41,20 @@ export function portableDraft(input, review) {
         row.position !== (index < 0 ? null : index + 1)) throw new Error("A rating label and its position disagree.");
   }
   if (review.editing && review.editing.mean !== storyAverage(review.profile)) throw new Error("The story score disagrees with the five dimensions.");
+  if (article.question || review.writerAnswer) {
+    const answer = review.writerAnswer;
+    if (!article.question || answer?.question !== article.question ||
+        !["editorial","source","needs-reporting","unavailable"].includes(answer.kind) ||
+        typeof answer.text !== "string" || !answer.text.trim() || answer.text.length > 1200 ||
+        ((answer.passage || answer.kind !== "unavailable") && !passageMatches(article.draft,answer.passage,lines))) {
+      throw new Error("The editor’s answer does not match the question and draft.");
+    }
+    if (answer.kind === "source" || answer.evidence) {
+      const record = sources.find(record => record.name === answer.evidence?.name);
+      if (!record || !passageMatches(record.text,answer.evidence,paragraphs(record.text)))
+        throw new Error("The answer’s source quotation does not match the named record.");
+    }
+  }
   for (const claim of review.factCheck.claims) {
     if (!passageMatches(article.draft,claim,lines)) throw new Error("A fact-check passage does not match this draft.");
     if (claim.evidence) {

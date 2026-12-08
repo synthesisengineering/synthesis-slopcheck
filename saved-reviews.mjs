@@ -1,4 +1,4 @@
-import { factLabels, passageToKeep, reportingPriority } from "./article-view.mjs";
+import { factLabels, passageToKeep, reportingPriority, writerQuestionPanel } from "./article-view.mjs";
 import { reportingRecords } from "./reporting-sources.mjs";
 
 const endpoint = new URL("api/saved-reviews", import.meta.url);
@@ -119,7 +119,7 @@ function reportingChoice(form, copy) {
   addMode("none", "Save no reporting attachment");
   modeFields.get("none").checked = true;
   const seen = new Set();
-  for (const {evidence} of copy.facts) {
+  for (const evidence of [...copy.facts.map(note => note.evidence),copy.answerEvidence]) {
     if (!evidence?.quote) continue;
     const key = JSON.stringify([evidence.name,evidence.paragraph,evidence.quote]);
     if (seen.has(key)) continue;
@@ -389,6 +389,7 @@ function ownerView(record) {
     items.append(item);
   }
   section.append(items);
+  if (record.review.writerAnswer) section.append(writerQuestionPanel(record.review.writerAnswer));
   const original = element("details");
   original.append(element("summary", "Read the reviewed article"), element("p", record.input.draft, "saved-draft"));
   for (const source of reportingRecords(record.input)) {
