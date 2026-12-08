@@ -4,6 +4,7 @@
   const workspace=document.getElementById("workspace");
   const votes=new Map();
   const independent=study.format==="slopcheck-editor-ballot/1";
+  const formats=ballotUI.judgmentFormats;
   const levels=ballotUI.scale.map(level=>level.label);
   const node=(tag,text,cls)=>{
     const element=document.createElement(tag);
@@ -61,17 +62,24 @@
       const problem=mark&&quotationProblem(c,mark);
       if(problem){chooser.value=c.id;draw();status.textContent=problem;return;}
     }
-    download("editor-judgments.json",{format:"slopcheck-editor-judgments/1",runId:study.runId,
-      editor:editor.value.trim(),cases:[...votes.values()]});
-    status.textContent="Downloaded your judgments. Return this file to the person running the comparison.";
+    download(independent?"editor-judgments.json":"comparison-notes.json",{format:independent?formats.independent:formats.comparison,runId:study.runId,
+      ...(independent?{order:study.order}:{}),editor:editor.value.trim(),cases:[...votes.values()]});
+    const finished=[...votes.values()].filter(c=>c.sealed).length;
+    status.textContent=independent
+      ? "Saved your work. Finished assignments: "+finished+" of "+study.cases.length+". The coordinator counts only finished assignments."
+      : "Saved your comparison notes for the debrief.";
   }));
   const resume=node("input");resume.type="file";resume.accept="application/json,.json";
   resume.addEventListener("change",async()=>{
     try{
       const file=resume.files[0];if(!file)return;
       const b=JSON.parse(await file.text());
-      if(b.format!=="slopcheck-editor-judgments/1"||b.runId!==study.runId||typeof b.editor!=="string"||!Array.isArray(b.cases))
+      if(!b || !Object.values(formats).includes(b.format)||b.runId!==study.runId||typeof b.editor!=="string"||!Array.isArray(b.cases))
         throw new Error("Choose judgments from this run.");
+      if(independent && b.format!==formats.independent)
+        throw new Error("This ballot can resume only work saved in the current independent editor ballot. Older files and comparison notes can be read in the comparison report.");
+      if(independent && b.order!==study.order)
+        throw new Error("Use the original ballot from your coordinator to resume in the same reading order.");
       const restored=new Map();
       for(const saved of b.cases){
         const c=study.cases.find(x=>x.id===saved.id);

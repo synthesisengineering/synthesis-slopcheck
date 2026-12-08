@@ -61,6 +61,10 @@ In a newsroom pilot, editors can also use approved staff originals and assisted 
 
 ## From a reporter’s note to a regression test
 
+For a desk-led first-use trial, download the [observer worksheet](../evaluation/first-use-trial.html) and open it in a browser. The reporter starts with the editor link and a cleared story. The observer starts timing when results appear and stops when the reporter explains a change, a deliberate keep or a claim to check. Record whether the reporter needed help. If the review never opens, record that outcome too. The worksheet runs offline and saves one observation at a time.
+
+At the end of the trial, report how many sessions were attempted, how many reached a review, and how many produced a decision unaided or with help. Give timing only for observed decisions with a recorded time and include that count. Keep the desk notes private. A reporter who wishes to contribute can clear a separately written example. Return the test result or editorial explanation to them through the desk.
+
 A reporter can choose **Give feedback on this reading** below the result, write down one editorial choice and copy the note. The reporter can keep it private, give it to a desk editor, or share a public example through the issue tracker. The editor starts this note with empty text fields. It never attaches the draft, the reporting record, the reviewer’s response or the writer’s identity.
 
 When a maintainer receives a volunteered example:

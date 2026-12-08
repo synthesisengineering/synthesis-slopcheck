@@ -12,7 +12,7 @@ import {libraryStory} from "../../library-reading.mjs";
 import {makeBlindStudy} from "../../evaluation/study.mjs";
 import {main as batchMain,openRun,runBatch,writeRunFiles} from "../../evaluation/batch.mjs";
 import {reviewMetadata} from "../../review-contract.mjs";
-import {renderReport} from "../../evaluation/report.mjs";
+import {composeBallot,loadReportAssets,renderReport} from "../../evaluation/report.mjs";
 
 let server,browser,url;
 before(async()=>{
@@ -134,9 +134,18 @@ test("a blinded editor records an exact passage and independent rating before re
   await page.getByRole("button",{name:"Download my judgments"}).click();
   const saved=await download,output=join(d,"editor.json");await saved.saveAs(output);
   const ballot=JSON.parse(await readFile(output,"utf8"));
+  assert.equal(ballot.format,"slopcheck-comparison-notes/1");
   assert.equal(ballot.cases[0].drafts[0].quotes.clarity,excerpt);
   assert.equal(ballot.cases[0].drafts[0].ratings.clarity,3);
   assert.equal(ballot.cases[0].sealed,true);
+  const independent=join(d,"ballot.html");
+  await writeFile(independent,composeBallot(study,await loadReportAssets()));
+  await page.goto(pathToFileURL(independent).href);
+  await page.getByLabel("Your editor label").fill("Keep my current reading");
+  await page.getByLabel("Resume from a judgment file").setInputFiles(output);
+  await page.getByText(/can resume only work saved in the current independent/).waitFor();
+  assert.equal(await page.getByLabel("Your editor label").inputValue(),"Keep my current reading");
+  assert.equal(await page.getByRole("button",{name:"Finish this assignment"}).isEnabled(),true);
   assert.deepEqual(outside,[]);
 });
 
@@ -201,7 +210,8 @@ test("two synthetic independent editor ballots download offline and join the coo
     try {
       context.on("request",r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
       const page=await context.newPage();
-      await page.goto(pathToFileURL(join(dir,"editor-ballot.html")).href);
+      const ballotName=i===0?"editor-ballot.html":"editor-ballot-reverse.html";
+      await page.goto(pathToFileURL(join(dir,ballotName)).href);
       await page.getByRole("heading",{name:"Independent editor ballot"}).waitFor();
       assert.equal(await page.getByText("Read the reporting record",{exact:true}).locator("..").getAttribute("open"),"");
       assert.equal(await page.getByRole("button",{name:/reveal/i}).count(),0);
@@ -240,16 +250,23 @@ test("two synthetic independent editor ballots download offline and join the coo
       const filename=join(dir,"synthetic-editor-"+(i+1)+".json");
       await (await download).saveAs(filename);
       const ballot=JSON.parse(await readFile(filename,"utf8"));
-      assert.equal(ballot.format,"slopcheck-editor-judgments/1");
+      assert.equal(ballot.format,"slopcheck-independent-judgments/1");
+      assert.equal(ballot.order,i===0?"forward":"reverse");
       assert.equal(ballot.editor,editor);
       assert.equal(ballot.cases[0].sealed,true);
-      assert.equal(ballot.cases[0].drafts[0].sourceQuote,record);
+      assert.equal(ballot.cases[0].drafts.find(d=>d.draft==="A").sourceQuote,record);
+      await page.reload();
+      await page.getByLabel("Resume from a judgment file").setInputFiles(filename);
+      await page.getByText("Restored your saved marks.").waitFor();
+      assert.equal(await page.getByLabel("Your editor label").inputValue(),editor);
+      assert.equal(await page.getByRole("button",{name:"Finish this assignment"}).count(),0);
       files.push(filename);
     } finally {await context.close();}
   }
   assert.deepEqual(requests,[]);
   await batchMain(["summarize","--out",dir,"--judgments",files[0],"--judgments",files[1]]);
   const summary=JSON.parse(await readFile(join(dir,"editor-summary.json"),"utf8"));
+  assert.deepEqual(summary.editors.map(editor=>editor.order),["forward","reverse"]);
   assert.equal(summary.cases,1);assert.equal(summary.drafts,2);assert.equal(summary.editors.length,2);
   const agreement=summary.editorAgreement[0];
   assert.deepEqual(agreement.editors,["Synthetic editor one (test)","Synthetic editor two (test)"]);
@@ -259,4 +276,54 @@ test("two synthetic independent editor ballots download offline and join the coo
   const joined=summary.editors[0].decisions.find(d=>d.draft==="A"&&d.axis==="clarity");
   assert.equal(joined.editorQuote,quote);assert.equal(joined.human,2);
   assert.ok(Number.isInteger(joined.modelPoints));assert.ok(joined.reviewerQuote.length>0);
+});
+
+test("a desk observer can record an unaided decision or failed visit and release only a cleared example offline",async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"story-review-first-use-"));
+  t.after(()=>rm(dir,{recursive:true,force:true}));
+  const worksheet=new URL("../../evaluation/first-use-trial.html",import.meta.url).href;
+  for(const width of [1280,390]){
+    const context=await browser.newContext({viewport:{width,height:844},offline:true,acceptDownloads:true});
+    try {
+      const page=await context.newPage(),requests=[];
+      page.on("request",r=>{if(/^https?:/.test(r.url()))requests.push(r.url());});
+      await page.goto(worksheet);
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await page.getByLabel("Session label").fill("Private desk observation");
+      const outcome=page.getByLabel("Could they explain");
+      const time=page.getByLabel("Seconds to the first decision");
+      await page.getByRole("button",{name:"Start timer when review appears"}).click();
+      await outcome.selectOption("alone");
+      assert.ok(Number.isInteger(await time.evaluate(el=>el.valueAsNumber)));
+      await time.fill("32");
+      await page.getByLabel("Taps or clicks to reach").fill("0");
+      await page.getByLabel("What did they decide, and why?").fill("Keep the concrete closing image.");
+      async function exported(button){
+        const pending=page.waitForEvent("download");
+        await button.click();
+        const download=await pending,path=join(dir,download.suggestedFilename());
+        await download.saveAs(path);
+        return readFile(path,"utf8");
+      }
+      const save=page.getByRole("button",{name:"Download desk observation"});
+      const desk=await exported(save);
+      assert.match(desk,/Yes, unaided[\s\S]*32 seconds/);
+      assert.match(desk,/Taps or clicks to the passage\n0\n/);
+      await outcome.selectOption("no-review");
+      assert.equal(await time.inputValue(),"");
+      assert.match(await exported(save),/They could not reach a review[\s\S]*No decision observed/);
+      const suggestion=page.getByLabel("Example and what");
+      const permission=page.getByLabel("Has the reporter cleared");
+      const share=page.getByRole("button",{name:"Download cleared suggestion"});
+      await suggestion.fill("Use entries when a gate can count a visitor twice.");
+      assert.equal(await share.isEnabled(),false);
+      await permission.selectOption("yes");
+      await suggestion.fill("Ask whether a counter recorded entries or individual visitors.");
+      assert.equal(await share.isEnabled(),false);
+      await permission.selectOption("yes");
+      assert.equal((await exported(share)).trim(),await suggestion.inputValue());
+      assert.ok(!(await exported(save)).includes(await suggestion.inputValue()));
+      assert.deepEqual(requests,[]);
+    } finally {await context.close();}
+  }
 });
