@@ -934,6 +934,52 @@ test("a reporter's own complete story reaches sponsored review, with genre, reco
   assert.match(await page.getByRole("textbox",{name:"Your draft"}).evaluate(field=>field.value.slice(field.selectionStart,field.selectionEnd)), /clipboard/);
 });
 
+test("fresh reviews explain word ratings and missing points beside the story score", async t => {
+  const {browser, url} = await openSite(t);
+  const complete = libraryTrial.reply.profile;
+  const cases = [
+    {profile: complete, mean: "78.8/100", dots: 5},
+    {profile: libraryStory.reply.profile, explanation: /word ratings.*fourth of five.*average/s, dots: 5},
+    {profile: complete.map(row => row.id === "clarity" ? {...row, points: 99} : row),
+      explanation: /4 of 5 dimensions.*100.*average/s, dots: 4},
+    {profile: complete.map(row => ({...row, rating: "Insufficient evidence", points: null})),
+      explanation: /couldn’t rate any of the five dimensions.*average/s, dots: 0},
+  ];
+  for (const item of cases) {
+    const page = await browser.newPage({viewport: {width: 390, height: 844}});
+    try {
+      await page.route("**/api/review", route => {
+        if (route.request().method() !== "POST") return route.continue();
+        assert.deepEqual(route.request().postDataJSON(), {draft: libraryStory.input.draft, genre: "Report", source: null});
+        return route.fulfill({json: {text: JSON.stringify({...libraryTrial.reply, profile: item.profile})}});
+      });
+      await page.goto(url);
+      await page.getByRole("textbox", {name: "Your draft", exact: true}).fill(libraryStory.input.draft);
+      await page.getByLabel("Article type").selectOption("Report");
+      await page.getByRole("button", {name: "Review my draft", exact: true}).click();
+      const desk = page.locator(".draft-score-summary");
+      await desk.waitFor();
+      if (item.mean) {
+        assert.match(await desk.locator(".story-average").innerText(), /78\.8\/100/);
+      } else {
+        assert.equal(await desk.locator(".story-average").count(), 0);
+        assert.match(await desk.innerText(), item.explanation);
+      }
+      assert.equal(await page.locator(".radar-dot").count(), item.dots);
+      const clarity = page.locator(".quality-row[data-axis=clarity]");
+      await clarity.click();
+      assert.equal(await page.locator(".quality-evidence mark").innerText(),
+        libraryStory.reply.profile.find(row => row.id === "clarity").quote);
+      if (item.dots === 4) {
+        assert.equal(await clarity.locator(".quality-word").innerText(), "Developing (2/5)");
+        assert.equal(await page.locator(".radar-dot[data-axis=clarity]").count(), 0);
+      }
+    } finally {
+      await page.close();
+    }
+  }
+});
+
 test("a word-rated review opens the editorial passages and keeps its five-axis chart readable on narrow screens", async t => {
   const {browser, url} = await openSite(t);
   for (const viewport of [{width:621,height:854}, {width:390,height:844}, {width:1280,height:720}, {width:320,height:740}, {width:320,height:568}]) {
