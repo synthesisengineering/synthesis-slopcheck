@@ -81,7 +81,10 @@ test("a comparison hands one draft to the normal editor and receives its new rev
     assert.equal(input.draft,libraryStory.input.draft);
     assert.equal(input.source.text,libraryStory.input.source.text);
     assert.equal(input.assignment,"Local residents deciding whether to visit after six.");
-    return route.fulfill({json:{text:JSON.stringify(libraryStory.reply)}});
+    assert.equal(input.question,"Does my lead say what the gate counted?");
+    const writerAnswer = {kind:"needs-reporting",text:"The lead counts people. The gate counted entries.",
+      passage:{paragraph:2,quote:"brought twice as many people"}};
+    return route.fulfill({json:{text:JSON.stringify({...libraryStory.reply,writerAnswer})}});
   });
   await page.goto(url+"/compare.html#library");
   await page.getByRole("heading",{name:"What the two reviews found"}).waitFor();
@@ -96,11 +99,15 @@ test("a comparison hands one draft to the normal editor and receives its new rev
   const audience=popup.getByLabel("Audience and publication (optional)");
   assert.ok((await audience.inputValue()).length > 0);
   await audience.fill("Local residents deciding whether to visit after six.");
+  await popup.getByLabel("Your question for the reviewer (optional)").fill("Does my lead say what the gate counted?");
   assert.ok(!popup.url().includes("key")&&!popup.url().includes("entries"));
   assert.equal(requests,0);
   await popup.getByRole("button",{name:"Review my draft",exact:true}).click();
   await popup.getByRole("button",{name:"Compare a revision",exact:true}).click();
-  await page.getByText(/reviews may differ in reviewer, assignment, reporting source, page material/).waitFor();
+  await page.getByText(/Differences to take into account include .*assignment, editorial question/).waitFor();
+  await page.getByRole("heading",{name:"Your question across drafts"}).waitFor();
+  assert.ok(await page.getByText("The lead counts people. The gate counted entries.",{exact:true}).isVisible());
+  assert.ok(await page.getByText("No question was asked about this draft.",{exact:true}).isVisible());
   assert.equal(requests,1);
 });
 

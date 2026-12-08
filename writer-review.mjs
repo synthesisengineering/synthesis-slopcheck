@@ -142,7 +142,7 @@ function attributionEvidence(note, citation, lines, name) {
   if (candidates.length === 1) return candidates[0];
 }
 
-function citationRecord(records, citation) {
+export function citationRecord(records, citation) {
   if (!citation) return;
   return citation.name == null && records.length === 1 ? records[0] : records.find(record => record.name === citation.name);
 }
@@ -426,6 +426,57 @@ function promisesOnlyConsideration(claim, evidence) {
   return promisesConsideration.test(cited) && !specifiesDecision.test(cited);
 }
 
+// Compare an omitted promise only when the notice names the same actor and
+// timing and describes the same proposal. Keep amounts, negation and place
+// names in the comparison so two similar agenda items stay distinct.
+function decisionSubject(sentence, verb) {
+  const match = verb.exec(sentence);
+  if (!match || /[?]|\b(?:if|unless|might|could|hypothetically)\b/iu.test(sentence)) return null;
+  const words = part => part.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+  const actorAndTiming = words(sentence.slice(0,match.index)).join(" ");
+  const topic = words(sentence.slice(match.index + match[0].length)).join(" ")
+    .replace(/^whether to /u,"").replace(/\bpay for\b/gu,"fund").replace(/\bevery\b/gu,"each");
+  if (!actorAndTiming || /^(?:it|they|he|she|we|i)$/u.test(actorAndTiming) || !topic.includes(" ")) return null;
+  return JSON.stringify([actorAndTiming,topic]);
+}
+
+export function uncheckedDecisionPromises(lines, findings, records) {
+  const claims = [];
+  for (const line of lines) {
+    if (!promisesDecision.test(line.text)) continue;
+    for (const {segment,index} of sentences(line.text)) {
+      const quote = segment.trim();
+      const subject = decisionSubject(quote,promisesDecision);
+      if (!subject) continue;
+      const start = line.start + index + segment.indexOf(quote);
+      const passage = {quote,start,end:start + quote.length};
+      if (!findings.some(note => overlaps(note,passage))) claims.push({passage,subject});
+    }
+  }
+  if (!claims.length) return [];
+  const scheduled = new Set(), discussions = new Map();
+  for (const record of records) {
+    const sourceLines = paragraphs(record.text);
+    for (const citation of recordSentences(sourceLines,record.name)) {
+      const decided = decisionSubject(citation.quote,promisesDecision);
+      if (decided) scheduled.add(decided);
+      const discussed = decisionSubject(citation.quote,promisesConsideration);
+      if (discussed && !specifiesDecision.test(citation.quote) && locate(sourceLines,citation)) {
+        // A second candidate needs a reader to decide which record applies.
+        discussions.set(discussed,discussions.has(discussed) ? null : citation);
+      }
+    }
+  }
+  const open = [];
+  for (const {passage,subject} of claims) {
+    const evidence = discussions.get(subject);
+    if (!evidence || scheduled.has(subject)) continue;
+    open.push({...factualQuestion(passage,true),kind:"unconfirmed",title:recordTitles.unconfirmed,evidence,
+      reason:"This record schedules discussion. Which record establishes when a decision will be made?"});
+  }
+  return open;
+}
+
 // Keep exact draft offsets when separate claims need independent decisions.
 function separateClaims(passage, evidence) {
   const parts = [];
@@ -690,6 +741,7 @@ export function editorialRecord(reading) {
       : "Compared only with the named reporting record. The editor decides whether it applies.",
     factCheckIncomplete: reading.factCheckIncomplete,
     sourceName: reading.sourceName, takeaway: reading.takeaway, omitted: reading.omitted,
+    ...(reading.writerAnswer ? {writerAnswer:reading.writerAnswer} : {}),
     ...(reading.coverage ? {coverage:reading.coverage} : {}),
     unmatchedEvidence: reading.unmatchedEvidence, reportedMiss: reading.reportedMiss || "",
     keptWording: reading.profile?.filter(row => row.kept).map(row => ({

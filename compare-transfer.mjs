@@ -31,6 +31,7 @@ async function normalize(input,reading,reviewer) {
   if(input.source)raw.source=input.source;
   if(input.sources)raw.sources=input.sources;
   if(input.assignment)raw.assignment=input.assignment;
+  if(input.question)raw.question=input.question;
   const identity=reviewer?.model&&reviewer?.provider?reviewer:{provider:"unknown",model:"Reviewer not recorded",settings:{}};
   const review=reading.schemaVersion?reading:await serializeReview(raw,reading,identity);
   return checkedPacket(portableDraft(raw,review));

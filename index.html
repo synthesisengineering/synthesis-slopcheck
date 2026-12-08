@@ -98,6 +98,10 @@
           <option>Essay</option><option>Fiction or satire</option><option>Other</option>
         </select></label>
       </div>
+      <div id="question-entry" class="assignment-entry" hidden>
+        <label for="writer-question">Your question for the reviewer (optional)</label>
+        <input id="writer-question" type="text" maxlength="600" placeholder="Does my lead promise more than my reporting shows?">
+      </div>
       <p class="form-help" id="link-explanation" hidden>Preview fetches the publisher’s public page. You can edit the article before sending it for review.</p>
       <div id="turnstile-widget" data-sitekey="0x4AAAAAADT4O5nhrIrbm28X"></div>
       <div class="draft-actions">
@@ -126,8 +130,8 @@
       </section>
       <div class="assignment-entry">
         <label for="reader-assignment">Audience and publication (optional)</label>
-        <textarea id="reader-assignment" rows="2" maxlength="4000" aria-describedby="reader-help" placeholder="What would you like a second eye on?"></textarea>
-        <p class="form-help" id="reader-help">Tell the reviewer who will read this, or name a question about the draft.</p>
+        <textarea id="reader-assignment" rows="2" maxlength="4000" aria-describedby="reader-help" placeholder="For example, residents who have never attended a school board meeting."></textarea>
+        <p class="form-help" id="reader-help">Tell the reviewer who will read this and what they already know.</p>
       </div>
       <a class="example-link" href="faq.html#whole-article" target="_blank" rel="noopener">Reviewing a long article?</a>
     </section>
@@ -218,7 +222,7 @@
     <details class="review-options">
       <summary>How Synthesis Story Review reads and handles your draft</summary>
       <p>Synthesis Story Review asks how well your draft serves the people you want to reach. Five ratings point to passages you can revise or keep. <a href="quality-profile.html#dimensions">See what each quality measures</a>. Open <strong>Fact check</strong> to compare individual claims with a reporting record you supply.</p>
-      <p id="draft-privacy" tabindex="-1">Preview article shows the text the editor can retrieve from your link. The public editor reads publicly available pages. A newsroom can also connect its installation to editions its publisher permits staff to read. Review my draft sends the named provider your draft, the page material shown in the preview, any audience note and any reporting record you attach. The provider’s own data policies apply. A publisher-supplied edition can go only to an authorized reviewer on that installation.</p>
+      <p id="draft-privacy" tabindex="-1">Preview article shows the text the editor can retrieve from your link. The public editor reads publicly available pages. A newsroom can also connect its installation to editions its publisher permits staff to read. Review my draft sends the named provider your draft, the page material shown in the preview, your question, audience note and any reporting record you attach. The provider’s own data policies apply. A publisher-supplied edition can go only to an authorized reviewer on that installation.</p>
       <p>The public site records a daily count of sponsored reviews. The count includes no draft text, bylines or ratings. When you use your own key for a draft you supply, the browser sends it directly to the provider. The <a href="tutorial.html#practice">saved practice review</a> runs entirely in your browser.</p>
       <p>The editor and the detailed report use the same <a href="quality-profile.html#dimensions">five editorial criteria</a>. You can <a href="editorial-rubric.json">inspect the exact scoring rules shipped with this edition</a>.</p>
     </details>
