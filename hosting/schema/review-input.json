@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Synthesis Story Review article review request",
-  "description": "Keep generator identity outside the assignment and draft. Draft, source, assignment and page material together are limited to 48,000 UTF-16 code units.",
+  "description": "Keep generator identity outside the question, assignment and draft. Draft, question, source, assignment and page material together are limited to 48,000 UTF-16 code units.",
   "type": "object",
   "properties": {
     "coverage": {
@@ -38,6 +38,7 @@
                   "game",
                   "tool",
                   "graphic",
+                  "post",
                   "interactive"
                 ]
               },
@@ -93,6 +94,10 @@
     "excerpt": {
       "type": "boolean",
       "description": "True when only a selection of a larger work was submitted. Ratings apply to the supplied text."
+    },
+    "question": {
+      "description": "One optional editorial question for the reviewer about this draft.",
+      "type": "string", "minLength": 1, "maxLength": 600, "pattern": "\\S"
     },
     "assignment": {
       "type": [

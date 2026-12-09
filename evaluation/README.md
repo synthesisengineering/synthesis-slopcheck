@@ -22,10 +22,14 @@ To compare your own revisions in the browser, open the [comparison screen](https
 
 ## Give independent editors the ballot
 
+If you want to learn how a reporter uses the editor on their own story, the [first-use worksheet](first-use-trial.html) takes you through that session. The ballot below answers a different question: how independent editors judge the writing in anonymous drafts.
+
 1. Prepare the material each editor should read. Remove identifying bylines, model signatures and answer hints from the assignment, draft and reporting text before starting the run. Preserve the facts and qualifications needed to judge the writing. The ballot copies the text you supplied. The original source filename, generator names and private case and draft IDs are omitted.
-2. Give each editor only `editor-ballot.html` from the run directory and a distinct neutral editor label. This self-contained file includes the assignment, rubric, anonymous drafts and available reporting. It opens offline. The coordinator keeps the directory, its comparison key and `blind-report.html`; that report includes the model's answers even before anyone clicks Reveal.
+2. Give each editor a distinct neutral label and **one** offline ballot from the run directory. Alternate `editor-ballot.html` and `editor-ballot-reverse.html` so the same article does not always come first. The second file reverses both the assignments and the drafts within each assignment. Both contain the same reporting, rubric and anonymous draft letters. Keep the directory, its comparison key and `blind-report.html` with the coordinator. That report includes the model's answers even before anyone clicks Reveal.
 3. In the ballot, read Draft A and Draft B. Under **Your passage judgments**, choose a rating and quote the exact words behind it. Use **Source fidelity** to record a factual concern and the words in the reporting that bear on it. Leave a dimension unassessed when you cannot judge it. **Finish this assignment** locks its marks. **Download my judgments** saves the editor's JSON file, which they can return to the coordinator or use to resume a partial reading. Closing the page discards edits that have never been downloaded.
-4. Collect one downloaded file per editor. Use the [coordinator's summary command](#results-for-software-and-editors) to join the independent readings to the model results. Draft letters stay the same for every editor judging the same run. The summary counts an agreement or disagreement only when both readers rated the same draft and dimension.
+4. Collect one download per editor from the independent ballot. Use the [coordinator's summary command](#results-for-software-and-editors) to join finished assignments to the model results. An editor can return two finished assignments and resume a third. The summary reports how many assignments were finished, in progress or unvisited. An unfinished rating contributes no vote. Agreement requires two ratings of the same draft and dimension.
+
+The comparison report saves separate debrief notes. An older download can be opened in the comparison report, but its file format did not record which page produced it. For an independent reading, generate the current ballot with the run’s `report` command and give it to a reader who has yet to see the machine judgments. Keep the comparison key and completed model report with the coordinator.
 
 For a run you already have, regenerate both HTML files with `node evaluation/batch.mjs report --out RUN`, using its original directory in place of `RUN`. This reads the saved run and makes no model calls.
 
@@ -64,7 +68,7 @@ For your own dataset, put one object on each line of a UTF-8 JSONL file.
 {"caseId":"library-hours","draftId":"brief7-modelA-v1","variant":"A-v1","writer":{"provider":"research-lab","model":"writer-1"},"genre":"Report","assignment":"Explain what the gate counted.","draft":"The counter recorded 24 entries. A visitor who came back counted twice.","source":{"name":"Door log","text":"Between five and eight, the gate registered 24 inward entries, including repeat entries."}}
 ```
 
-Each `draftId` must be unique. Share a `caseId` across versions written from the same assignment, genre and source. Supply `variant` to group repeated model versions across many cases, including two revisions from the same writer. The optional `writer` describes the generator. The service supplies the reviewing provider, model, settings, rubric, input hash and configuration fingerprint. Only the assignment, genre, article and optional source reach the reviewing prompt. Remove model signatures from the prose and source files yourself before a blind study. Do not alter the editorial content.
+Each `draftId` must be unique. Share a `caseId` across versions written from the same assignment, genre and source. If the manifest includes an editorial `question`, ask the same question of every version in that case. Supply `variant` to group repeated model versions across many cases, including two revisions from the same writer. The optional `writer` describes the generator. The service supplies the reviewing provider, model, settings, rubric, input hash and configuration fingerprint. Only the assignment, genre, article and optional source reach the reviewing prompt. Remove model signatures from the prose and source files yourself before a blind study. Do not alter the editorial content.
 
 ## Budgets, interruptions and restart
 
@@ -81,7 +85,7 @@ Each `draftId` must be unique. Share a `caseId` across versions written from the
 | File in the private run directory | Use |
 | --- | --- |
 | `reviews.jsonl` | Machine results keyed to the input draft and case. Each completed review includes all five ratings, UTF-16 passage offsets, advice, reviewer identity, and separate factual claims with their source excerpts and status. |
-| `editor-ballot.html` | Give this file to independent editors. It includes the drafts, assignment, available reporting and empty judgment fields. Draft letters are randomized within each case and stable across restarts. |
+| `editor-ballot.html`, `editor-ballot-reverse.html` | Give one to each independent editor. Both contain the anonymous drafts, assignment, available reporting and empty judgment fields. Draft letters stay stable in both reading orders and across restarts. |
 | `blind-report.html` | Coordinator's comparison for a demonstration or debrief. It contains the same drafts and their machine scores, passage findings and source checks. |
 | `comparison-key.json` | Private mapping for the evaluation owner. Keep this away from editors until independent judging is over. |
 | `summary.json` | Per-variant pair counts for each quality. `axes` compares word ratings. `pointAxes` compares the actual points and reports how many paired drafts had them. Two Strong readings can have different points. Source-check statuses and claims have separate counts. |

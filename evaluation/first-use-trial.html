@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+  <title>First-use worksheet | Synthesis Story Review</title>
+  <style>
+    :root { color-scheme: light; font: 100%/1.5 system-ui, sans-serif; color: #20332d; background: #faf9f5; }
+    * { box-sizing: border-box; }
+    body { max-width: 45rem; padding: 1.5rem clamp(1rem, 4vw, 3rem) 3rem; margin: auto; }
+    h1, h2 { font-family: Georgia, serif; line-height: 1.15; }
+    h1 { font-size: clamp(2rem, 5vw, 3rem); margin: .6rem 0; }
+    h2 { margin: 1.8rem 0 .6rem; }
+    label { display: block; margin: 1rem 0 .25rem; font-weight: 650; }
+    input, select, textarea, button { font: inherit; max-width: 100%; }
+    input, select, textarea { display: block; width: 100%; padding: .55rem; border: 1px solid #758078; border-radius: .25rem; background: white; color: inherit; }
+    textarea { resize: vertical; }
+    button { padding: .55rem .9rem; margin: .5rem .4rem .25rem 0; border: 1px solid #375e49; border-radius: .25rem; color: #254832; background: white; cursor: pointer; }
+    button.primary { background: #285238; color: white; }
+    :focus-visible { outline: 3px solid #1959a0; outline-offset: 3px; }
+    button:disabled { color: #626762; background: #eee; cursor: default; }
+    .help { margin: .3rem 0 .7rem; font-size: .94rem; }
+    #elapsed { max-width: 8rem; }
+    [role="status"] { min-height: 1.5em; }
+    @media print { button, [role="status"], .screen { display: none; } body { padding: 0; } label { break-after: avoid; } }
+  </style>
+</head>
+<body><main>
+  <header>
+    <p>Synthesis Story Review</p>
+    <h1>Watch a reporter try a first review</h1>
+    <p>Keep this worksheet on the observer’s screen. Give the reporter the editor link and ask them to review a story they know. Choose an article and reporting they have permission to submit at that address.</p>
+    <p>Ask, “What would you do with this story after reading the review?” Let them find their own starting point. If they ask for help, give it and note where they needed it. A decision to keep a passage counts.</p>
+  </header>
+  <section aria-labelledby="observe">
+    <h2 id="observe">The first useful decision</h2>
+    <label for="session">Session label</label>
+    <input id="session" placeholder="For example, Trial 2" autocomplete="off">
+    <label for="device">How did they use the editor?</label>
+    <select id="device"><option value="">Unrecorded</option><option>Desktop or laptop</option><option>Phone</option><option>Tablet</option><option>Another setup</option></select>
+    <label for="outcome">Could they explain one change, keep or reporting question?</label>
+    <select id="outcome"><option value="">Unrecorded</option><option value="alone">Yes, unaided</option><option value="helped">Yes, after help</option><option value="none">The review opened, but they reached no decision</option><option value="no-review">They could not reach a review</option></select>
+    <p class="help" id="timing-help">If you time the session, start when the review appears. Choose an outcome above when the reporter explains a decision. You can also enter seconds you timed yourself.</p>
+    <button type="button" id="start" aria-describedby="timing-help">Start timer when review appears</button>
+    <label for="elapsed">Seconds to the first decision</label>
+    <input id="elapsed" type="number" min="0" step="1" inputmode="numeric" disabled aria-describedby="timing-help">
+    <p role="status" id="timing-status"></p>
+    <label for="decision">What did they decide, and why?</label>
+    <textarea id="decision" rows="2"></textarea>
+    <label for="passage">Could they see the exact words when the review appeared?</label>
+    <select id="passage"><option value="">Unobserved</option><option>Yes, on the first screen</option><option>After scrolling</option><option>After opening a control</option><option>They never found the passage</option></select>
+    <label for="actions">Taps or clicks to reach that passage, if counted</label>
+    <input id="actions" type="number" min="0" step="1" inputmode="numeric">
+  </section>
+  <section aria-labelledby="debrief">
+    <h2 id="debrief">After the reporter has tried it</h2>
+    <p>Ask about one edit, one detail they would keep and anything the reviewer missed. Where the story allows it, try both a cut or paragraph move and a claim checked against the reporting. Record what you actually saw. Leave other fields blank.</p>
+    <label for="change">What would they change? Did the edit preserve the facts?</label>
+    <textarea id="change" rows="2"></textarea>
+    <label for="keep">What would they keep in their own words?</label>
+    <textarea id="keep" rows="2"></textarea>
+    <label for="miss">What did the review miss, or which rating did they dispute?</label>
+    <textarea id="miss" rows="2"></textarea>
+    <label for="friction">Where did they need help? How did the advice sound?</label>
+    <textarea id="friction" rows="2"></textarea>
+    <p>Paraphrase what happened. Leave the article, private source material and staff names with the desk. Your notes stay in this tab. Download them before closing the page.</p>
+    <button type="button" class="primary" id="save">Download desk observation</button>
+    <p role="status" id="save-status"></p>
+  </section>
+  <section aria-labelledby="test">
+    <h2 id="test">A suggestion for the maintainers</h2>
+    <p>Ask the reporter whether they want to pass on a public or invented example. They can review the exact text below. This separate download contains only that text. Give it to the desk coordinator if the reporter agrees.</p>
+    <label for="suggestion">Example and what the reviewer should do</label>
+    <textarea id="suggestion" rows="3"></textarea>
+    <label for="permission">Has the reporter cleared this text for sharing?</label>
+    <select id="permission"><option value="">Unasked</option><option value="no">Keep it with the desk</option><option value="yes">Yes, they cleared the text above</option></select>
+    <button type="button" id="export-suggestion" disabled>Download cleared suggestion</button>
+    <p role="status" id="suggestion-status"></p>
+  </section>
+</main>
+<script>
+  const field = id => document.getElementById(id);
+  const outcome = field("outcome");
+  const elapsed = field("elapsed");
+  const start = field("start");
+  let startedAt = null;
+
+  start.addEventListener("click", () => {
+    startedAt = performance.now();
+    start.disabled = true;
+    field("timing-status").textContent = "Timer running. Choose what happened when the reporter finishes.";
+  });
+  outcome.addEventListener("change", () => {
+    const decision = ["alone", "helped"].includes(outcome.value);
+    elapsed.disabled = !decision;
+    if (decision && startedAt !== null) {
+      elapsed.value = Math.round((performance.now() - startedAt) / 1000);
+    } else if (!decision) {
+      elapsed.value = "";
+    }
+    startedAt = null;
+    start.disabled = Boolean(outcome.value);
+    field("timing-status").textContent = decision
+      ? (elapsed.value ? "Time recorded. You can correct it below the timer." : "Enter a time if you measured it.")
+      : (outcome.value ? "No time to a decision will be reported." : "");
+  });
+
+  function download(name, text) {
+    const url = URL.createObjectURL(new Blob([text + "\n"], {type: "text/plain;charset=utf-8"}));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  field("save").addEventListener("click", () => {
+    if ((!elapsed.disabled && !elapsed.reportValidity()) || !field("actions").reportValidity()) return;
+    const answer = id => field(id).value.trim() || "Unrecorded";
+    const choice = select => select.selectedOptions[0].textContent;
+    const time = elapsed.disabled
+      ? (outcome.value ? "No decision observed" : "Unrecorded")
+      : (elapsed.value === "" ? "Unrecorded" : elapsed.value + " seconds");
+    const entries = [
+      ["Session label", answer("session")], ["Device", choice(field("device"))],
+      ["First decision", choice(outcome)], ["Seconds to first decision", time],
+      ["Where the passage appeared", choice(field("passage"))], ["Taps or clicks to the passage", answer("actions")],
+      ["Decision and reason", answer("decision")], ["Change and factual accuracy", answer("change")],
+      ["Keep", answer("keep")], ["Miss or disputed rating", answer("miss")],
+      ["Help and tone", answer("friction")]
+    ];
+    download("desk-observation.txt", "Synthesis Story Review — desk observation\n\n" +
+      entries.map(([label, value]) => label + "\n" + value).join("\n\n"));
+    field("save-status").textContent = "Downloaded the desk observation.";
+  });
+
+  const suggestion = field("suggestion");
+  const permission = field("permission");
+  const share = field("export-suggestion");
+  function updatePermission() {
+    share.disabled = permission.value !== "yes" || !suggestion.value.trim();
+    field("suggestion-status").textContent = "";
+  }
+  suggestion.addEventListener("input", () => {
+    permission.value = "";
+    updatePermission();
+  });
+  permission.addEventListener("change", updatePermission);
+  share.addEventListener("click", () => {
+    if (permission.value !== "yes" || !suggestion.value.trim()) return;
+    download("cleared-story-review-suggestion.txt", suggestion.value.trim());
+    field("suggestion-status").textContent = "Downloaded the cleared text. You choose whether to send it.";
+  });
+</script>
+</body></html>

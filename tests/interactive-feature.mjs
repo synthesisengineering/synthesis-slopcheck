@@ -3,6 +3,21 @@ export const ferryQuestion = "Which ferry departure suits you?";
 export const ferryInvitation = "Cast your vote below.";
 export const sidebarIntro = "The table in the sidebar lists the weekend ferry departures.";
 export const sidebarEnding = "Passengers can pick up a paper timetable at the east dock before boarding.";
+export const postWording = "The west gate opens at seven.";
+export const postCredit = "River desk (@river.example) · May 11 at noon";
+export const postFrame = '<iframe title="River desk post" src="https://embed.bsky.app/embed/did:plc:example/app.bsky.feed.post/abc"></iframe>';
+export function socialPostPage(body) {
+  return '<html><head><title>The river crossing</title></head><body><article><h1>The river crossing</h1>' +
+    '<p>Passengers waited for the gatekeeper on the west bank. The embedded post below appeared on Sunday.</p>' +
+    body + '<blockquote><p>A separate witness saw the gatekeeper.</p><a href="https://bsky.app/profile/river.example">Witness profile</a></blockquote>' +
+    '<p>Four passengers had already brought their bicycles to the landing.</p></article></body></html>';
+}
+export function quotedPost(paragraph) {
+  return '<blockquote class="bluesky-embed" data-bluesky-uri="at://did:plc:example/app.bsky.feed.post/abc">' +
+    '<p>' + paragraph + '</p>&mdash; River desk (<a href="https://bsky.app/profile/river.example">@river.example</a>)' +
+    ' · <a href="https://bsky.app/profile/river.example/post/abc">May 11 at noon</a></blockquote>';
+}
+
 export function sidebarPage(placement = "aside", rows = true) {
   const table = '<table><caption>Weekend departures</caption>' + (rows
     ? '<tr><th colspan="2">Saturday</th><th>Sunday</th></tr><tr><td>7 a.m.</td><td>8 a.m.</td><td>9 a.m.</td></tr>' : '') + '</table>';

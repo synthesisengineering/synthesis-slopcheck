@@ -74,10 +74,10 @@ function radar(profile) {
     }
     const [x,y,anchor]=labels[i];
     svg.append(svgNode("text",{class:"radar-label",x,y,"text-anchor":anchor},row.label));
-    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? pointLabel(row) : (pointScale ? "No points" : "Unrated")));
+    svg.append(svgNode("text",{class:"radar-rating",x,y:y+17,"text-anchor":anchor},p ? pointLabel(row) : (ratings.includes(row.rating) ? row.rating : "Unrated")));
   });
   const gaps=profile.filter(r=>pointScale ? r.points == null : !ratings.includes(r.rating));
-  const caption=[pointScale ? "Each ring is 20 points. Farther out means a stronger reading." : "Each spoke is one quality. Farther out means a stronger reading.", ...gaps.map(r=>r.label+" — "+(pointScale ? "no points assigned" : r.rating)+".")];
+  const caption=[pointScale ? "Each ring is 20 points. Farther out means a stronger reading." : "Each ring is one of the five word ratings, from Limited on the first ring to Standout on the fifth.", ...gaps.map(r=>r.label+" — "+(pointScale ? "no points assigned" : r.rating)+".")];
   figure.append(svg,el("figcaption",caption.join(" ")));
   return figure;
 }
@@ -771,6 +771,37 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
   return {draft, ledger, controls, find, refresh};
 }
 
+export function writerQuestionPanel(answer, locatePassage) {
+  const section = el("section", null, "writer-answer");
+  section.setAttribute("aria-label", "Your editorial question");
+  section.append(el("h3", "Your question"), el("p", answer.question, "writer-question-text"));
+  if (answer.kind === "needs-reporting") section.append(el("strong", "Still needs reporting"));
+  if (answer.kind === "unavailable") section.append(el("strong", "Question still open"));
+  section.append(el("p", answer.text));
+  const citations = el("div", null, "answer-citations");
+  if (answer.passage) {
+    const draft = el("div");
+    draft.append(el("h4", "Your draft · paragraph " + answer.passage.paragraph), el("blockquote", answer.passage.quote));
+    if (locatePassage) {
+      const jump = button("Find this passage in my draft", "score-link");
+      const status = el("p", null, "form-help");
+      status.setAttribute("role", "status");
+      jump.addEventListener("click", () => {
+        status.textContent = locatePassage(answer.passage) ? "" : "You’ve edited this passage. The quotation shows the draft you submitted.";
+      });
+      draft.append(jump, status);
+    }
+    citations.append(draft);
+  }
+  if (answer.evidence) {
+    const source = el("div");
+    source.append(el("h4", answer.evidence.name + " · paragraph " + answer.evidence.paragraph), el("blockquote", answer.evidence.quote));
+    citations.append(source);
+  }
+  if (citations.childElementCount) section.append(citations);
+  return section;
+}
+
 function editorDesk(reading, textarea, workflow, showAxis, previous, revision) {
   const box = el("section", null, "editor-desk");
   box.setAttribute("aria-label", "Your editing plan");
@@ -784,7 +815,16 @@ function editorDesk(reading, textarea, workflow, showAxis, previous, revision) {
     if (before != null) score.append(el("small", "Previous draft " + before + "/100"));
     summary.append(score);
   } else {
-    if (reading.profile.some(row => row.points != null)) summary.append(el("p", "An average needs point scores for all five dimensions."));
+    const scored = reading.profile.filter(row => row.points != null).length;
+    let explanation;
+    if (scored > 0) {
+      explanation = scored + " of 5 dimensions have scores out of 100. A story average needs all five.";
+    } else if (reading.profile.some(row => ratings.includes(row.rating))) {
+      explanation = "This review uses word ratings. Strong (4/5) means the fourth of five levels. A story average needs five scores out of 100.";
+    } else {
+      explanation = "The reviewer couldn’t rate any of the five dimensions, so there’s no story average. Select a dimension to read why.";
+    }
+    summary.append(el("p", explanation, "score-explanation"));
   }
   const scoreList = el("ul", null, "component-scores");
   for (const row of reading.profile) {
@@ -815,6 +855,14 @@ function editorDesk(reading, textarea, workflow, showAxis, previous, revision) {
   actions.append(remaining);
   const material = materialPanel(reading.coverage,textarea.value,reading.sourceName);
   box.append(summary);
+  if (reading.writerAnswer) {
+    box.append(writerQuestionPanel(reading.writerAnswer, passage => {
+      const range = workflow.draft.range(passage);
+      if (!range || range.changed || textarea.value !== workflow.draft.text) return false;
+      workflow.find(passage);
+      return true;
+    }));
+  }
   if(revision) box.append(revisionComparison(revision.changes ?? revision.change,revision.conditions,previous,reading,revision.restore));
   box.append(firstRead);
   if (material) box.append(material);

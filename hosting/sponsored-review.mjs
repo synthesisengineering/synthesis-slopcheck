@@ -51,7 +51,7 @@ export async function readReviewJson(request,byteLimit=maximumBytes) {
 
 async function readInput(request) {
   const raw = await readReviewJson(request);
-  if (!raw || Object.keys(raw).some(k => !["draft","source","sources","genre","assignment","excerpt","coverage"].includes(k))) throw new Error("Unexpected input.");
+  if (!raw || Object.keys(raw).some(k => !["draft","source","sources","genre","assignment","question","excerpt","coverage"].includes(k))) throw new Error("Unexpected input.");
   const input = articleInput(raw);
   if (articleSize(input) > maxCharacters) throw new RangeError();
   return input;

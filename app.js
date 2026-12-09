@@ -194,9 +194,11 @@ function init() {
   setupKeyPersistence();
   setupAllowance();
   $("article-genre").addEventListener("change", abandonReview);
-  $("reader-assignment").addEventListener("input", () => {
-    if (activeRun || !el.resultSection.hidden) abandonReview();
-  });
+  for (const field of [$("reader-assignment"), $("writer-question")]) {
+    field.addEventListener("input", () => {
+      if (activeRun || !el.resultSection.hidden) abandonReview();
+    });
+  }
   setupCharCount();
   document.querySelector("a.editor-link").addEventListener("click",event => {
     if (event.button || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
@@ -235,6 +237,7 @@ function init() {
     $("article-genre").value = input.genre || "Auto";
     reportingIntake.replace(reportingRecords(input));
     $("reader-assignment").value = input.assignment ?? "";
+    $("writer-question").value = input.question ?? "";
     comparisonDraftId = input.draftId;
     setStatus("Draft loaded from the comparison. Review it when you’re ready.");
   });
@@ -351,15 +354,15 @@ function updateReviewRoute() {
   updateReviewAudience();
   if (articleIntake?.publisher) {
     el.route.textContent = currentTier === "hosted"
-      ? "Review sends this edition, your edits and any reporting you attach to " + (sponsor?.provider || "the installation reviewer") + " if the publisher permits it."
+      ? "Review sends this edition, your edits, question, audience note and attached reporting to " + (sponsor?.provider || "the installation reviewer") + " if the publisher permits it."
       : "This edition requires the installation reviewer. Choose Use installation reviewer in the publisher preview.";
     return;
   }
   const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
-    ? (sponsor ? "This site sends your draft, any audience note and attached reporting to " + sponsor.provider + ". No personal API key required." : "This site hasn’t yet confirmed which reviewer will receive your draft and attached reporting.")
-    : `Your browser sends your draft, any audience note and attached reporting directly to ${provider.name} with your own key.`;
+    ? (sponsor ? "This site sends your draft, your question, any audience note and attached reporting to " + sponsor.provider + ". No personal API key required." : "This site hasn’t yet confirmed which reviewer will receive your draft and attached reporting.")
+    : `Your browser sends your draft, your question, any audience note and attached reporting directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
 }
 
 function updateSourceControls(hasPublisher) {
@@ -467,6 +470,7 @@ function setupKeyPersistence() {
 
 function updateDraftCount() {
   const value = el.content.value;
+  $("question-entry").hidden = !value.trim() || isArticleLink(value);
   const words = value.trim() ? value.trim().split(/\s+/u).length : 0;
   const count = paragraphs(value).length;
   el.charCount.textContent = words.toLocaleString() + (words === 1 ? " word" : " words") +
@@ -627,14 +631,15 @@ async function runAnalysis(kind) {
   }
 
   const audience = $("reader-assignment").value;
+  const question = $("writer-question").value.trim();
   const assignment = [audience.trim(), kind === "detailed" && mode === "full-response"
     ? "Read the complete conversation reply, including its introduction and sign-off, for how well it addresses the reader’s request." : ""].filter(Boolean).join("\n");
   const coverage = articleIntake.coverage;
-  const inputLength = articleSize({draft, ...reporting, assignment, coverage});
+  const inputLength = articleSize({draft, ...reporting, assignment, question, coverage});
   if (tier === "hosted" && sponsor && inputLength > sponsor.maxCharacters) {
     const sizeHelp = publisher ? "Try a shorter reporting attachment or ask your installation operator about the article limit."
       : "Try a shorter source or use a provider key under Review options for a longer draft.";
-    const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, imported page material, audience note and source. " + sizeHelp + " If you submit an excerpt, the ratings apply only to that text.";
+    const notice = "The hosted review takes up to " + sponsor.maxCharacters.toLocaleString() + " characters across the draft, imported page material, question, audience note and source. " + sizeHelp + " If you submit an excerpt, the ratings apply only to that text.";
     setStatus(notice, true);
     el.content.focus();
     return;
@@ -656,6 +661,7 @@ async function runAnalysis(kind) {
     if (articleIntake.isExcerpt) input.excerpt = true;
     if (coverage) input.coverage = coverage;
     if (assignment) input.assignment = assignment;
+    if (question) input.question = question;
     let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
     let privateCopy = null;
     const review = await readArticle(input, async request => {
@@ -782,7 +788,7 @@ async function runAnalysis(kind) {
       try {
         const {offerPrivateSave} = await import("./saved-reviews.mjs");
         if (activeRun !== run) return;
-        offerPrivateSave($("private-review"), {...privateCopy, facts:review.facts});
+        offerPrivateSave($("private-review"), {...privateCopy, facts:review.facts, answerEvidence:review.writerAnswer?.evidence});
       } catch {
         if (activeRun !== run) return;
         $("private-review").hidden = false;

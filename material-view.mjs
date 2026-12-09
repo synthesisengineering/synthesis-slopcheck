@@ -1,4 +1,4 @@
-import {ballotInvitation, ballotLimits, ballotNextStep, components, componentReference, missingTableRows} from "./article-coverage.mjs";
+import {ballotInvitation, ballotLimits, ballotNextStep, components, componentGuidance, componentReference, missingTableRows} from "./article-coverage.mjs";
 import {paragraphs} from "./writer-review.mjs";
 
 function element(tag,text) {
@@ -43,7 +43,7 @@ export function materialPanel(coverage,draft,sourceName) {
       entry.append(element("strong",components[item.kind][0] + (item.label ? " · " + item.label : "")),
         element("small",locationFor(item,lines)));
       if (item.text) entry.append(element("p",item.text));
-      const guidance = item.kind === "table" && !item.text ? missingTableRows : components[item.kind][1];
+      const guidance = componentGuidance(item);
       entry.append(element("p",(item.clipped ? "Only part of the label or text is shown. " : "") + guidance));
       if (i < 2) list.append(entry);
       else {

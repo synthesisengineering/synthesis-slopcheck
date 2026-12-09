@@ -14,6 +14,7 @@ export function retainReporting(input, review, selection = {mode:"none"}, allowF
   const records = reportingRecords(input);
   if (mode !== "none" && !records.length) throw invalid();
   const facts = review.factCheck;
+  const answer = review.writerAnswer;
   if (mode === "full") {
     if (!allowFull) throw new HistoryError(403,"This installation does not keep full reporting attachments.");
     return {input, review:{...review, factCheck:{...facts, sourceRetention:mode}}};
@@ -21,6 +22,7 @@ export function retainReporting(input, review, selection = {mode:"none"}, allowF
   const kept = new Set();
   if (mode === "excerpts") {
     const available = new Set(facts.claims.filter(c=>c.evidence).map(c=>key(c.evidence)));
+    if (answer?.evidence) available.add(key(answer.evidence));
     const excerpts = selection.excerpts;
     if (!Array.isArray(excerpts) || !excerpts.length || excerpts.length > available.size) throw invalid();
     for (const passage of excerpts) {
@@ -37,7 +39,11 @@ export function retainReporting(input, review, selection = {mode:"none"}, allowF
     return {...claim,evidence:null,sourceQuoteOmitted:true};
   });
   const {sources, ...withoutRecords} = input;
-  const keptNames = [...new Set(claims.filter(claim => claim.evidence).map(claim => claim.evidence.name))];
-  return {input:{...withoutRecords,source:null}, review:{...review, factCheck:{...facts,sourceRetention:mode,
+  const retainAnswer = !answer?.evidence || kept.has(key(answer.evidence));
+  const keptNames = [...new Set([...claims.map(c=>c.evidence?.name),retainAnswer && answer?.evidence?.name].filter(Boolean))];
+  return {input:{...withoutRecords,source:null}, review:{...review,
+    ...(!retainAnswer ? {writerAnswer:{question:answer.question,kind:"unavailable",passage:answer.passage,
+      text:"The source excerpt for this answer was left out of the saved review."}} : {}),
+    factCheck:{...facts,sourceRetention:mode,
     sourceName:keptNames.length ? keptNames.join(" · ") : null, claims}}};
 }

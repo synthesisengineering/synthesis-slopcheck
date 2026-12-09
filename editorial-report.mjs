@@ -9,6 +9,20 @@ function reportSections(review) {
   add("p", review.average == null ? "An average requires point scores on all five dimensions."
     : "Story quality · " + review.average + "/100 (equal average of five dimensions).");
   add("p", review.takeaway);
+  if (review.writerAnswer) {
+    const {question,text,passage,evidence} = review.writerAnswer;
+    add("h3", "Your question");
+    add("h4", question);
+    add("p", text);
+    if (passage) {
+      add("p", "Your draft · paragraph " + passage.paragraph);
+      add("blockquote", passage.quote);
+    }
+    if (evidence) {
+      add("p", evidence.name + " · paragraph " + evidence.paragraph);
+      add("blockquote", evidence.quote);
+    }
+  }
   for (const row of review.profile) {
     add("h4", row.label + " · " + row.rating + (row.points == null ? "" : " (" + row.points + "/100)"));
     add("blockquote", row.quote);

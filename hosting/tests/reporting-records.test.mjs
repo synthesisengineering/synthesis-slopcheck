@@ -29,7 +29,10 @@ test("different records can each supply their own paragraph one to the same full
   assert.deepEqual(reading.sourceRecords,records);
   const result = await serializeReview(input,reading,reviewer);
   const cited = result.factCheck.claims.flatMap(c=>c.evidence?[c.evidence]:[]);
-  assert.deepEqual(cited.map(c=>c.name),["Gate log","Board notice"]);
+  assert.deepEqual(cited.map(c=>c.name),["Gate log","Board notice","Board notice"]);
+  const promise = result.factCheck.claims.find(c=>c.quote.includes("the board will decide"));
+  assert.equal(promise.kind,"unconfirmed");
+  assert.match(promise.evidence.quote,/the board will consider/);
   for (const c of cited) {
     const named = records.find(r=>r.name===c.name);
     assert.equal(c.paragraph,1);

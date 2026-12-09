@@ -72,13 +72,32 @@ export function editorBallot(study) {
   };
 }
 
+export const judgmentFormats={
+  independent:"slopcheck-independent-judgments/1",
+  comparison:"slopcheck-comparison-notes/1",
+  legacy:"slopcheck-editor-judgments/1"
+};
+
 function ballotsFor(study,ballot) {
-  if(ballot.format!=="slopcheck-editor-judgments/1" || ballot.runId!==study.runId ||
-      typeof ballot.editor!=="string" || !ballot.editor.trim() || !Array.isArray(ballot.cases)) throw new Error("Choose an editor judgment file from this run with an editor label.");
+  if(ballot?.format===judgmentFormats.comparison) throw new Error("These notes came from the comparison report. Use a return from the independent editor ballot.");
+  if(ballot?.format===judgmentFormats.legacy) throw new Error("This older file did not record its origin. Keep it for the debrief. Use the current independent ballot for a blind reading.");
+  if(ballot?.format!==judgmentFormats.independent || ballot.runId!==study.runId ||
+      typeof ballot.editor!=="string" || !ballot.editor.trim() || !Array.isArray(ballot.cases)) throw new Error("Choose an independent editor judgment file from this run with an editor label.");
+  if(!["forward","reverse"].includes(ballot.order)) throw new Error("Choose a return that records the ballot’s reading order.");
   const decisions=[],cases=new Map(study.cases.map(c=>[c.id,c])),seen=new Set();
+  const visited=new Set();
+  const assignments={finished:0,inProgress:0,unvisited:study.cases.length};
   for(const input of ballot.cases) {
-    const c=cases.get(input.id);
-    if(!c || !Array.isArray(input.drafts)) throw new Error("The editor file contains an unknown case.");
+    const c=cases.get(input?.id);
+    if(!c || typeof input.sealed!=="boolean" || !Array.isArray(input.drafts)) throw new Error("The editor file contains an unrecognized assignment or completion status.");
+    if(visited.has(input.id)) throw new Error("The editor file contains a repeated assignment.");
+    visited.add(input.id);
+    assignments.unvisited--;
+    if(!input.sealed) {
+      assignments.inProgress++;
+      continue;
+    }
+    assignments.finished++;
     for(const d of input.drafts) {
       const source=c.drafts.find(draft=>draft.label===d.draft);
       const item=c.id+"/"+d.draft;
@@ -101,7 +120,8 @@ function ballotsFor(study,ballot) {
       }
     }
   }
-  return decisions;
+  if(!assignments.finished) throw new Error("Finish at least one assignment in the independent editor ballot before including it in the summary.");
+  return {decisions,assignments};
 }
 
 export function summarizeStudy(study,key,ballots) {
@@ -150,15 +170,16 @@ export function summarizeStudy(study,key,ballots) {
   result.sourceByVariant=[...variantSources.values()];
   const editorNames=new Set();
   for(const ballot of ballots){
-    if(editorNames.has(ballot.editor)) throw new Error("Use one file per independent editor and a distinct editor label.");
-    editorNames.add(ballot.editor);
-    const decisions=ballotsFor(study,ballot);
+    const {decisions,assignments}=ballotsFor(study,ballot);
+    const editor=ballot.editor.trim(),label=editor.normalize("NFC").toLowerCase();
+    if(editorNames.has(label)) throw new Error("Use one file per independent editor and a distinct editor label.");
+    editorNames.add(label);
     const perAxis=Object.fromEntries(axes.map(a=>[a.id,{compared:0,agree:0,disagree:0,unassessed:result.drafts}]));
     for(const d of decisions){
       if(d.human===null||d.model===null) continue;
       const axis=perAxis[d.axis];axis.compared++;axis.unassessed--;axis[d.human===d.model?"agree":"disagree"]++;
     }
-    result.editors.push({editor:ballot.editor,axes:perAxis,decisions});
+    result.editors.push({editor,order:ballot.order,assignments,axes:perAxis,decisions});
   }
   for(let i=0;i<result.editors.length;i++)for(let j=i+1;j<result.editors.length;j++){
     const left=result.editors[i],right=result.editors[j];

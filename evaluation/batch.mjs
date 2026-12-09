@@ -15,6 +15,7 @@ import {loadReportAssets,composeReport,composeBallot} from "./report.mjs";
 export function requestFor(row) {
   const input={draftId:row.draftId, draft:row.draft, genre:row.genre || "Auto"};
   if(row.assignment != null) input.assignment=row.assignment;
+  if(row.question !== undefined) input.question=row.question;
   if(row.excerpt !== undefined) input.excerpt=row.excerpt;
   if(row.coverage !== undefined) input.coverage=row.coverage;
   if(row.source != null) input.source=row.source;
@@ -28,7 +29,7 @@ function sorted(value) {
 }
 function hash(value) {return createHash("sha256").update(JSON.stringify(sorted(value))).digest("hex");}
 const validId = value => typeof value==="string" && value.trim() && value.length<=160;
-const fields=new Set(["caseId","draftId","draft","genre","source","assignment","excerpt","coverage","writer","variant"]);
+const fields=new Set(["caseId","draftId","draft","genre","source","sources","assignment","question","excerpt","coverage","writer","variant"]);
 function validatedRows(rows) {
   if(!Array.isArray(rows)||!rows.length) throw new Error("The JSONL input must contain at least one draft.");
   const ids=new Set(),assignments=new Map(),byCase=new Map();
@@ -39,9 +40,9 @@ function validatedRows(rows) {
     if(ids.has(row.draftId)) throw new Error("Duplicate draftId on input row "+(i+1)+".");
     ids.add(row.draftId);
     const input=reviewInput(requestFor(row));
-    const assignment=hash([input.assignment??"",input.genre,input.sources??input.source??null,Boolean(input.excerpt),input.coverage??null]);
+    const assignment=hash([input.assignment??"",input.question??null,input.genre,input.sources??input.source??null,Boolean(input.excerpt),input.coverage??null]);
     if(assignments.has(row.caseId)&&assignments.get(row.caseId)!==assignment)
-      throw new Error("Drafts in case "+row.caseId+" differ in assignment, genre, source record, page material or excerpt status.");
+      throw new Error("Drafts in case "+row.caseId+" differ in assignment, editorial question, genre, source record, page material or excerpt status.");
     assignments.set(row.caseId,assignment);
     if(row.writer!=null && !(validId(row.writer) || typeof row.writer==="object" && validId(row.writer.provider) && validId(row.writer.model)))
       throw new Error("A writer must be a label or an object describing its provider and model.");
@@ -177,7 +178,9 @@ export async function writeRunFiles(run) {
     const jsonl=rows.map(row=>JSON.stringify({caseId:row.caseId,draftId:row.draftId,writer:row.writer,variant:row.variant,
       status:row.status==="running"?"indeterminate":row.status,error:row.error,review:row.review})).join("\n")+"\n";
     const files=[["reviews.jsonl",jsonl],["comparison-key.json",JSON.stringify(key,null,2)+"\n"],
-      ["editor-ballot.html",composeBallot(study,assets)],["blind-report.html",composeReport(study,assets)],
+      ["editor-ballot.html",composeBallot(study,assets)],
+      ["editor-ballot-reverse.html",composeBallot(study,assets,"reverse")],
+      ["blind-report.html",composeReport(study,assets)],
       ["summary.json",JSON.stringify(summarizeStudy(study,key,[]),null,2)+"\n"]];
     for(const [name,data] of files){
       const target=join(run.dir,name),tmp=target+"."+randomUUID()+".tmp";
@@ -293,7 +296,7 @@ export async function main(argv) {
     await writeRunFiles(run);
     const log=o.stream?console.error:console.log;
     log(JSON.stringify(counts));
-    log("Send independent editors only "+join(dir,"editor-ballot.html"));
+    log("Independent ballots in two reading orders: "+join(dir,"editor-ballot.html")+" and "+join(dir,"editor-ballot-reverse.html"));
     log("Coordinator comparison: "+join(dir,"blind-report.html"));
     if(counts.complete<counts.total) process.exitCode=2;
   } finally{process.off("SIGINT",stop);process.off("SIGTERM",stop);run.close();}

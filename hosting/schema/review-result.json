@@ -4,6 +4,23 @@
   "description": "Draft and source passages use 1-based paragraph numbers and 0-based UTF-16 code-unit offsets. The end offset is exclusive. A source-match is an editor decision to make. It does not establish that the record applies.",
   "type": "object",
   "properties": {
+    "writerAnswer": {
+      "description": "The answer to the submitted editorial question. Exact passages and source excerpts are independently located in the submitted text.",
+      "type": "object",
+      "properties": {
+        "question": {"type":"string","minLength":1,"maxLength":600},
+        "kind": {"enum":["editorial","source","needs-reporting","unavailable"]},
+        "text": {"type":"string","minLength":1,"maxLength":1200},
+        "passage": {"$ref":"#/$defs/passage"},
+        "evidence": {"$ref":"#/$defs/sourcePassage"}
+      },
+      "required": ["question","kind","text"],
+      "allOf": [
+        {"if":{"properties":{"kind":{"enum":["editorial","source","needs-reporting"]}}},"then":{"required":["passage"]}},
+        {"if":{"properties":{"kind":{"const":"source"}}},"then":{"required":["evidence"]}}
+      ],
+      "additionalProperties": false
+    },
     "coverage": {
       "type": "object",
       "required": [
@@ -38,6 +55,7 @@
                   "game",
                   "tool",
                   "graphic",
+                  "post",
                   "interactive"
                 ]
               },

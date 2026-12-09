@@ -370,7 +370,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
     fetchingEdition = excerpt = false;
     requestedUrl = blocked = "";
     reporting.replace([]);
-    for (const field of [draft,byId("reader-assignment")]) {
+    for (const field of [draft,byId("reader-assignment"),byId("writer-question")]) {
       field.value = "";
       field.dispatchEvent(new Event("input",{bubbles:true}));
     }
