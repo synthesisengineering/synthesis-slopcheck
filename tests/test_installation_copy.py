@@ -6,9 +6,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 PUBLISHED = (
-    "brew install synthesisengineering/tap/slopcheck",
-    "npm install -g @synthesiswork/slopcheck",
-    "bun add -g @synthesiswork/slopcheck",
+    "brew install synthesisengineering/tap/synthesis-story-review",
+    "npm install -g @synthesiswork/story-review",
+    "bun add -g @synthesiswork/story-review",
     "curl -fsSL https://github.com/synthesisengineering/synthesis-story-review/releases/latest/download/install.sh | sh",
 )
 # Shown until 2026-10-30, when the retired 4.x synthesis core was removed from the tool.
@@ -40,7 +40,7 @@ class InstallationCopyTests(unittest.TestCase):
         self.assertEqual(manifest["name"], "Synthesis Story Review")
         self.assertIn(origin + "/", (ROOT / "extensions/chrome/capture.mjs").read_text())
         package = json.loads((ROOT / "packages/npm/package.json").read_text())
-        self.assertEqual(package["name"], "@synthesiswork/slopcheck")
+        self.assertEqual(package["name"], "@synthesiswork/story-review")
         self.assertEqual(package["homepage"].rstrip("/"), origin)
         self.assertIn(origin + "/", (ROOT / "scripts/build_distribution.py").read_text())
         self.assertIn('TITLE = "Synthesis Story Review"', (ROOT / "scripts/cut_release.py").read_text())
@@ -48,7 +48,7 @@ class InstallationCopyTests(unittest.TestCase):
     def test_page_shows_every_published_command(self):
         for command in PUBLISHED:
             self.assertIn(command, self.section)
-        self.assertIn("slopcheck --list-models", self.section)
+        self.assertIn("synthesis-story-review --list-models", self.section)
         self.assertIn("https://synthesiswork.org/download/", self.section)
 
     def test_readmes_show_the_same_commands(self):
@@ -106,7 +106,7 @@ class InstallationCopyTests(unittest.TestCase):
 
     def test_npm_package_version_is_the_cli_user_agent_version(self):
         version = json.loads((ROOT / "packages/npm/package.json").read_text())["version"]
-        self.assertIn(f'"slopcheck-cli/{version}"', (ROOT / "cli/slopcheck.py").read_text())
+        self.assertIn(f'"synthesis-story-review/{version}"', (ROOT / "cli/story_review.py").read_text())
 
 
 if __name__ == "__main__":

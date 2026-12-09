@@ -41,7 +41,7 @@ jobs:
           bun-version: latest
       - run: python3 -m unittest discover -s tests -v
       - run: sh -n packages/curl/install.sh
-      - run: node --check packages/npm/bin/slopcheck.js
+      - run: node --check packages/npm/bin/story-review.js
       - run: node --test tests/writer-review.test.cjs tests/article-review.test.mjs tests/sponsor-funding.test.mjs tests/game-listings.test.mjs tests/editor-edits.test.mjs tests/involvement.test.mjs tests/google-docs.test.mjs
       - name: Installed article import, versioned API, MCP and batch comparison
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'

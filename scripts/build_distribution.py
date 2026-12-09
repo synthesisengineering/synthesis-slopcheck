@@ -24,23 +24,23 @@ def main():
     version = metadata["version"]
     if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
         parser.error("Package version must be an exact semantic release.")
-    cli_digest = hashlib.sha256((ROOT / "cli/slopcheck.py").read_bytes()).hexdigest()
+    cli_digest = hashlib.sha256((ROOT / "cli/story_review.py").read_bytes()).hexdigest()
     if set(metadata.get("scripts", {})) & {"preinstall", "install", "postinstall"}:
         parser.error("Package installation must not execute setup scripts.")
     output.parent.mkdir(parents=True, exist_ok=True)
     output = output.parent.resolve() / output.name
     output.mkdir()
-    members = {name: ROOT / name for name in ("cli/slopcheck.py", "LICENSE", "README.md")}
+    members = {name: ROOT / name for name in ("cli/story_review.py", "LICENSE", "README.md")}
     stream = io.BytesIO()
     with tarfile.open(fileobj=stream, mode="w") as tar:
         for relative in sorted(members):
             data = members[relative].read_bytes()
-            info = tarfile.TarInfo("slopcheck-%s/%s" % (version, relative))
+            info = tarfile.TarInfo("synthesis-story-review-%s/%s" % (version, relative))
             info.size = len(data)
-            info.mode = 0o755 if relative == "cli/slopcheck.py" else 0o644
+            info.mode = 0o755 if relative == "cli/story_review.py" else 0o644
             info.mtime = 0
             tar.addfile(info, io.BytesIO(data))
-    archive_name = "slopcheck-%s.tar.gz" % version
+    archive_name = "synthesis-story-review-%s.tar.gz" % version
     with (output / archive_name).open("wb") as dest:
         with gzip.GzipFile(filename="", mode="wb", fileobj=dest, mtime=0) as compressed:
             compressed.write(stream.getvalue())
@@ -54,11 +54,11 @@ def main():
     (package / "vendor").mkdir()
     for name in ("package.json", "README.md"):
         shutil.copyfile(ROOT / "packages/npm" / name, package / name)
-    shutil.copyfile(ROOT / "packages/npm/bin/slopcheck.js", package / "bin/slopcheck.js")
-    (package / "bin/slopcheck.js").chmod(0o755)
-    shutil.copyfile(ROOT / "cli/slopcheck.py", package / "vendor/slopcheck.py")
+    shutil.copyfile(ROOT / "packages/npm/bin/story-review.js", package / "bin/story-review.js")
+    (package / "bin/story-review.js").chmod(0o755)
+    shutil.copyfile(ROOT / "cli/story_review.py", package / "vendor/story_review.py")
     shutil.copyfile(ROOT / "LICENSE", package / "LICENSE")
-    (output / "slopcheck.rb").write_text('''class Slopcheck < Formula
+    (output / "synthesis-story-review.rb").write_text('''class SynthesisStoryReview < Formula
   desc "Inspect writing quality with your chosen model provider"
   homepage "https://storyreview.synthesiswork.org/"
   url "%s"
@@ -68,19 +68,19 @@ def main():
 
   def install
     libexec.install Dir["cli/*"]
-    (bin/"slopcheck").write <<~SHELL
+    (bin/"synthesis-story-review").write <<~SHELL
       #!/bin/sh
-      exec "#{Formula["python@3.12"].opt_bin}/python3.12" "#{libexec}/slopcheck.py" "$@"
+      exec "#{Formula["python@3.12"].opt_bin}/python3.12" "#{libexec}/story_review.py" "$@"
     SHELL
-    chmod 0755, bin/"slopcheck"
+    chmod 0755, bin/"synthesis-story-review"
   end
 
   test do
-    assert_match "--provider anthropic", shell_output("#{bin}/slopcheck --list-models")
+    assert_match "--provider anthropic", shell_output("#{bin}/synthesis-story-review --list-models")
   end
 end
 ''' % (url, digest))
-    (output / "PKGBUILD").write_text('''pkgname=slopcheck
+    (output / "PKGBUILD").write_text('''pkgname=synthesis-story-review
 pkgver=%s
 pkgrel=1
 pkgdesc='Inspect writing quality with your chosen model provider'
@@ -92,13 +92,13 @@ source=('%s')
 sha256sums=('%s')
 
 package() {
-  cd "$srcdir/slopcheck-$pkgver"
-  install -Dm755 cli/slopcheck.py "$pkgdir/usr/bin/slopcheck"
+  cd "$srcdir/synthesis-story-review-$pkgver"
+  install -Dm755 cli/story_review.py "$pkgdir/usr/bin/synthesis-story-review"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 }
 ''' % (version, url, digest))
-    (output / ".SRCINFO").write_text('''pkgbase = slopcheck
+    (output / ".SRCINFO").write_text('''pkgbase = synthesis-story-review
 \tpkgdesc = Inspect writing quality with your chosen model provider
 \tpkgver = %s
 \tpkgrel = 1
@@ -109,7 +109,7 @@ package() {
 \tsource = %s
 \tsha256sums = %s
 
-pkgname = slopcheck
+pkgname = synthesis-story-review
 ''' % (version, url, digest))
     record = {"schema_version": 1, "version": version, "archive": {"file": archive_name, "url": url, "sha256": digest},
               "cli_sha256": cli_digest,

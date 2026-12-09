@@ -7,7 +7,7 @@ import subprocess
 import unittest
 from unittest.mock import patch
 
-from cli import slopcheck
+from cli import story_review
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +38,7 @@ class QualityReview(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with patch("sys.stdin", io.StringIO(draft)), patch("urllib.request.urlopen", side_effect=send), \
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            status = slopcheck.main(["--provider","openai","--api-key","test","--mode",mode,"-"])
+            status = story_review.main(["--provider","openai","--api-key","test","--mode",mode,"-"])
         return status, out.getvalue(), err.getvalue(), requests
 
     def test_first_screen_shows_the_word_rating_and_its_own_evidence(self):
@@ -277,9 +277,9 @@ class QualityReview(unittest.TestCase):
         script = ("import {axes,ratingScale} from './article-review.mjs';"
                   "import {pointRanges} from './article-edits.mjs';console.log(JSON.stringify({axes,ratingScale,pointRanges}));")
         website = json.loads(subprocess.check_output(["node","--input-type=module","-e",script], cwd=ROOT))
-        self.assertEqual(slopcheck.AXES, {a["id"]:(a["label"],a["question"]) for a in website["axes"]})
-        self.assertEqual(list(slopcheck.RATING_SCALE.items()), [(r["label"],r["meaning"]) for r in website["ratingScale"]])
-        self.assertEqual({k:list(v) for k,v in slopcheck.POINT_RANGES.items()}, website["pointRanges"])
+        self.assertEqual(story_review.AXES, {a["id"]:(a["label"],a["question"]) for a in website["axes"]})
+        self.assertEqual(list(story_review.RATING_SCALE.items()), [(r["label"],r["meaning"]) for r in website["ratingScale"]])
+        self.assertEqual({k:list(v) for k,v in story_review.POINT_RANGES.items()}, website["pointRanges"])
 
     def test_application_computes_the_equal_mean_and_names_the_lowest_dimension(self):
         payload = reading()
@@ -362,7 +362,7 @@ class QualityReview(unittest.TestCase):
             reply = io.BytesIO(json.dumps(response).encode())
             with self.subTest(provider=provider), contextlib.redirect_stderr(stderr), \
                  patch("urllib.request.urlopen", return_value=reply):
-                send = slopcheck.PROVIDER_CALL[provider]
+                send = story_review.PROVIDER_CALL[provider]
                 self.assertEqual(send("test", "model", "rubric", "draft"), "Review")
                 self.assertIn("12 input, 9 output tokens", stderr.getvalue())
 
@@ -371,5 +371,5 @@ class QualityReview(unittest.TestCase):
         stderr = io.StringIO()
         with patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(reply).encode())), \
              contextlib.redirect_stderr(stderr):
-            self.assertEqual(slopcheck.call_openai("test", "model", "rubric", "draft"), "Review")
+            self.assertEqual(story_review.call_openai("test", "model", "rubric", "draft"), "Review")
         self.assertEqual(stderr.getvalue(), "")

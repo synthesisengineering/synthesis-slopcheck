@@ -17,7 +17,7 @@ def bundled_cli():
         raise ValueError("Expected UTF-8 editorial rubric v1 with two-space indentation and a final newline.")
     if '"""' in canonical:
         raise ValueError("The new rubric cannot be embedded as a raw Python string.")
-    cli = ROOT / "cli/slopcheck.py"
+    cli = ROOT / "cli/story_review.py"
     original = cli.read_text(encoding="utf-8")
     if original.count(START) != 1 or original.count(END) != 1:
         raise ValueError("Expected one marked editorial rubric in the portable CLI.")
