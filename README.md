@@ -37,10 +37,10 @@ bun add -g @synthesiswork/slopcheck
 ~~~
 
 ~~~sh
-curl -fsSL https://github.com/synthesisengineering/synthesis-slopcheck/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/synthesisengineering/synthesis-story-review/releases/latest/download/install.sh | sh
 ~~~
 
-Run `slopcheck --help` and `slopcheck --list-models` to check the commands and models in your installed version. Website and CLI releases ship independently. CLI 0.3.0 includes an article preview. Run `slopcheck --preview article.txt` to inspect a local draft without sending it to a model. [CLI guide](cli/README.md) · [Published releases](https://github.com/synthesisengineering/synthesis-slopcheck/releases)
+Run `slopcheck --help` and `slopcheck --list-models` to check the commands and models in your installed version. Website and CLI releases ship independently. CLI 0.3.0 includes an article preview. Run `slopcheck --preview article.txt` to inspect a local draft without sending it to a model. [CLI guide](cli/README.md) · [Published releases](https://github.com/synthesisengineering/synthesis-story-review/releases)
 
 ## Other places to review writing
 
@@ -48,6 +48,6 @@ Open a published article from the [Chrome or Edge extension](extensions/chrome/R
 
 ## Inspect the rubric or suggest a change
 
-The [review instructions and validation](article-review.mjs) define what counts as evidence. The [editorial acceptance cases](tests/editorial-acceptance.md) show how to test a defensible judgment, including a choice to keep the writer’s words. The [recorded model comparison](evaluation/README.md#replay-two-actual-model-responses) lets you reproduce two different judgments about the same drafts. To challenge a rating, share a public or fictional passage, the intended audience, the judgment you received and what an editor would do differently. [Open an issue](https://github.com/synthesisengineering/synthesis-slopcheck/issues)
+The [review instructions and validation](article-review.mjs) define what counts as evidence. The [editorial acceptance cases](tests/editorial-acceptance.md) show how to test a defensible judgment, including a choice to keep the writer’s words. The [recorded model comparison](evaluation/README.md#replay-two-actual-model-responses) lets you reproduce two different judgments about the same drafts. To challenge a rating, share a public or fictional passage, the intended audience, the judgment you received and what an editor would do differently. [Open an issue](https://github.com/synthesisengineering/synthesis-story-review/issues)
 
 Synthesis Story Review is distributed under the [MIT license](LICENSE). The [CLI source](cli/slopcheck.py) contains the rubric it sends with a draft. The website’s optional Detailed analysis uses the separately licensed [synthesis skills](https://github.com/synthesisengineering/synthesis-skills). [About the project](https://storyreview.synthesiswork.org/about.html) · [Support the work](https://github.com/sponsors/rajivpant)

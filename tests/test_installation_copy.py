@@ -9,7 +9,7 @@ PUBLISHED = (
     "brew install synthesisengineering/tap/slopcheck",
     "npm install -g @synthesiswork/slopcheck",
     "bun add -g @synthesiswork/slopcheck",
-    "curl -fsSL https://github.com/synthesisengineering/synthesis-slopcheck/releases/latest/download/install.sh | sh",
+    "curl -fsSL https://github.com/synthesisengineering/synthesis-story-review/releases/latest/download/install.sh | sh",
 )
 # Shown until 2026-10-30, when the retired 4.x synthesis core was removed from the tool.
 RETIRED = ("dormant", "--profile", "Agent Prompt", "slopcheck setup", "slopcheck synthesis", "stage-core",

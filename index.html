@@ -243,9 +243,9 @@
 
       <h3>Try it inside your chat tool</h3>
       <ul class="install-list">
-        <li><strong>ChatGPT.</strong> Follow the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/gpt-store.md#try-a-complete-story">guide to reviewing a story in ChatGPT</a>. Paste the review instructions, your draft and any source you want to check into a new chat.</li>
-        <li><strong>Claude.</strong> Follow the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/claude-project.md">guide to reviewing an article in Claude</a>. Try one story in a chat or save the instructions in a Claude project for future drafts.</li>
-        <li><strong>In another chat.</strong> Copy the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/claude-project.md#instructions-to-copy">instructions for a five-quality reading</a> into your chat, then paste your draft and any source you want checked. The material you paste goes into that chat account.</li>
+        <li><strong>ChatGPT.</strong> Follow the <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/gpt-store.md#try-a-complete-story">guide to reviewing a story in ChatGPT</a>. Paste the review instructions, your draft and any source you want to check into a new chat.</li>
+        <li><strong>Claude.</strong> Follow the <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/claude-project.md">guide to reviewing an article in Claude</a>. Try one story in a chat or save the instructions in a Claude project for future drafts.</li>
+        <li><strong>In another chat.</strong> Copy the <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/claude-project.md#instructions-to-copy">instructions for a five-quality reading</a> into your chat, then paste your draft and any source you want checked. The material you paste goes into that chat account.</li>
       </ul>
 
       <h3>Review from a browser or phone</h3>
@@ -254,8 +254,8 @@
         <li>Drag <a class="bookmarklet" href="#analyze-heading">Review in Synthesis Story Review</a> to your bookmarks bar.
           Save the bookmark from the editor you want to use. On a published story, click it to preview the link in that same editor, or select words first to bring over a passage. If you saved an older bookmark, replace it with this one.
         </li>
-        <li><strong>Chrome or Edge.</strong> After you <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/extensions/chrome#local-install-developer-mode-for-testing">install the browser extension</a>, select a passage, right-click and choose <strong>Review this selection in Synthesis Story Review</strong>. It opens in the editor.</li>
-        <li><strong>iPhone, iPad or Mac.</strong> <a href="https://github.com/synthesisengineering/synthesis-slopcheck/blob/main/platforms/apple-shortcuts.md">Add Synthesis Story Review to Safari’s Share menu</a> with an Apple Shortcut. Share a published article to preview the captured text in the editor.</li>
+        <li><strong>Chrome or Edge.</strong> After you <a href="https://github.com/synthesisengineering/synthesis-story-review/tree/main/extensions/chrome#local-install-developer-mode-for-testing">install the browser extension</a>, select a passage, right-click and choose <strong>Review this selection in Synthesis Story Review</strong>. It opens in the editor.</li>
+        <li><strong>iPhone, iPad or Mac.</strong> <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/apple-shortcuts.md">Add Synthesis Story Review to Safari’s Share menu</a> with an Apple Shortcut. Share a published article to preview the captured text in the editor.</li>
       </ul>
 
 <!-- synthesis-installation:start -->
@@ -265,7 +265,7 @@
         <li><strong>Homebrew</strong><!--email_off--><pre><code>brew install synthesisengineering/tap/slopcheck</code></pre><!--/email_off--></li>
         <li><strong>npm</strong> (Node.js 18 or newer)<!--email_off--><pre><code>npm install -g @synthesiswork/slopcheck</code></pre><!--/email_off--></li>
         <li><strong>Bun</strong> (1.4.2 or newer)<!--email_off--><pre><code>bun add -g @synthesiswork/slopcheck</code></pre><!--/email_off--></li>
-        <li><strong>The release's own installer</strong>, which checks the archive's SHA-256 and installs to <code>~/.local/bin</code><!--email_off--><pre><code>curl -fsSL https://github.com/synthesisengineering/synthesis-slopcheck/releases/latest/download/install.sh | sh</code></pre><!--/email_off--></li>
+        <li><strong>The release's own installer</strong>, which checks the archive's SHA-256 and installs to <code>~/.local/bin</code><!--email_off--><pre><code>curl -fsSL https://github.com/synthesisengineering/synthesis-story-review/releases/latest/download/install.sh | sh</code></pre><!--/email_off--></li>
       </ul>
       <p class="install-intro">Then <code>slopcheck --list-models</code> checks the installation without a provider call. For the wider synthesis work system, see the <a href="https://synthesiswork.org/download/">downloads page</a>.</p>
 <!-- synthesis-installation:end -->
@@ -274,7 +274,7 @@
       <ul class="install-list">
         <li><strong>Install the skills</strong> in your AI agent (Claude Code, Codex, Cursor, etc.) for free. See <a href="https://github.com/synthesisengineering/synthesis-skills#install">install instructions</a>.</li>
         <li><strong>Run your own copy.</strong> A newsroom can use its own provider key and review articles in batches. <a href="developers.html">Install the review service or compare writing models</a>.</li>
-        <li>Teams building a chat integration can start with the <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/integrations/slack">Slack bot</a> or <a href="https://github.com/synthesisengineering/synthesis-slopcheck/tree/main/integrations/discord">Discord bot</a> and follow its setup instructions.</li>
+        <li>Teams building a chat integration can start with the <a href="https://github.com/synthesisengineering/synthesis-story-review/tree/main/integrations/slack">Slack bot</a> or <a href="https://github.com/synthesisengineering/synthesis-story-review/tree/main/integrations/discord">Discord bot</a> and follow its setup instructions.</li>
       </ul>
     </details>
 
@@ -283,7 +283,7 @@
   <footer class="site-footer">
     <div class="container">
       <p>Made by Rajiv Pant. Explore <a href="https://synthesiswork.org/writing/">synthesis writing</a> and the <a href="https://synthesiswork.org/">synthesis work system</a>.</p>
-      <p><a href="faq.html" target="_blank" rel="noopener" aria-label="FAQ (opens in a new tab)">FAQ</a> · <a href="developers.html">For developers</a> · <a href="https://github.com/synthesisengineering/synthesis-slopcheck">Source code</a> · <a href="LICENSE">MIT license</a> · <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">Support the free review</a></p>
+      <p><a href="faq.html" target="_blank" rel="noopener" aria-label="FAQ (opens in a new tab)">FAQ</a> · <a href="developers.html">For developers</a> · <a href="https://github.com/synthesisengineering/synthesis-story-review">Source code</a> · <a href="LICENSE">MIT license</a> · <a href="https://github.com/sponsors/rajivpant" target="_blank" rel="noopener">Support the free review</a></p>
       <p class="version">Open-source editorial review.</p>
     </div>
   </footer>

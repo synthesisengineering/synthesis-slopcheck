@@ -1009,7 +1009,7 @@ test("a writer can inspect the selected criterion and challenge a reading while 
   await page.goto(url+"/faq.html#challenge-reading");
   const answer = page.locator('[aria-labelledby="challenge-reading"]');
   assert.match(await answer.innerText(),/ten minutes/);
-  assert.equal(await answer.getByRole("link",{name:"Report a mistaken reading"}).getAttribute("href"),"https://github.com/synthesisengineering/synthesis-slopcheck/issues/new?template=editorial-feedback.md");
+  assert.equal(await answer.getByRole("link",{name:"Report a mistaken reading"}).getAttribute("href"),"https://github.com/synthesisengineering/synthesis-story-review/issues/new?template=editorial-feedback.md");
 });
 
 test("a writer can keep a chart passage or edit its exact words without confirming a source", async t => {
@@ -1269,7 +1269,7 @@ test("the introduction, walkthrough, rubric and FAQ are readable without scripts
   await page.getByText("Compare the ten-minute advice", {exact:true}).click();
   assert.ok(await page.getByText("Allow ten extra minutes on foot.", {exact:true}).isVisible());
   await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"About"}).click();
-  assert.equal(await page.getByRole("link", {name:"Suggest an improvement"}).getAttribute("href"), "https://github.com/synthesisengineering/synthesis-slopcheck/issues/new");
+  assert.equal(await page.getByRole("link", {name:"Suggest an improvement"}).getAttribute("href"), "https://github.com/synthesisengineering/synthesis-story-review/issues/new");
 });
 
 test("a journalist can inspect all five ratings and both outstanding claims after a partial fact check", async t => {

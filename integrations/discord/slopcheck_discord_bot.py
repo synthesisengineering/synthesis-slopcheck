@@ -160,7 +160,7 @@ def format_response(analysis: str) -> str:
     return (
         analysis
         + "\n\n"
-        + "_Slopcheck open source: github.com/synthesisengineering/synthesis-slopcheck • "
+        + "_Synthesis Story Review source: github.com/synthesisengineering/synthesis-story-review • "
         + "Web app: storyreview.synthesiswork.org • Support: github.com/sponsors/rajivpant_"
     )
 

@@ -48,7 +48,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = "synthesisengineering/synthesis-slopcheck"
+REPOSITORY = "synthesisengineering/synthesis-story-review"
 REMOTE = f"https://github.com/{REPOSITORY}.git"
 TITLE = "Synthesis Story Review"  # the release's title, "Synthesis Story Review <version>"
 VERSION_FILE = "packages/npm/package.json"  # the version the build reads

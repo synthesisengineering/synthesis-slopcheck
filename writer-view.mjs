@@ -150,7 +150,7 @@ export function reporterFeedback(rubric, installation) {
     }
   });
   const publicSite=installation?.installation==="public";
-  const destination=publicSite ? "https://github.com/synthesisengineering/synthesis-slopcheck/issues/new?template=editorial-feedback.md" : installation?.feedbackUrl;
+  const destination=publicSite ? "https://github.com/synthesisengineering/synthesis-story-review/issues/new?template=editorial-feedback.md" : installation?.feedbackUrl;
   const where=element("p","You can send your copied note privately to your editor.");
   if (destination) {
     const link=element("a",publicSite ? "open a public issue on GitHub" : "open this installation’s feedback page");

@@ -21,10 +21,10 @@ bun add -g @synthesiswork/slopcheck
 ~~~
 
 ~~~sh
-curl -fsSL https://github.com/synthesisengineering/synthesis-slopcheck/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/synthesisengineering/synthesis-story-review/releases/latest/download/install.sh | sh
 ~~~
 
-The release installer checks the archive’s SHA-256 and writes the command to `~/.local/bin`. Check the installed version’s options with `slopcheck --help` and its model choices with `slopcheck --list-models`. Both commands run without a key or provider call. The [release archive](https://github.com/synthesisengineering/synthesis-slopcheck/releases) and the website are published separately.
+The release installer checks the archive’s SHA-256 and writes the command to `~/.local/bin`. Check the installed version’s options with `slopcheck --help` and its model choices with `slopcheck --list-models`. Both commands run without a key or provider call. The [release archive](https://github.com/synthesisengineering/synthesis-story-review/releases) and the website are published separately.
 
 ## Analyze a file
 
