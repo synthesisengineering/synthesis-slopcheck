@@ -22,25 +22,27 @@ The Python CLI in this checkout reads your article with five editorial questions
 
 CLI 0.5.0 reports the editor’s 0–100 scores alongside the five word ratings. Its opening summary shows the five scores, their equal average when all five are available, and the lowest-rated dimensions. [Read a scorecard example](cli/README.md).
 
+The project began as SlopCheck. From CLI 0.6.0, the terminal command is `synthesis-story-review` and the npm package is `@synthesiswork/story-review`. The original [SlopCheck 0.5.0 release](https://github.com/synthesisengineering/synthesis-story-review/releases/tag/v0.5.0) remains available for people reproducing an older review.
+
 Choose one installation method. The CLI needs Python 3.9 or newer. The npm and Bun wrappers also need Node.js 18 or newer.
 
 ~~~sh
-brew install synthesisengineering/tap/slopcheck
+brew install synthesisengineering/tap/synthesis-story-review
 ~~~
 
 ~~~sh
-npm install -g @synthesiswork/slopcheck
+npm install -g @synthesiswork/story-review
 ~~~
 
 ~~~sh
-bun add -g @synthesiswork/slopcheck
+bun add -g @synthesiswork/story-review
 ~~~
 
 ~~~sh
 curl -fsSL https://github.com/synthesisengineering/synthesis-story-review/releases/latest/download/install.sh | sh
 ~~~
 
-Run `slopcheck --help` and `slopcheck --list-models` to check the commands and models in your installed version. Website and CLI releases ship independently. CLI 0.3.0 includes an article preview. Run `slopcheck --preview article.txt` to inspect a local draft without sending it to a model. [CLI guide](cli/README.md) · [Published releases](https://github.com/synthesisengineering/synthesis-story-review/releases)
+Run `synthesis-story-review --help` and `synthesis-story-review --list-models` to check the commands and models in your installed version. Website and CLI releases ship independently. CLI 0.3.0 includes an article preview. Run `synthesis-story-review --preview article.txt` to inspect a local draft without sending it to a model. [CLI guide](cli/README.md) · [Published releases](https://github.com/synthesisengineering/synthesis-story-review/releases)
 
 ## Other places to review writing
 
@@ -50,4 +52,4 @@ Open a published article from the [Chrome or Edge extension](extensions/chrome/R
 
 The [review instructions and validation](article-review.mjs) define what counts as evidence. The [editorial acceptance cases](tests/editorial-acceptance.md) show how to test a defensible judgment, including a choice to keep the writer’s words. The [recorded model comparison](evaluation/README.md#replay-two-actual-model-responses) lets you reproduce two different judgments about the same drafts. To challenge a rating, share a public or fictional passage, the intended audience, the judgment you received and what an editor would do differently. [Open an issue](https://github.com/synthesisengineering/synthesis-story-review/issues)
 
-Synthesis Story Review is distributed under the [MIT license](LICENSE). The [CLI source](cli/slopcheck.py) contains the rubric it sends with a draft. The website’s optional Detailed analysis uses the separately licensed [synthesis skills](https://github.com/synthesisengineering/synthesis-skills). [About the project](https://storyreview.synthesiswork.org/about.html) · [Support the work](https://github.com/sponsors/rajivpant)
+Synthesis Story Review is distributed under the [MIT license](LICENSE). The [CLI source](cli/story_review.py) contains the rubric it sends with a draft. The website’s optional Detailed analysis uses the separately licensed [synthesis skills](https://github.com/synthesisengineering/synthesis-skills). [About the project](https://storyreview.synthesiswork.org/about.html) · [Support the work](https://github.com/sponsors/rajivpant)

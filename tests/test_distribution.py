@@ -27,13 +27,14 @@ class DistributionTests(unittest.TestCase):
                                 "--output", str(self.release)],
                                capture_output=True, text=True)
         self.assertEqual(build.returncode, 0, build.stderr)
-        self.payload = self.release / f"slopcheck-{VERSION}.tar.gz"
+        self.payload = self.release / f"synthesis-story-review-{VERSION}.tar.gz"
         fake = self.bin / "curl"
         fake.write_text("#!/bin/sh\nwhile [ $# -gt 0 ]; do\n"
                         "case \"$1\" in -o) shift; out=$1 ;; https://*) printf '%s' \"$1\" > \"$FIXTURE_URL\" ;; esac\n"
                         "shift\ndone\ncp \"$FIXTURE_PAYLOAD\" \"$out\"\n")
         fake.chmod(0o755)
         self.env = dict(os.environ, HOME=str(self.home), PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
+                        BUN_INSTALL_CACHE_DIR=str(self.base / "bun-cache"),
                         SLOPCHECK_INSTALL_DIR=str(self.target), FIXTURE_PAYLOAD=str(self.payload),
                         FIXTURE_URL=str(self.base / "requested-url"))
 
@@ -44,29 +45,44 @@ class DistributionTests(unittest.TestCase):
         return subprocess.run(["sh", str(self.release / "install.sh")], env=self.env,
                               text=True, capture_output=True)
 
+    def test_public_installers_identify_the_product_and_install_one_command(self):
+        command = "synthesis-story-review"
+        metadata = json.loads((self.release / "npm/package.json").read_text())
+        self.assertEqual(metadata["name"], "@synthesiswork/story-review")
+        self.assertEqual(set(metadata["bin"]), {command})
+        self.assertTrue((self.release / "npm" / metadata["bin"][command]).is_file())
+        manifest = json.loads((self.release / "release.json").read_text())
+        self.assertEqual(manifest["archive"]["file"], f"{command}-{VERSION}.tar.gz")
+        self.assertEqual(manifest["npm_package"], metadata["name"])
+        formula = (self.release / f"{command}.rb").read_text()
+        self.assertIn("class SynthesisStoryReview < Formula", formula)
+        self.assertIn(f'bin/"{command}"', formula)
+        for recipe in ("PKGBUILD", ".SRCINFO"):
+            self.assertIn(command, (self.release / recipe).read_text())
+
     def test_posix_and_pinned_acquisition(self):
         self.assertEqual((ROOT / "packages/curl/install.sh").read_text().splitlines()[0], "#!/bin/sh")
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn("/main/", (self.base / "requested-url").read_text())
         self.assertIn(f"/v{VERSION}/", (self.base / "requested-url").read_text())
-        run = subprocess.run([str(self.target / "slopcheck"), "--list-models"], env=self.env,
+        run = subprocess.run([str(self.target / "synthesis-story-review"), "--list-models"], env=self.env,
                              text=True, capture_output=True)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertIn("--provider anthropic", run.stdout)
-        installed = sorted(p.relative_to(self.target / f".slopcheck-{VERSION}").as_posix()
-                           for p in (self.target / f".slopcheck-{VERSION}").rglob("*") if p.is_file())
-        self.assertEqual(installed, ["LICENSE", "README.md", "cli/slopcheck.py"])  # the tool alone, no bundled core
+        installed = sorted(p.relative_to(self.target / f".synthesis-story-review-{VERSION}").as_posix()
+                           for p in (self.target / f".synthesis-story-review-{VERSION}").rglob("*") if p.is_file())
+        self.assertEqual(installed, ["LICENSE", "README.md", "cli/story_review.py"])  # the tool alone, no bundled core
 
     def test_tampered_payload_never_installs(self):
         self.payload.write_text("print('tampered')\n")
         result = self.install()
         self.assertNotEqual(result.returncode, 0)
-        self.assertFalse((self.target / "slopcheck").exists())
+        self.assertFalse((self.target / "synthesis-story-review").exists())
 
     def test_foreign_target_preserved(self):
         self.target.mkdir(parents=True)
-        target = self.target / "slopcheck"
+        target = self.target / "synthesis-story-review"
         target.write_text("foreign file\n")
         self.assertNotEqual(self.install().returncode, 0)
         self.assertEqual(target.read_text(), "foreign file\n")
@@ -75,7 +91,7 @@ class DistributionTests(unittest.TestCase):
         first = self.install()
         self.assertEqual(first.returncode, 0, first.stderr)
         self.assertEqual(self.install().returncode, 0)
-        target = self.target / "slopcheck"
+        target = self.target / "synthesis-story-review"
         target.write_text(target.read_text() + "\n# personal edit\n")
         before = target.read_bytes()
         self.assertNotEqual(self.install().returncode, 0)
@@ -83,15 +99,15 @@ class DistributionTests(unittest.TestCase):
 
     def test_launcher_permission_change_is_preserved(self):
         self.assertEqual(self.install().returncode, 0)
-        target = self.target / "slopcheck"
+        target = self.target / "synthesis-story-review"
         target.chmod(0o644)
         self.assertNotEqual(self.install().returncode, 0)
         self.assertEqual(target.stat().st_mode & 0o777, 0o644)
 
     def test_failed_pending_recovery_preserves_evidence(self):
         self.assertEqual(self.install().returncode, 0)
-        receipt = self.target / ".slopcheck-install.json"
-        pending = self.target / ".slopcheck-install.pending.json"
+        receipt = self.target / ".synthesis-story-review-install.json"
+        pending = self.target / ".synthesis-story-review-install.pending.json"
         before = receipt.read_bytes()
         pending.write_bytes(before)
         receipt.unlink()
@@ -103,7 +119,7 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(pending.read_bytes(), before)
         self.assertFalse(receipt.exists())
         transport.write_text(original_transport)
-        payload = self.target / f".slopcheck-{VERSION}/cli/slopcheck.py"
+        payload = self.target / f".synthesis-story-review-{VERSION}/cli/story_review.py"
         payload.write_text(payload.read_text() + "\n# preserved edit\n")
         self.assertNotEqual(self.install().returncode, 0)
         self.assertTrue(pending.exists())
@@ -129,13 +145,13 @@ class DistributionTests(unittest.TestCase):
         python_bin.mkdir(parents=True)
         python = python_bin / "python3.12"
         python.symlink_to(sys.executable)
-        formula = (self.release / "slopcheck.rb").read_text()
+        formula = (self.release / "synthesis-story-review.rb").read_text()
         self.assertIn('depends_on "python@3.12"', formula)
         self.assertNotIn('depends_on "git"', formula)
         self.assertNotIn("SYNTHESIS_", formula)
         body = re.search(r'write <<~SHELL\n(.*?)\n    SHELL', formula, re.S)
         self.assertIsNotNone(body)
-        wrapper = self.base / "brew-slopcheck"
+        wrapper = self.base / "brew-synthesis-story-review"
         script = textwrap.dedent(body.group(1)) + "\n"
         script = script.replace('#{Formula["python@3.12"].opt_bin}', str(python_bin))
         script = script.replace('#{libexec}', str(self.release / "npm/vendor"))
@@ -155,14 +171,14 @@ class DistributionTests(unittest.TestCase):
             p = self.bin / name
             p.write_text("#!/bin/sh\ncase \"$1\" in --version) echo 'Python 2.7.18'; exit 0 ;; *) exit 1 ;; esac\n")
             p.chmod(0o755)
-        result = subprocess.run([node, str(ROOT / "packages/npm/bin/slopcheck.js"), "--help"],
+        result = subprocess.run([node, str(ROOT / "packages/npm/bin/story-review.js"), "--help"],
                                 env=dict(self.env, PATH=str(self.bin)), capture_output=True, text=True)
         self.assertEqual(result.returncode, 2)
         self.assertIn("Python 3.9", result.stderr)
 
     def test_installed_payload_edits_are_preserved(self):
         self.assertEqual(self.install().returncode, 0)
-        payload = self.target / f".slopcheck-{VERSION}/cli/slopcheck.py"
+        payload = self.target / f".synthesis-story-review-{VERSION}/cli/story_review.py"
         payload.write_text(payload.read_text() + "\n# local edit\n")
         before = payload.read_bytes()
         self.assertNotEqual(self.install().returncode, 0)
@@ -171,18 +187,18 @@ class DistributionTests(unittest.TestCase):
     def test_missing_launcher_recovery(self):
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
-        (self.target / "slopcheck").unlink()
+        (self.target / "synthesis-story-review").unlink()
         self.assertEqual(self.install().returncode, 0)
 
     def test_completed_launcher_interruption_recovers_from_journal(self):
         self.assertEqual(self.install().returncode, 0)
-        receipt = self.target / ".slopcheck-install.json"
+        receipt = self.target / ".synthesis-story-review-install.json"
         record = json.loads(receipt.read_text())
-        (self.target / ".slopcheck-install.pending.json").write_text(json.dumps(record))
+        (self.target / ".synthesis-story-review-install.pending.json").write_text(json.dumps(record))
         receipt.unlink()
         result = self.install()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertFalse((self.target / ".slopcheck-install.pending.json").exists())
+        self.assertFalse((self.target / ".synthesis-story-review-install.pending.json").exists())
 
     def test_npm_and_bun_install_actual_archive(self):
         npm = shutil.which("npm")
@@ -194,14 +210,14 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         packed = json.loads(result.stdout)[0]
         self.assertEqual(sorted(f["path"] for f in packed["files"]),
-                         ["LICENSE", "README.md", "bin/slopcheck.js", "package.json", "vendor/slopcheck.py"])
+                         ["LICENSE", "README.md", "bin/story-review.js", "package.json", "vendor/story_review.py"])
         archive = package / packed["filename"]
         prefix = self.base / "npm-installed"
         result = subprocess.run([npm, "install", "--global", "--prefix", str(prefix),
                                  "--ignore-scripts", "--offline", "--no-audit", "--no-fund", str(archive)],
                                 env=self.env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for binary in (prefix / "bin/slopcheck",):
+        for binary in (prefix / "bin/synthesis-story-review",):
             result = subprocess.run([str(binary), "--list-models"], env=self.env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
         consumer = self.base / "bun-consumer"
@@ -210,7 +226,7 @@ class DistributionTests(unittest.TestCase):
         result = subprocess.run([bun, "add", "--ignore-scripts", "--no-progress", str(archive)],
                                 cwd=consumer, env=self.env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        result = subprocess.run([str(consumer / "node_modules/.bin/slopcheck"), "--list-models"],
+        result = subprocess.run([str(consumer / "node_modules/.bin/synthesis-story-review"), "--list-models"],
                                 env=self.env, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.home / ".claude").exists())
@@ -229,20 +245,30 @@ class DistributionTests(unittest.TestCase):
         import tarfile
         with tarfile.open(archive) as tar:
             self.assertEqual(sorted(m.name for m in tar.getmembers()),
-                             [f"slopcheck-{VERSION}/{n}" for n in ("LICENSE", "README.md", "cli/slopcheck.py")])
+                             [f"synthesis-story-review-{VERSION}/{n}" for n in ("LICENSE", "README.md", "cli/story_review.py")])
         self.assertNotIn("core_release", manifest)
-        self.assertEqual(sorted(p.name for p in (output / "npm/vendor").iterdir()), ["slopcheck.py"])
-        self.assertEqual((output / "npm/vendor/slopcheck.py").read_bytes(), (ROOT / "cli/slopcheck.py").read_bytes())
+        self.assertEqual(sorted(p.name for p in (output / "npm/vendor").iterdir()), ["story_review.py"])
+        self.assertEqual((output / "npm/vendor/story_review.py").read_bytes(), (ROOT / "cli/story_review.py").read_bytes())
         self.assertTrue((output / "npm/LICENSE").is_file())
-        self.assertNotIn("REPLACE_WITH", (output / "slopcheck.rb").read_text())
+        self.assertNotIn("REPLACE_WITH", (output / "synthesis-story-review.rb").read_text())
         self.assertNotIn("REPLACE_WITH", (output / "PKGBUILD").read_text())
 
     def test_the_cli_offers_no_setup_or_lifecycle_commands(self):
-        result = subprocess.run([sys.executable, str(ROOT / "cli/slopcheck.py"), "--help"],
+        result = subprocess.run([sys.executable, str(ROOT / "cli/story_review.py"), "--help"],
                                 env=self.env, text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        for retired in ("slopcheck setup", "slopcheck synthesis", "dormant"):
+        for retired in ("synthesis-story-review setup", "synthesis-story-review synthesis", "dormant"):
             self.assertNotIn(retired, result.stdout)
+
+    def test_the_original_source_command_points_to_its_successor_and_previews_the_file(self):
+        article = self.base / "draft.txt"
+        article.write_text("A loose board lifted under the inspector’s hand.")
+        result = subprocess.run([sys.executable, str(ROOT / "cli/slopcheck.py"), "--preview", str(article)],
+                                env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.strip(), article.read_text())
+        self.assertIn("synthesis-story-review", result.stderr)
+        self.assertIn("https://storyreview.synthesiswork.org/", result.stderr)
 
 
 class CurlCancellationTests(unittest.TestCase):
@@ -266,8 +292,8 @@ class CurlCancellationTests(unittest.TestCase):
         worker.write_text(python_code)
         setup_code = python_code
         with tarfile.open(archive,'w:gz') as output:
-            for name,data in [('cli/slopcheck.py',setup_code.encode())]:
-                member=tarfile.TarInfo('slopcheck-9.8.7/'+name);member.size=len(data);member.mode=0o755
+            for name,data in [('cli/story_review.py',setup_code.encode())]:
+                member=tarfile.TarInfo('synthesis-story-review-9.8.7/'+name);member.size=len(data);member.mode=0o755
                 output.addfile(member,io.BytesIO(data))
         source=(ROOT/'packages/curl/install.sh').read_text()
         installer.write_text(source.replace('@VERSION@','9.8.7').replace('@ARCHIVE_SHA256@',hashlib.sha256(archive.read_bytes()).hexdigest()))
@@ -283,7 +309,7 @@ class CurlCancellationTests(unittest.TestCase):
         import signal,time
         for phase in ('transport',):
             for sig in (signal.SIGINT,signal.SIGTERM,signal.SIGHUP):
-                with self.subTest(phase=phase,signal=sig),tempfile.TemporaryDirectory(prefix='slopcheck-cancel-') as tmp:
+                with self.subTest(phase=phase,signal=sig),tempfile.TemporaryDirectory(prefix='synthesis-story-review-cancel-') as tmp:
                     root=Path(tmp).resolve();command,env,prefix=self.fixture(root,phase)
                     child=None
                     parent=subprocess.Popen(command,env=env,start_new_session=True,stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
@@ -297,8 +323,8 @@ class CurlCancellationTests(unittest.TestCase):
                         self.assertEqual(parent.wait(timeout=5),-sig)
                         self.assertEqual((root/'stopped').read_text(),str(int(sig)))
                         with self.assertRaises(ProcessLookupError):os.kill(child,0)
-                        self.assertFalse(list(prefix.glob('.slopcheck-download-*')))
-                        self.assertFalse((prefix/'.slopcheck-install.json').exists())
+                        self.assertFalse(list(prefix.glob('.synthesis-story-review-download-*')))
+                        self.assertFalse((prefix/'.synthesis-story-review-install.json').exists())
                     finally:
                         if child:
                             try:os.kill(child,signal.SIGTERM)
@@ -311,11 +337,11 @@ class CurlCancellationTests(unittest.TestCase):
         import signal
         for phase in ('transport',):
             for mode,expected in [('exit',23),('signal',-signal.SIGTERM)]:
-                with self.subTest(phase=phase,mode=mode),tempfile.TemporaryDirectory(prefix='slopcheck-status-') as tmp:
+                with self.subTest(phase=phase,mode=mode),tempfile.TemporaryDirectory(prefix='synthesis-story-review-status-') as tmp:
                     command,env,prefix=self.fixture(Path(tmp).resolve(),phase,mode)
                     result=subprocess.run(command,env=env,capture_output=True,timeout=5)
                     self.assertEqual(result.returncode,expected,result.stderr.decode())
-                    self.assertFalse(list(prefix.glob('.slopcheck-download-*')))
+                    self.assertFalse(list(prefix.glob('.synthesis-story-review-download-*')))
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ Synthesis Story Review is an MIT-licensed editorial reviewer. The browser editor
 
 - The journalist editor starts in `index.html` and `app.js`. Article review instructions and validation live in `article-review.mjs`. The chart and passages are rendered by `article-view.mjs`. The worked pages use saved fictional material.
 - `article-input/` extracts text from public articles. `functions/` hosts the sponsored browser review on Pages. `hosting/` implements the private service, metering, versioned machine API and MCP adapter. `evaluation/` builds and replays blinded comparisons.
-- `cli/slopcheck.py` produces the terminal’s written analysis. `packages/` holds the npm launcher, installer and packaging sources. `workers/email-in/`, `integrations/` and `extensions/chrome/` have instructions next to their implementations.
+- `cli/story_review.py` produces the terminal’s written analysis. `packages/` holds the npm launcher, installer and packaging sources. `workers/email-in/`, `integrations/` and `extensions/chrome/` have instructions next to their implementations.
 - The [distribution workflow](.github/workflows/distribution.yml) defines what runs for a pull request. The [editorial acceptance guide](tests/editorial-acceptance.md) describes decisions that a test of syntax or navigation cannot establish.
 
 ## Change and test rules
@@ -18,7 +18,7 @@ From the repository root, run the relevant workflow commands. For the full Pytho
 ~~~sh
 python3 -m unittest discover -s tests -v
 sh -n packages/curl/install.sh
-node --check packages/npm/bin/slopcheck.js
+node --check packages/npm/bin/story-review.js
 python3 -m compileall -q cli scripts
 npm ci --prefix article-input --ignore-scripts --no-audit --no-fund
 npm ci --prefix hosting --ignore-scripts --no-audit --no-fund

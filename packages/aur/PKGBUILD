@@ -1,17 +1,17 @@
-pkgname=slopcheck
-pkgver=0.3.0
+pkgname=synthesis-story-review
+pkgver=0.6.0
 pkgrel=1
 pkgdesc='Inspect writing quality with your chosen model provider'
 arch=('any')
 url='https://storyreview.synthesiswork.org/'
 license=('MIT')
 depends=('python>=3.9')
-source=('https://github.com/synthesisengineering/synthesis-story-review/releases/download/v0.3.0/slopcheck-0.3.0.tar.gz')
-sha256sums=('9d39479cca9f389048cc02afded45d3475cfa04371f253402b2e60fec5e17141')
+source=('https://github.com/synthesisengineering/synthesis-story-review/releases/download/v0.6.0/synthesis-story-review-0.6.0.tar.gz')
+sha256sums=('c64ed21f1eea2450c3875058ed8f339cfaf5f90919a7538af50509281ef62b87')
 
 package() {
-  cd "$srcdir/slopcheck-$pkgver"
-  install -Dm755 cli/slopcheck.py "$pkgdir/usr/bin/slopcheck"
+  cd "$srcdir/synthesis-story-review-$pkgver"
+  install -Dm755 cli/story_review.py "$pkgdir/usr/bin/synthesis-story-review"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
 }

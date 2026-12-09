@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Synthesis Story Review Discord bot.
 
-A self-hosted Discord bot. Slash command `/slopcheck` accepts a text argument
-(or runs on the message a user replied to) and returns the analysis.
+A self-hosted Discord bot. Use `/synthesis-story-review` with the text to review,
+or choose “Review this message” from a message’s Apps menu.
 
 Architecture mirrors the Slack scaffold: this bot is a thin wrapper around
-the slopcheck hosted-tier Function or a BYOK provider call. Stateless.
+the hosted editorial reviewer or a provider configured by the operator.
 
 Privacy: this bot does not store conversation history. Discord itself keeps
 the messages in the server, same as any other Discord interaction.
@@ -29,7 +29,7 @@ from pathlib import Path
 
 # The deployed repository includes the same standard-library adapters as the CLI.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cli"))
-from slopcheck import PROVIDERS, PROVIDER_CALL
+from story_review import PROVIDERS, PROVIDER_CALL
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from passage_review import format_passage_review, review_system_prompt
 
@@ -66,14 +66,25 @@ async def on_ready():
     print(f"Synthesis Story Review logged in as {client.user} (ready).")
 
 
-@tree.command(name="slopcheck", description="Run slopcheck on the provided text.")
+@tree.command(name="synthesis-story-review", description="Review a passage and see what to revise, keep or check.")
+@app_commands.describe(text="The passage to send to the configured reviewer.")
+async def story_review_command(interaction: discord.Interaction, text: str):
+    await review_text(interaction, text)
+
+
+@tree.command(name="slopcheck", description="Review a passage with Synthesis Story Review, formerly SlopCheck.")
 @app_commands.describe(text="The passage to send to the configured reviewer.")
 async def slopcheck_command(interaction: discord.Interaction, text: str):
+    await review_text(interaction, text, notice="SlopCheck is now `/synthesis-story-review`. "
+                                               "<https://storyreview.synthesiswork.org/>\n\n")
+
+
+async def review_text(interaction: discord.Interaction, text: str, notice: str = ""):
     await interaction.response.defer(thinking=True)
 
     if len(text) > MAX_INPUT_CHARS:
         await interaction.followup.send(
-            f"That's {len(text):,} characters — over the {MAX_INPUT_CHARS:,} cap. "
+            f"{notice}That's {len(text):,} characters — over the {MAX_INPUT_CHARS:,} cap. "
             "Select a shorter passage and send that passage to the bot."
         )
         return
@@ -81,11 +92,11 @@ async def slopcheck_command(interaction: discord.Interaction, text: str):
     try:
         analysis = run_slopcheck(text)
     except Exception as e:
-        await interaction.followup.send(f"Synthesis Story Review error: {e}")
+        await interaction.followup.send(f"{notice}Synthesis Story Review error: {e}")
         return
 
     # Discord messages cap at 2000 chars; split if needed.
-    for chunk in split_for_discord(format_response(analysis)):
+    for chunk in split_for_discord(notice + format_response(analysis)):
         await interaction.followup.send(chunk)
 
 

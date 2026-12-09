@@ -1,7 +1,7 @@
 {
-  "name": "@synthesiswork/slopcheck",
-  "version": "0.5.0",
-  "description": "Command-line editorial analysis of writing, with a choice of model provider and a Markdown report.",
+  "name": "@synthesiswork/story-review",
+  "version": "0.6.0",
+  "description": "Synthesis Story Review (formerly SlopCheck) reviews writing quality and identifies claims to check.",
   "license": "MIT",
   "author": "Rajiv Pant",
   "homepage": "https://storyreview.synthesiswork.org/",
@@ -21,7 +21,7 @@
     "editor"
   ],
   "bin": {
-    "slopcheck": "./bin/slopcheck.js"
+    "synthesis-story-review": "./bin/story-review.js"
   },
   "files": [
     "bin/",

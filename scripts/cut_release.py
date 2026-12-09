@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Release the slopcheck CLI from GitHub's main: preflight, build, publish the GitHub release and the Homebrew formula,
+"""Release the Synthesis Story Review CLI from GitHub's main: preflight, build, publish the GitHub release and the Homebrew formula,
 and read each back. npm, the page and the email Worker are separate steps this tool names and never runs.
 
     python3 scripts/cut_release.py --output <a new directory> --dry-run   # the checks and the plan; changes nothing
@@ -21,7 +21,7 @@ Then everything comes from a fresh clone of the repository from GitHub at that c
      back from GitHub and compare it with the build byte for byte;
   3. publish the draft as latest, which puts the tag on GitHub at that commit (the curl installer reads the latest
      release), and read the tag and the release back;
-  4. open the Homebrew tap's pull request that sets Formula/slopcheck.rb to the built formula, set to merge itself when
+  4. open the Homebrew tap's pull request that sets Formula/synthesis-story-review.rb to the built formula, set to merge itself when
      the tap's checks pass, wait for it to merge and read the formula back from the tap's main. The formula follows
      the published archive, as packages/npm/PUBLISHING.md requires.
 Nothing is public before step 3, and a run that stops before then deletes its own draft, so a run again starts clean.
@@ -52,11 +52,11 @@ REPOSITORY = "synthesisengineering/synthesis-story-review"
 REMOTE = f"https://github.com/{REPOSITORY}.git"
 TITLE = "Synthesis Story Review"  # the release's title, "Synthesis Story Review <version>"
 VERSION_FILE = "packages/npm/package.json"  # the version the build reads
-NPM_PACKAGE = "@synthesiswork/slopcheck"
-FORMULA = "slopcheck"  # the formula's name: its file in the build, the archive's prefix and the tap branch's
+NPM_PACKAGE = "@synthesiswork/story-review"
+FORMULA = "synthesis-story-review"  # the formula's name: its file in the build, the archive's prefix and the tap branch's
 TAP = "synthesisengineering/homebrew-tap"
 TAP_FORMULA = f"Formula/{FORMULA}.rb"
-CLI = "cli/slopcheck.py"
+CLI = "cli/story_review.py"
 # What git reads and runs for a release is the repository's own objects and nothing its config adds.
 GIT = ("git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
 EXACT = re.compile(r"\d+\.\d+\.\d+")
@@ -273,6 +273,11 @@ def preflight(repo: Path, output: Path, notes_file: str, run, sleep) -> tuple:
             problems.append(detail)
     else:
         problems.append("cannot read HEAD")
+    # The release updates an existing formula. Verify the tap before creating a public tag.
+    try:
+        tap_formula(run)
+    except ReleaseError as exc:
+        problems.append(str(exc))
     return version, head, problems
 
 
@@ -307,7 +312,7 @@ def built_release(output: Path, version: str, clone: Path) -> dict:
     record = parse_json(record_file.read_text(encoding="utf-8")) or {}
     package = parse_json(package_file.read_text(encoding="utf-8")) or {}
     formula = formula_file.read_text(encoding="utf-8")
-    cli, vendored = clone / CLI, output / "npm" / "vendor" / "slopcheck.py"
+    cli, vendored = clone / CLI, output / "npm" / "vendor" / "story_review.py"
     cli_checksum = digest(cli) if cli.is_file() else "none"
     wrong = ([f"release.json names version {record.get('version')!r}"] * (record.get("version") != version)
              + ["release.json does not name the built archive and its checksum"]

@@ -35,6 +35,19 @@ def installed_bot(platform):
 
 
 class IntegrationReports(unittest.TestCase):
+    def test_former_discord_command_names_its_successor_and_reviews_the_original_text_once(self):
+        bot = installed_bot("discord")
+        interaction = Mock()
+        interaction.response.defer = AsyncMock()
+        interaction.followup.send = AsyncMock()
+        with patch.object(bot, "run_slopcheck", return_value="Keep the exact detail.") as reviewer:
+            asyncio.run(bot.slopcheck_command(interaction, EXAMPLE["draft"]))
+        reviewer.assert_called_once_with(EXAMPLE["draft"])
+        reply = "\n".join(call.args[0] for call in interaction.followup.send.await_args_list)
+        self.assertIn("`/synthesis-story-review`", reply)
+        self.assertIn("https://storyreview.synthesiswork.org/", reply)
+        self.assertIn("Keep the exact detail.", reply)
+
     def test_messages_use_editorial_rubric_and_link_reporting_to_the_exact_words(self):
         for platform in ("slack", "discord"):
             with self.subTest(platform=platform):
@@ -43,7 +56,7 @@ class IntegrationReports(unittest.TestCase):
                 def review(request, **options):
                     responses.append(json.loads(request.data))
                     return io.BytesIO(json.dumps({"text": json.dumps(EXAMPLE["response"])}).encode())
-                with patch("urllib.request.urlopen", side_effect=review):
+                with patch.object(bot.urllib.request, "urlopen", side_effect=review):
                     if platform == "slack":
                         say = Mock()
                         bot.handle_dm({"channel_type": "im", "text": EXAMPLE["draft"]}, say, None)
@@ -52,7 +65,7 @@ class IntegrationReports(unittest.TestCase):
                         interaction = Mock()
                         interaction.response.defer = AsyncMock()
                         interaction.followup.send = AsyncMock()
-                        asyncio.run(bot.slopcheck_command(interaction, EXAMPLE["draft"]))
+                        asyncio.run(bot.story_review_command(interaction, EXAMPLE["draft"]))
                         report = interaction.followup.send.await_args.args[0]
                 self.assertEqual(len(responses), 1)
                 self.assertIn("synthesis-editorial-rubric/1", responses[0]["systemPrompt"])

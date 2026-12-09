@@ -2,7 +2,7 @@
 # Release builder binds the archive version and checksum before publication.
 set -eu
 if ! command -v python3 >/dev/null 2>&1; then
-  echo 'slopcheck requires Python 3.9 or later.' >&2
+  echo 'synthesis-story-review requires Python 3.9 or later.' >&2
   exit 2
 fi
 exec python3 - "$@" <<'SLOPCHECK_INSTALLER'
@@ -22,13 +22,13 @@ import tempfile
 
 VERSION = "@VERSION@"
 ARCHIVE_SHA256 = "@ARCHIVE_SHA256@"
-ARCHIVE_URL = "https://github.com/synthesisengineering/synthesis-story-review/releases/download/v%s/slopcheck-%s.tar.gz" % (VERSION, VERSION)
+ARCHIVE_URL = "https://github.com/synthesisengineering/synthesis-story-review/releases/download/v%s/synthesis-story-review-%s.tar.gz" % (VERSION, VERSION)
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def atomic(path, data, mode=0o600):
-    fd, temporary = tempfile.mkstemp(prefix=".slopcheck-", dir=path.parent)
+    fd, temporary = tempfile.mkstemp(prefix=".synthesis-story-review-", dir=path.parent)
     temporary = Path(temporary)
     try:
         with os.fdopen(fd, "wb") as stream:
@@ -92,13 +92,13 @@ def main():
     prefix = Path(args.prefix).expanduser().absolute()
     directory(prefix)
     prefix.mkdir(parents=True, exist_ok=True)
-    target = prefix / "slopcheck"
-    receipt = prefix / ".slopcheck-install.json"
-    journal = prefix / ".slopcheck-install.pending.json"
-    lock = prefix / ".slopcheck-install.lock"
-    release = prefix / (".slopcheck-" + VERSION)
+    target = prefix / "synthesis-story-review"
+    receipt = prefix / ".synthesis-story-review-install.json"
+    journal = prefix / ".synthesis-story-review-install.pending.json"
+    lock = prefix / ".synthesis-story-review-install.lock"
+    release = prefix / (".synthesis-story-review-" + VERSION)
     directory(release)
-    body = ("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " " + shlex.quote(str(release / "cli/slopcheck.py")) + ' "$@"\n').encode()
+    body = ("#!/bin/sh\nexec " + shlex.quote(sys.executable) + " " + shlex.quote(str(release / "cli/story_review.py")) + ' "$@"\n').encode()
     for path in (target, receipt, journal, lock):
         regular(path)
     with lock.open("a") as held:
@@ -118,8 +118,8 @@ def main():
             owner = pending if pending is not None and sha(target) == pending["sha256"] else prior
             if (owner.get("target") != str(target) or owner.get("sha256") != sha(target)
                     or owner.get("mode") != (target.stat().st_mode & 0o777)):
-                raise ValueError("Existing slopcheck is unknown or edited; preserved.")
-        fd, temporary = tempfile.mkstemp(prefix=".slopcheck-download-", dir=prefix)
+                raise ValueError("Existing synthesis-story-review is unknown or edited; preserved.")
+        fd, temporary = tempfile.mkstemp(prefix=".synthesis-story-review-download-", dir=prefix)
         os.close(fd)
         download = Path(temporary)
         try:
@@ -133,13 +133,13 @@ def main():
                     raise ValueError("Release exceeds archive limits.")
                 for member in members:
                     path = PurePosixPath(member.name)
-                    if not member.isfile() or path.is_absolute() or ".." in path.parts or not path.parts or path.parts[0] != "slopcheck-" + VERSION:
+                    if not member.isfile() or path.is_absolute() or ".." in path.parts or not path.parts or path.parts[0] != "synthesis-story-review-" + VERSION:
                         raise ValueError("Release has an unsafe archive member.")
                     relative = Path(*path.parts[1:])
                     if relative.as_posix() in files or str(relative) == ".":
                         raise ValueError("Release has a duplicate archive member.")
                     files[relative.as_posix()] = (archive.extractfile(member).read(), member.mode & 0o755)
-            if "cli/slopcheck.py" not in files:
+            if "cli/story_review.py" not in files:
                 raise ValueError("Release is missing executable components.")
             expected = {name: (hashlib.sha256(data).hexdigest(), mode) for name, (data, mode) in files.items()}
             if release.exists():
@@ -152,7 +152,7 @@ def main():
                     raise ValueError("Existing release was edited or is incomplete; preserved for review.")
             else:
                 # TemporaryDirectory only removes the exact directory it created.
-                with tempfile.TemporaryDirectory(prefix=".slopcheck-stage-", dir=prefix) as staging:
+                with tempfile.TemporaryDirectory(prefix=".synthesis-story-review-stage-", dir=prefix) as staging:
                     staged = Path(staging) / "release"
                     staged.mkdir()
                     for name, (data, mode) in files.items():
@@ -182,7 +182,7 @@ def main():
             download.unlink(missing_ok=True)
     print("Installed Synthesis Story Review %s. No agent hooks or services were activated." % VERSION)
     if str(prefix) not in os.environ.get("PATH", "").split(os.pathsep):
-        print("Add %s to PATH to use the slopcheck command." % prefix)
+        print("Add %s to PATH to use the synthesis-story-review command." % prefix)
 
 try:
     main()
@@ -193,9 +193,9 @@ except Cancelled as exc:
     os.kill(os.getpid(), exc.signum)
     sys.exit(128 + exc.signum)
 except ChildFailure as exc:
-    print("slopcheck install: %s" % exc, file=sys.stderr)
+    print("synthesis-story-review install: %s" % exc, file=sys.stderr)
     sys.exit(exc.code)
 except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
-    print("slopcheck install: %s" % exc, file=sys.stderr)
+    print("synthesis-story-review install: %s" % exc, file=sys.stderr)
     sys.exit(2)
 SLOPCHECK_INSTALLER

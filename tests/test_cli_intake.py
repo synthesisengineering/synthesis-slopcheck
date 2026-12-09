@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 
-CLI = Path(__file__).resolve().parents[1] / "cli" / "slopcheck.py"
+CLI = Path(__file__).resolve().parents[1] / "cli" / "story_review.py"
 SPEC = importlib.util.spec_from_file_location("slopcheck_intake", CLI)
 cli = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(cli)

@@ -2,10 +2,10 @@
 """Synthesis Story Review Slack bot.
 
 A self-hosted Slack bot. When mentioned in a channel or DM'd, it grabs the
-message text (or a thread parent's text), runs slopcheck on it via the hosted
+message text (or a thread parent's text), reviews it via the hosted
 tier (or BYOK if configured), and replies with the analysis.
 
-Architecture: thin wrapper around the existing slopcheck hosted-tier Function.
+The bot uses the hosted passage-review endpoint or an operator's provider key.
 This bot does not duplicate any analysis logic — it sends the text to
 https://storyreview.synthesiswork.org/api/hosted/analyze and posts the response
 back.
@@ -39,7 +39,7 @@ from pathlib import Path
 
 # The deployed repository includes the same standard-library adapters as the CLI.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cli"))
-from slopcheck import PROVIDERS, PROVIDER_CALL
+from story_review import PROVIDERS, PROVIDER_CALL
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from passage_review import format_passage_review, review_system_prompt
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Thin wrapper that runs the vendored Python CLI.
 //
-// The actual logic lives in the Python file at `vendor/slopcheck.py` (copied
-// from `cli/slopcheck.py` in the repository at build time). This wrapper
+// The actual logic lives in the Python file at `vendor/story_review.py` (copied
+// from `cli/story_review.py` in the repository at build time). This wrapper
 // only locates Python 3 and forwards arguments.
 
 const { spawn } = require("node:child_process");
@@ -29,15 +29,15 @@ function main() {
   const python = findPython();
   if (!python) {
     console.error(
-      "slopcheck requires Python 3.9 or later. Install it from https://www.python.org/downloads or your package manager, then try again."
+      "synthesis-story-review requires Python 3.9 or later. Install it from https://www.python.org/downloads or your package manager, then try again."
     );
     process.exit(2);
   }
 
-  const scriptPath = path.join(__dirname, "..", "vendor", "slopcheck.py");
+  const scriptPath = path.join(__dirname, "..", "vendor", "story_review.py");
   if (!existsSync(scriptPath)) {
     console.error(
-      `slopcheck CLI not found at ${scriptPath}. Reinstall the package: npm install -g @synthesiswork/slopcheck`
+      `synthesis-story-review CLI not found at ${scriptPath}. Reinstall the package: npm install -g @synthesiswork/story-review`
     );
     process.exit(2);
   }
@@ -52,7 +52,7 @@ function main() {
     else process.exit(code ?? 2);
   });
   child.on("error", (err) => {
-    console.error("Failed to start slopcheck:", err.message);
+    console.error("Failed to start synthesis-story-review:", err.message);
     process.exit(2);
   });
 }

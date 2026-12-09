@@ -5,7 +5,7 @@ from pathlib import Path
 import subprocess
 import unittest
 
-from cli import slopcheck
+from cli import story_review
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,8 +16,8 @@ class EditorialArtifact(unittest.TestCase):
         source = ROOT / "editorial-rubric.json"
         rubric = json.loads(source.read_bytes())
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
-        self.assertEqual(slopcheck.RUBRIC_SHA256, digest)
-        self.assertEqual(slopcheck.SHARED_RUBRIC, rubric)
+        self.assertEqual(story_review.RUBRIC_SHA256, digest)
+        self.assertEqual(story_review.SHARED_RUBRIC, rubric)
         script = """
           import {articleRequest} from './article-review.mjs';
           import {reviewMetadata} from './review-contract.mjs';
@@ -36,7 +36,7 @@ class EditorialArtifact(unittest.TestCase):
             self.assertEqual(request, actual["requests"][0])
         for rule in rubric["evidenceRules"]:
             self.assertIn(rule["instruction"], actual["requests"][0]["systemPrompt"])
-            self.assertIn(rule["instruction"], slopcheck.EDITORIAL_RUBRIC)
+            self.assertIn(rule["instruction"], story_review.EDITORIAL_RUBRIC)
 
     def test_archived_reviews_do_not_acquire_a_new_rubric(self):
         script = """

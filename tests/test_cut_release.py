@@ -26,10 +26,10 @@ _spec.loader.exec_module(release)
 SLUG = "synthesisengineering/synthesis-story-review"
 REMOTE = f"https://github.com/{SLUG}.git"
 TAP = "synthesisengineering/homebrew-tap"
-TAP_FORMULA = "Formula/slopcheck.rb"
+TAP_FORMULA = "Formula/synthesis-story-review.rb"
 SHA, OTHER, TAP_MAIN, TAP_BLOB = "a" * 40, "b" * 40, "c" * 40, "f" * 40
 VERSION = "0.3.0"
-ARCHIVE = f"slopcheck-{VERSION}.tar.gz"
+ARCHIVE = f"synthesis-story-review-{VERSION}.tar.gz"
 ARCHIVE_URL = f"https://github.com/{SLUG}/releases/download/v{VERSION}/{ARCHIVE}"
 ARCHIVE_BYTES = b"archive of " + VERSION.encode()
 OLD_FORMULA = ('class Slopcheck < Formula\n  url "https://github.com/%s/releases/download/v0.2.0/'
@@ -128,7 +128,7 @@ class World:
             assert rest[-2] == REMOTE, rest
             self.clone = Path(rest[-1])
             self.clone.mkdir(parents=True)
-            for name in ("packages/npm/package.json", "CHANGELOG.md", "cli/slopcheck.py"):
+            for name in ("packages/npm/package.json", "CHANGELOG.md", "cli/story_review.py"):
                 if (self.repo / name).is_file():
                     (self.clone / name).parent.mkdir(parents=True, exist_ok=True)
                     (self.clone / name).write_bytes((self.repo / name).read_bytes())
@@ -228,6 +228,8 @@ class World:
         path = next(item for item in a if item.startswith("repos/"))
         fields = dict(a[i + 1].split("=", 1) for i, item in enumerate(a) if item in ("-f", "-F"))
         if method == "GET" and path == f"repos/{TAP}/contents/{TAP_FORMULA}?ref=main":
+            if self.tap_text is None:
+                return done('{"message":"Not Found"}', "gh: Not Found (HTTP 404)", 1)
             return done(json.dumps({"content": base64.b64encode(self.tap_text.encode()).decode(), "sha": TAP_BLOB}))
         if method == "GET" and path == f"repos/{TAP}/git/ref/heads/main":
             return done(json.dumps({"object": {"sha": TAP_MAIN}}))
@@ -251,19 +253,19 @@ class World:
             return done("", self.build_error, 1)
         out = Path(argv[3])
         (out / "npm" / "vendor").mkdir(parents=True)
-        cli = (self.clone / "cli" / "slopcheck.py").read_bytes()
-        (out / "npm" / "vendor" / "slopcheck.py").write_bytes(cli if self.vendor is None else self.vendor)
+        cli = (self.clone / "cli" / "story_review.py").read_bytes()
+        (out / "npm" / "vendor" / "story_review.py").write_bytes(cli if self.vendor is None else self.vendor)
         (out / ARCHIVE).write_bytes(ARCHIVE_BYTES)
         (out / "install.sh").write_text(f"#!/bin/sh\n# {sha256(ARCHIVE_BYTES)}\n")
-        record = {"schema_version": 1, "version": VERSION, "npm_package": "@synthesiswork/slopcheck",
+        record = {"schema_version": 1, "version": VERSION, "npm_package": "@synthesiswork/story-review",
                   "archive": {"file": ARCHIVE, "url": ARCHIVE_URL, "sha256": sha256(ARCHIVE_BYTES)},
                   "cli_sha256": sha256(cli), "installer_sha256": sha256((out / "install.sh").read_bytes())}
         (out / "release.json").write_text(json.dumps(record))
-        (out / "slopcheck.rb").write_text(
-            f'class Slopcheck < Formula\n  url "{ARCHIVE_URL}"\n  sha256 "{sha256(ARCHIVE_BYTES)}"\nend\n')
+        (out / "synthesis-story-review.rb").write_text(
+            f'class SynthesisStoryReview < Formula\n  url "{ARCHIVE_URL}"\n  sha256 "{sha256(ARCHIVE_BYTES)}"\nend\n')
         (out / "PKGBUILD").write_text(f"pkgver={VERSION}\n")
         (out / ".SRCINFO").write_text(f"pkgver = {VERSION}\n")
-        (out / "npm" / "package.json").write_text(json.dumps({"name": "@synthesiswork/slopcheck", "version": VERSION}))
+        (out / "npm" / "package.json").write_text(json.dumps({"name": "@synthesiswork/story-review", "version": VERSION}))
         return done(json.dumps(record))
 
 
@@ -274,7 +276,7 @@ class ReleaseTests(unittest.TestCase):
         base = Path(temporary.name).resolve()
         self.repo = base / "checkout"
         (self.repo / "cli").mkdir(parents=True)
-        (self.repo / "cli" / "slopcheck.py").write_bytes(CLI_BYTES)
+        (self.repo / "cli" / "story_review.py").write_bytes(CLI_BYTES)
         self.write_version(VERSION)
         self.output = base / "built"
         self.world = World(self.repo)
@@ -283,7 +285,7 @@ class ReleaseTests(unittest.TestCase):
     def write_version(self, version):
         (self.repo / "packages" / "npm").mkdir(parents=True, exist_ok=True)
         (self.repo / "packages" / "npm" / "package.json").write_text(
-            json.dumps({"name": "@synthesiswork/slopcheck", "version": version}))
+            json.dumps({"name": "@synthesiswork/story-review", "version": version}))
 
     def release(self, *extra):
         self.before = (json.dumps(self.world.releases, sort_keys=True, default=repr), dict(self.world.tags))
@@ -344,7 +346,7 @@ class ReleaseTests(unittest.TestCase):
         self.world.vendor = b"print('another')\n"
         code, printed = self.release()
         self.assertEqual(code, 1, printed)
-        self.assertIn("the npm package does not vendor the clone's cli/slopcheck.py", printed)
+        self.assertIn("the npm package does not vendor the clone's cli/story_review.py", printed)
         self.assert_nothing_published()
 
     def test_a_dry_run_checks_prints_the_plan_and_changes_nothing(self):
@@ -359,9 +361,16 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual([c for c in self.world.commands if c[0] == sys.executable], [])
         self.assertFalse(self.output.exists())
 
+    def test_missing_renamed_homebrew_formula_stops_before_tag_publication(self):
+        self.world.tap_text = None
+        code, printed = self.release()
+        self.assertEqual(code, 1, printed)
+        self.assertIn(TAP_FORMULA, printed)
+        self.assert_nothing_published()
+
     def test_preflight_refuses_and_publishes_nothing(self):
         cases = {
-            "the tree has uncommitted changes": lambda w: setattr(w, "dirty", " M cli/slopcheck.py\n"),
+            "the tree has uncommitted changes": lambda w: setattr(w, "dirty", " M cli/story_review.py\n"),
             f"is not the tip of {SLUG} main": lambda w: setattr(w, "main", OTHER),
             f"already has v{VERSION}": lambda w: w.tags.update({VERSION: OTHER}),
             "already has v0.4.0, higher than 0.3.0": lambda w: w.tags.update({"0.4.0": OTHER}),
@@ -464,10 +473,10 @@ class ReleaseTests(unittest.TestCase):
         self.assertFalse(self.world.releases[f"v{VERSION}"]["draft"])
 
     def test_a_tap_that_already_serves_the_release_gets_no_pull_request(self):
-        self.world.tap_text = f'class Slopcheck < Formula\n  url "{ARCHIVE_URL}"\n  sha256 "{sha256(ARCHIVE_BYTES)}"\n'
+        self.world.tap_text = f'class SynthesisStoryReview < Formula\n  url "{ARCHIVE_URL}"\n  sha256 "{sha256(ARCHIVE_BYTES)}"\n'
         code, printed = self.release()
         self.assertEqual(code, 0, printed)
-        self.assertIn("Homebrew already serves slopcheck 0.3.0", printed)
+        self.assertIn("Homebrew already serves synthesis-story-review 0.3.0", printed)
         self.assertEqual(self.ran("gh", "pr", "create"), [])
 
     def test_a_tap_pull_request_whose_checks_fail_leaves_the_release_not_complete(self):
