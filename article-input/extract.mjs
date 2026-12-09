@@ -105,6 +105,31 @@ function paragraphsFrom(root) {
   return lines;
 }
 
+function headlineBreadcrumb(heading, pageUrl) {
+  const trail = heading?.previousElementSibling;
+  if (!heading?.closest("header") || !trail?.matches("section,div,ol,ul")) return;
+  const current = trail.lastElementChild;
+  if (!current || compact(current.textContent) !== compact(heading.textContent)) return;
+  if (trail.querySelector("img,figure,blockquote,p,time,button")) return;
+
+  const prefix = trail.cloneNode(true);
+  prefix.lastElementChild.remove();
+  const links = [...prefix.querySelectorAll("a[href]")];
+  if (!links.length) return;
+  const page = new URL(pageUrl);
+  const articlePath = page.pathname.replace(/\/+$/u, "");
+  for (const link of links) {
+    let section;
+    try { section = new URL(link.getAttribute("href"), page); } catch { return; }
+    const sectionPath = section.pathname.replace(/\/+$/u, "");
+    if (section.origin !== page.origin || !articlePath.startsWith(sectionPath + "/")) return;
+    link.remove();
+  }
+  for (const icon of prefix.querySelectorAll("svg")) icon.remove();
+  // Any remaining words could be an editor's introduction. Keep that text.
+  if (/^[\s/›»→>·|–—-]*$/u.test(prefix.textContent)) return paragraphsFrom(trail);
+}
+
 export function extractArticle(html, url, partialResponse=false) {
   const {document:doc} = parseHTML(html);
   if (!doc.documentElement || !doc.body) throw new ImportProblem("unreadable");
@@ -116,6 +141,7 @@ export function extractArticle(html, url, partialResponse=false) {
   const lead = compact(doc.querySelector('main .gem-c-lead-paragraph, article [itemprop="description"], main .standfirst, main .article-deck, article .dek')?.textContent);
   const continued = !!doc.querySelector('link[rel~="next"], article a[rel~="next"]');
   const heading = doc.querySelector("h1");
+  const breadcrumb = headlineBreadcrumb(heading, url);
   const article = heading?.closest("article") || doc.querySelector('[itemprop="articleBody"]') ||
     doc.querySelector("main article,article,main,[role=main]");
   const hasArticleParagraph = article?.querySelector("p") && (article.matches("article,[itemprop=articleBody]") || articles.length === 1);
@@ -137,6 +163,9 @@ export function extractArticle(html, url, partialResponse=false) {
   const parsed = new Readability(doc,readabilityOptions).parse();
   if (!parsed?.content) throw new ImportProblem("unreadable");
   let lines = paragraphsFrom(parsed.content);
+  if (breadcrumb?.length && breadcrumb.every((line, i) => lines[i] === line)) {
+    lines = lines.slice(breadcrumb.length);
+  }
   if (lines[0] === title) lines.shift();
   const end = lines.findIndex((line,i) => i > 1 && /^[-–—]\s*end\s*[-–—]$/i.test(line));
   if (end >= 0) lines = lines.slice(0,end);

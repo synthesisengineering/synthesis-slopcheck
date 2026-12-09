@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {onRequest as pagesPreview} from "../functions/api/import.js";
 import {extractArticle} from "../article-input/extract.mjs";
+
 import {importResponse, previewArticle, checkedUrl, isPublicAddress, readBounded} from "../article-input/import.mjs";
 import {readFile} from "node:fs/promises";
 import vm from "node:vm";
@@ -523,4 +524,23 @@ test("the imported page, its limitations and an editor's results sheet remain di
   assert.match(plain.profile[0].componentScope,/submitted words refer to material/);
   assert.throws(()=>reviewInput({...input,draftId:"bad",coverage:{components:[{kind:"embed"}],additional:0}}));
   assert.throws(()=>reviewInput({...input,draftId:"large",draft:"x".repeat(47900)}),/48,000/);
+});
+
+test("a headline breadcrumb stays out of the article while an editorial introduction stays in", () => {
+  const url = "https://news.example.org/local/transit/evening-ferry";
+  const title = "The evening ferry";
+  const lead = "At the last crossing, a deckhand counted seven bicycles before lowering the ramp.";
+  const ending = "The final passenger wheeled her bicycle into the rain.";
+  const page = introduction => `<!doctype html><html><head><title>${title}</title></head>
+    <body><main><article><header>${introduction}<h1>${title}</h1><p>February 9, 2026</p></header>
+    <p>${lead}</p><p>${ending}</p></article></main></body></html>`;
+  const trail = `<section><a href="/local">Local</a><svg></svg><a href="/local/transit">Transit</a><span>${title}</span></section>`;
+  const preview = extractArticle(page(trail), url);
+  assert.equal(preview.title, title);
+  assert.doesNotMatch(preview.text, /Local|Transit|The evening ferry/);
+  assert.match(preview.text, /February 9, 2026/);
+  assert.ok(preview.text.includes(lead) && preview.text.endsWith(ending));
+
+  const introduction = `<section>From our <a href="/local">local desk</a>, a series called <span>${title}</span></section>`;
+  assert.match(extractArticle(page(introduction), url).text, /From our local desk, a series called The evening ferry/);
 });
