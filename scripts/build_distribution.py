@@ -48,7 +48,7 @@ def main():
     installer = (ROOT / "packages/curl/install.sh").read_text().replace("@VERSION@", version).replace("@ARCHIVE_SHA256@", digest)
     (output / "install.sh").write_text(installer)
     (output / "install.sh").chmod(0o755)
-    url = "https://github.com/synthesisengineering/synthesis-slopcheck/releases/download/v%s/%s" % (version, archive_name)
+    url = "https://github.com/synthesisengineering/synthesis-story-review/releases/download/v%s/%s" % (version, archive_name)
     package = output / "npm"
     (package / "bin").mkdir(parents=True)
     (package / "vendor").mkdir()

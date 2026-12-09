@@ -6,7 +6,7 @@ pkgbase = slopcheck
 	arch = any
 	license = MIT
 	depends = python>=3.9
-	source = https://github.com/synthesisengineering/synthesis-slopcheck/releases/download/v0.3.0/slopcheck-0.3.0.tar.gz
+	source = https://github.com/synthesisengineering/synthesis-story-review/releases/download/v0.3.0/slopcheck-0.3.0.tar.gz
 	sha256sums = 9d39479cca9f389048cc02afded45d3475cfa04371f253402b2e60fec5e17141
 
 pkgname = slopcheck

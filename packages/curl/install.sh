@@ -22,7 +22,7 @@ import tempfile
 
 VERSION = "@VERSION@"
 ARCHIVE_SHA256 = "@ARCHIVE_SHA256@"
-ARCHIVE_URL = "https://github.com/synthesisengineering/synthesis-slopcheck/releases/download/v%s/slopcheck-%s.tar.gz" % (VERSION, VERSION)
+ARCHIVE_URL = "https://github.com/synthesisengineering/synthesis-story-review/releases/download/v%s/slopcheck-%s.tar.gz" % (VERSION, VERSION)
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()

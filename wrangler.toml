@@ -1,4 +1,4 @@
-# Cloudflare Pages + Functions configuration for synthesis-slopcheck.
+# Cloudflare Pages + Functions configuration for Synthesis Story Review.
 #
 # The packager builds the public asset directory and adds the review service's D1 binding.
 # Anything under `functions/` deploys as a Pages Function with filesystem-based

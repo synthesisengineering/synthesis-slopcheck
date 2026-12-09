@@ -6,7 +6,7 @@ The toolbar also accepts pasted text. The extension transfers a selection into t
 
 ## Local install (developer mode) for testing
 
-1. Download or clone the [source repository](https://github.com/synthesisengineering/synthesis-slopcheck). Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
+1. Download or clone the [source repository](https://github.com/synthesisengineering/synthesis-story-review). Open `chrome://extensions` in Chrome or `edge://extensions` in Edge.
 2. Turn on **Developer mode**, choose **Load unpacked** and select the checkout’s `extensions/chrome` folder. Open the browser’s extensions menu to locate or pin Synthesis Story Review.
 3. On a public article, try a context-menu selection and compare its exact words with what appears in the editor. You decide when to send a review.
 

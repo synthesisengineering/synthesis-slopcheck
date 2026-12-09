@@ -53,7 +53,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Optional
 
-# ---------- Model catalog (mirrors engines.yaml; see synthesis-slopcheck/providers.js) ----------
+# ---------- Model catalog (mirrors engines.yaml; see providers.js at the repository root) ----------
 
 PROVIDERS = {
     "openai": {

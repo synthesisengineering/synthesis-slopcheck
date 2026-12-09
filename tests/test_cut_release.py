@@ -23,7 +23,7 @@ _spec = importlib.util.spec_from_file_location("slopcheck_cut_release", ROOT / "
 release = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(release)
 
-SLUG = "synthesisengineering/synthesis-slopcheck"
+SLUG = "synthesisengineering/synthesis-story-review"
 REMOTE = f"https://github.com/{SLUG}.git"
 TAP = "synthesisengineering/homebrew-tap"
 TAP_FORMULA = "Formula/slopcheck.rb"

@@ -2,7 +2,7 @@
 // Thin wrapper that runs the vendored Python CLI.
 //
 // The actual logic lives in the Python file at `vendor/slopcheck.py` (copied
-// from `synthesis-slopcheck/cli/slopcheck.py` at build time). This wrapper
+// from `cli/slopcheck.py` in the repository at build time). This wrapper
 // only locates Python 3 and forwards arguments.
 
 const { spawn } = require("node:child_process");

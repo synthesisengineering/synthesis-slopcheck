@@ -19,7 +19,7 @@ test("a writer can open the FAQ from a draft and find the review, methodology an
   assert.match(faq, /href="index\.html"/);
   const example = faq.match(/href="index\.html#content=([^"]+)"/);
   assert.equal(decodeURIComponent(example[1]), mixedDraft);
-  assert.match(faq, /href="https:\/\/github\.com\/synthesisengineering\/synthesis-slopcheck"/);
+  assert.match(faq, /href="https:\/\/github\.com\/synthesisengineering\/synthesis-story-review"/);
   for (const host of ["originality.ai", "gptzero.me", "prowritingaid.com", "hemingwayapp.com"]) {
     assert.ok(faq.includes('href="https://' + host + '/'), host);
   }

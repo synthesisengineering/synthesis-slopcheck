@@ -7,9 +7,9 @@
   "homepage": "https://storyreview.synthesiswork.org/",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/synthesisengineering/synthesis-slopcheck.git"
+    "url": "git+https://github.com/synthesisengineering/synthesis-story-review.git"
   },
-  "bugs": "https://github.com/synthesisengineering/synthesis-slopcheck/issues",
+  "bugs": "https://github.com/synthesisengineering/synthesis-story-review/issues",
   "keywords": [
     "slop-detection",
     "ai-detection",
