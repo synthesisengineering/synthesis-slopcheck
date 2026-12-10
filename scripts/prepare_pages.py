@@ -15,7 +15,7 @@ PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mj
           "article-review.mjs", "article-edits.mjs", "model-api.mjs", "developers.html", "compare.html", "compare.css", "compare.mjs",
           "comparison-core.mjs", "compare-transfer.mjs", "review-contract.mjs", "evaluation/library-pair.mjs",
           "evaluation/recorded-pair.mjs", "evaluation/recordings/library-before.json", "evaluation/recordings/library-after.json",
-          "draft-intake.mjs", "reporting-intake.mjs", "reporting-sources.mjs", "page-capture.mjs", "article-coverage.mjs", "material-view.mjs",
+          "draft-intake.mjs", "draft-links.mjs", "reporting-intake.mjs", "reporting-sources.mjs", "page-capture.mjs", "article-coverage.mjs", "material-view.mjs",
           "provenance.html", "provenance.mjs", "provenance-view.mjs")
 
 

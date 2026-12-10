@@ -2,6 +2,7 @@ import {Readability} from "@mozilla/readability";
 import {parseHTML} from "linkedom/worker";
 import {ImportProblem} from "./errors.mjs";
 import {removeArticlePromotions} from "./promotions.mjs";
+import {linksInText} from "../reporting-sources.mjs";
 import {captionLocations, pageComponents, restorePhotoCaptions, retainSidebarTables, rootForExtractedText, tableRows} from "./components.mjs";
 
 const blocks = new Set(["ARTICLE","SECTION","DIV","P","H1","H2","H3","H4","H5","H6","LI","BLOCKQUOTE","FIGCAPTION","TR","PRE"]);
@@ -185,6 +186,7 @@ export function extractArticle(html, url, partialResponse=false) {
   const warning = continued ? "This article links to another page. Check the ending and add any missing text, or review this excerpt." :
     partialResponse || markedEnding || shorterThanDeclared || lines.length < 3 || text.length < 90 ?
       "Synthesis Story Review could not verify the ending. Check the publisher’s copy and add any missing text, or review this excerpt." : "";
-  return {title:title || compact(parsed.title), site, url, text, warning, ...(warning ? {excerpt:true} : {}),
+  const links = linksInText(parsed.content,url).filter(link=>text.includes(link.label));
+  return {title:title || compact(parsed.title), site, url, text, warning, ...(links.length ? {links} : {}), ...(warning ? {excerpt:true} : {}),
     ...(continued || partialResponse ? {knownIncomplete:true} : {}), ...(coverage ? {coverage} : {})};
 }

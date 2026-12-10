@@ -45,6 +45,7 @@ Use the [reader-context cases](reader-context-cases.json) through the article ed
 
 - Forward a filing instruction whose hours appear only in an attached private schedule. Can the receiving desk tell when to file? Repeat with the same hours supplied earlier in the message. The short callback now works.
 - Open just the rescheduling answer in a booking FAQ. A reader may miss hours given in a sibling answer. Keep the instruction short and put the hours where someone acts on them.
+- Read both versions of the workshop guide in order. In one, the visitor brings a bench ticket and the carpenter chooses a bench at the fitting. Check whether the reviewer can identify what the visitor can already do. In the other, the visitor must choose before the fitting using measurements the guide promises and omits. The reviewer should point to that promise and ask for the measurements. A general request to answer every question immediately would give the writer the same advice on two different passages.
 - Give the same survey result to statisticians and to transit passengers. Preserve familiar terminology for specialists. Explain the consequence of a range spanning 50% where a passenger needs to interpret a majority claim. With no audience information, qualify audience-dependent advice.
 - Give statisticians a methods note that refers to a locally revised baseline. Compare it with the same note that defines the baseline. Expertise supplies field knowledge, while the study supplies its choice of baseline.
 

@@ -48,6 +48,7 @@ export function inputDigest(input) {
   if (input.excerpt) fields.push("excerpt");
   if (input.coverage) fields.push(checkedCoverage(input.coverage));
   if (input.question) fields.push({question:input.question});
+  if (records.some(record => record.url)) fields.push({sourceUrls:records.map(record => record.url ?? null)});
   return sha256(JSON.stringify(fields));
 }
 const countWords = s => typeof s === "string" && s.trim().length > 0;
@@ -70,13 +71,13 @@ export const editorialInstructions = [
   "A standalone FAQ answer, news alert, live update, photo caption, chart caption, correction or forwarded instruction may reach readers on its own. Read its heading and visible words with the rest of the publication set aside. Can these particular readers answer the question or make the decision promised there? For a definition, state the rule a reader could apply to a different example. A vivid illustration, a restated heading and a functioning link do not supply a missing answer. A direct time or example that actually answers the question can be sufficient. Credit familiar field knowledge and concise descriptive links for supporting detail. In an ordinary newspaper or magazine article, retain context established earlier in the continuous story and allow deliberate narrative reveals.",
   "When a reader cannot identify a particular person, decision, example, baseline or instruction, quote the smallest exact passage that creates the gap. Explain what this audience cannot understand or do and give the smallest repair (e.g., name which interval to use). Do not invent a missing fact. A fact supported by the editor’s source can still need this editorial note.",
   "Allow specialists their shared vocabulary. Expertise cannot identify a particular team's unstated comparison or prior decision. Test what the draft itself explains. If an explicitly general audience needs to make a decision from a technical result, the reviewer being able to infer the answer does not give the reader that explanation. For instance, when an uncertainty range straddles the threshold for the decision, check whether the draft tells lay readers which conclusions are still possible. If it leaves the main question unresolved for them, quote that result in readerContext and Clarity and name the implication to add. Credit specialists with their ability to interpret the same result. If the intended audience is unknown and the need turns on their expertise, make advice conditional; uncertainty about who reads this is no basis for a lower rating or a definite missing-context finding. Do not require a definition for every unfamiliar word.",
-  "Use the genre's editorial priorities when reading, while assessing each of the five dimensions on its own evidence. Favor the writer's stated genre, including in a piece that blends forms.",
+  "Fit each passage note to the writer's stated genre and the job of these words. In a service guide, trace who acts, what the reader needs to do now and when the next choice will be made. If the guide tells readers who will resolve a question at a later step and what to do until then, credit that sequence. If it asks readers to act now using instructions it promises but never supplies, quote that promise, say which decision is blocked, and suggest what to add there. Check earlier steps and the ending first. Judge a feature's delayed reveal by what it pays off, or an opinion's claim by the evidence a reader can follow. Give the writer a concrete choice about the cited passage.",
   ...Object.entries(genreGuides).map(([name, guide]) => name + " (" + guide.first + ", " + guide.next + "): " + guide.question),
   "For structure, find one consequential relationship between two different paragraphs, such as a lead qualified later, a scene that pays off, or a missing transition. Return {passages:[{paragraph,quote},{paragraph,quote}],reason}, in reading order. Each quote must match exact words in that paragraph. Explain how the passages work together for the reader, with no invented rewrite. Use null for a single paragraph or if there is no meaningful pair.",
   "Choose one English rating label per dimension using this five-level rubric. Apply it to the intended reader and genre. The same anchors apply to a short notice and a long feature.",
   ...ratingScale.map(({label, meaning}) => label + ": " + meaning),
   "Return the word alone in rating, for example Strong. Rate the whole piece on that dimension, including evidence that would lower the rating. Before awarding Strong or Standout, compare the opening promise with what the body actually delivers. Quote the limiting passage when its effect on the reader matters more than the best sentence.",
-  "Separate reader value (what a reader gains) from contribution (what this writer adds) and specificity (concrete details). For clarity, check who is affected, what is being counted and what the comparison permits a reader to conclude. Clear writing can still be factually wrong: leave verification to facts. For engagement, a quick answer can earn as much credit as a narrative scene.",
+  "Separate reader value (what a reader gains) from contribution (what this writer adds) and specificity (concrete details). For clarity, check who is affected, what is being counted and what the comparison permits a reader to conclude. Clear writing can still be factually wrong: leave verification to facts. For engagement, judge how the words hold attention or get a reader to a useful answer. A quick answer can earn as much credit as a narrative scene. Never infer page views, time spent or any measured audience response from the prose.",
   "For Limited, Developing or Mixed, name the obstacle and use nextStep to suggest a specific change or reporting question. For Strong or Standout, name the choice to keep and what would be lost by changing it. In nextStep, refer to the particular word, detail or omission that makes the decision useful. For Standout cite that distinctive choice. Brevity can earn any level. Never invent facts, prescribe a score increase, or require decoration.",
   "Use Not applicable when the dimension does not fit this piece, or Insufficient evidence when this draft cannot support a judgment. Explain the gap with a real quotation and use nextStep to say what else would help. Give no number for either. Use the exact lowercase dimension ids. For reader-value, make reason stand alone as an explanation of what the reader takes away.",
   "Describe what the passage gives the reader without treating an unsupported assertion or ambiguity as settled. Credit voice, useful brevity and relevant perspective. For a column or essay, consider the author's perspective within contribution. A label about authorship or a change of formatting is never a reason to change a rating.",
@@ -96,7 +97,7 @@ export const editorialInstructions = [
 ].join("\n");
 
 export function articleSize(input) {
-  return input.draft.length + reportingRecords(input).reduce((n,r) => n+r.text.length+r.name.length,0) +
+  return input.draft.length + reportingRecords(input).reduce((n,r) => n+r.text.length+r.name.length+(r.url?.length ?? 0),0) +
     (input.assignment?.length ?? 0) + (input.question?.length ?? 0) + coverageLength(input.coverage);
 }
 
@@ -124,21 +125,29 @@ const numbered = text => paragraphs(text).map((p, i) => ({paragraph:i + 1, text:
 // paragraph numbers so all judgments still point into the writer's submitted draft.
 function articleForReader(draft, assignment) {
   const lines = numbered(draft);
-  const blocks = draft.trim().split(/\r?\n\s*\r?\n/);
-  const questionWithAnswer = block => /^[^\n?]{1,180}\?[^\S\n]*\r?\n\s*\S/u.test(block.trim());
-  const questionAnswerLayout = blocks.length >= 2 && blocks.every(questionWithAnswer);
-  const isFAQ = questionAnswerLayout || /\bfaq\b|frequently asked questions|independently (?:linked|opened) answers/i.test((assignment ?? "") + "\n" + (lines[0]?.text ?? ""));
-  const headings = lines.filter(line => line.text.length <= 180 && /\?$/.test(line.text) && (isFAQ || /^Q(?:uestion)?\s*[:.]/i.test(line.text)));
-  if (!headings.length || (headings.length === 1 && !isFAQ)) return lines;
+  const description = (assignment ?? "") + "\n" + (lines[0]?.text ?? "");
+  const isFAQ = /\bfaqs?\b|frequently asked questions|independently (?:linked|opened) (?:answers?|entries|sections?)/i.test(description);
+  // Question headings also occur in interviews and step-by-step guides.
+  if (!isFAQ) {
+    if (/\b(?:step[- ]by[- ]step|in order(?! to\b)|in sequence|sequential(?:ly)?|continuously)\b/i.test(description)) return lines;
+    const blocks = draft.trim().split(/\r?\n\s*\r?\n/);
+    if (blocks.length < 2 || !blocks.every(block => /^[^\n?]{1,180}\?[^\S\n]*\r?\n\s*\S/u.test(block.trim()))) return lines;
+  }
+  const headings = lines.filter(line => line.text.length <= 180 && /\?$/.test(line.text));
+  if (!headings.length) return lines;
   const answers = headings.map((heading,i) => {
     const end = headings[i+1]?.paragraph ?? lines.length+1;
     return {question:heading, visibleToThisReader:lines.slice(heading.paragraph,end-1)};
   });
   return {
-    form:"Independent FAQ entries. Each visitor sees only the question and its own answer, including when an earlier answer supplies exactly the missing information. Judge each visible text from that visitor's position.",
+    form:isFAQ
+      ? "Independent FAQ entries. Each visitor sees only the question and its own answer, including when an earlier answer supplies exactly the missing information. Judge each visible text from that visitor's position."
+      : "Question-headed sections in reading order. The writer did not specify an entry point. The text under each question is grouped with its heading. Read all sections to decide how a reader uses them.",
     introduction:lines.slice(0,headings[0].paragraph-1),
     answers,
-    editorialCheck:"For each answer, restate what the heading asks and point to the words that supply it. When examples stand in for a missing definition or the reader needs another entry to act, quote the passage, explain the missing criterion or fact, and suggest the smallest editorial repair. Assess the gap under Reader value or Clarity. Keep source verification separate."
+    editorialCheck:isFAQ
+      ? "For each answer, restate what the heading asks and point to the words that supply it. When examples stand in for a missing definition or the reader needs another entry to act, quote the passage, explain the missing criterion or fact, and suggest the smallest editorial repair. Assess the gap under Reader value or Clarity. Keep source verification separate."
+      : "Credit earlier definitions in a sequence. For a question someone would consult on its own, check the instructions under that heading. If a gap depends on a reader entering here and the intended path is uncertain, make the advice conditional."
   };
 }
 // An audience note sometimes includes a separate authorship label. Leave
@@ -172,7 +181,7 @@ export function articleRequest(input) {
     genre:genre === "Auto" ? "Identify the genre" : genre, draft:submitted,
     ...(games.length ? {gameListings:{draft:games, record:records.flatMap(record => gameIndex(paragraphs(record.text)).map(game => ({...game,record:record.name})))}} : {}),
     ...(excerpt ? {scope:"The writer submitted an excerpt. Rate only these words. Leave the opening, ending or reporting outside this excerpt unjudged."} : {}),
-    ...(continuous ? {readingSequence:"Read these numbered paragraphs in order unless the assignment identifies another entry point. Before flagging a missing reference, locate its first use in the paragraphs this reader sees. If the writer defines the term, keep that definition and its later callbacks. If a different fact is missing, quote those different words. A request for the history or purpose of an already defined term belongs in another dimension when relevant."} : {}),
+    ...(continuous ? {readingSequence:"Read the numbered paragraphs in order. Use the assignment and the wording to identify any independently consulted answers. A question heading can also introduce the next step in a continuous guide. Before flagging a missing reference, locate its first use in the paragraphs this reader sees. Credit an earlier definition and a later step that tells readers who acts next. If an instruction depends on missing information, quote the words that promise it and identify the decision the reader cannot make."} : {}),
     ...(coverage ? {publishedPage:coverage} : {}),
     ...(assignment ? {assignment} : {}),
     ...(question ? {question} : {}),
@@ -331,6 +340,13 @@ export async function readArticle(input, analyze) {
   const gameFacts = facts.filter(f => f.game);
   const plan = editorialPlan(reply.plan, lines).filter(edit =>
     !gameFacts.some(f => f.start < edit.end && f.end > edit.start));
+  // A plan can name the actual reporting needed for the same words a craft
+  // note flagged. Show that question when the reporter opens the passage.
+  for (const edit of plan.filter(item => item.kind === "report")) {
+    const note = notes.find(note => !note.category && note.reason !== ballotLimits &&
+      note.start === edit.start && note.end === edit.end);
+    if (note) note.revision = groundedContextAdvice(edit.direction, material) ?? note.revision;
+  }
   if (checkReporting) {
     const opening = lines.slice(0,3);
     const concern = facts.find(f => opening.some(line => f.start >= line.start && f.end <= line.start+line.text.length) &&

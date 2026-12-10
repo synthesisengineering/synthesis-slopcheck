@@ -860,6 +860,7 @@ test("the direct quality question defines the rubric and leads to the illustrate
   assert.match(opening.split(/[.!?]/, 1)[0], /quality.*readers/i);
   const explanation = await answer.innerText();
   for (const { label } of axes) assert.ok(explanation.toLowerCase().includes(label.toLowerCase()), label);
+  assert.match(explanation, /how long they stayed.*audience data/i);
   assert.match(explanation, /passage/i);
   assert.match(explanation, /fact check/i);
   assert.match(explanation, /center.*farther|farther.*center/is);
@@ -875,6 +876,7 @@ test("the direct quality question defines the rubric and leads to the illustrate
     assert.equal(await dimension.getByRole("heading").innerText(), label);
     assert.match(await dimension.locator(".axis-question").innerText(), /\?$/);
   }
+  assert.match(await page.locator("article#engagement").innerText(), /page views.*audience analytics/i);
 });
 
 test("a reader can follow a direct textGrain link and understand what Synthesis Story Review checks", async t => {
@@ -951,10 +953,11 @@ test("the editor's full-article example opens a usable offline reading without r
   const point = chart.locator('.radar-dot[data-axis="reader-value"]');
   await point.click();
   assert.match(await evidence.locator("h4").innerText(), /Reader value/);
-  const engagement = page.getByRole("button", {name:"Engagement Standout (94/100)"});
+  const engagement = page.getByRole("button", {name:"Engaging writing Standout (94/100)"});
   await engagement.focus();
   await page.keyboard.press("Enter");
   assert.equal(await engagement.getAttribute("aria-pressed"), "true");
+  assert.match(await evidence.innerText(), /page views and time spent come from audience analytics/i);
   assert.match(await evidence.locator(".quality-action").innerText(), /key/);
   await evidence.getByRole("button",{name:"Edit in draft"}).click();
   assert.match(await selection(), /brass key/);
@@ -1021,7 +1024,7 @@ test("a writer can keep a chart passage or edit its exact words without confirmi
   const before = await factStatus.innerText();
   assert.equal(await evidence.getByRole("button",{name:"Keep",exact:true}).count(),1);
   await evidence.getByRole("button",{name:"Keep",exact:true}).click();
-  await page.getByRole("button",{name:"Engagement Standout (94/100)"}).click();
+  await page.getByRole("button",{name:"Engaging writing Standout (94/100)"}).click();
   await page.getByRole("button",{name:"Clarity Developing (48/100)"}).click();
   assert.equal(await evidence.getByRole("button",{name:"Keep",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await factStatus.innerText(),before);
@@ -1116,7 +1119,8 @@ test("fresh reviews explain word ratings and missing points beside the story sco
 
 test("a word-rated review opens the editorial passages and keeps its five-axis chart readable on narrow screens", async t => {
   const {browser, url} = await openSite(t);
-  for (const viewport of [{width:621,height:854}, {width:390,height:844}, {width:1280,height:720}, {width:320,height:740}, {width:320,height:568}]) {
+  for (const viewport of [{width:320,height:568}, {width:320,height:740}, {width:360,height:800}, {width:390,height:844},
+    {width:621,height:854}, {width:768,height:1024}, {width:1280,height:720}, {width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     await page.route("**/api/review", async route => {
       if (route.request().method() !== "POST") return route.continue();
@@ -1143,6 +1147,14 @@ test("a word-rated review opens the editorial passages and keeps its five-axis c
       assert.ok(bounds && Math.round(bounds.y) >= 0 && Math.round(bounds.y + bounds.height) <= viewport.height,
         `The initial ${viewport.width}×${viewport.height} view must show ${await element.getAttribute("role") || await element.innerText()} (${JSON.stringify(bounds)}).`);
     }
+    for (const row of libraryStory.reply.profile) {
+      await page.locator(`.quality-row[data-axis="${row.id}"]`).click();
+      assert.equal(await quote.innerText(), row.quote);
+    }
+    assert.equal(await chart.getByText("Engaging writing", {exact:true}).evaluate(label => {
+      const bounds = label.getBBox();
+      return bounds.x >= 0 && bounds.x + bounds.width <= label.ownerSVGElement.viewBox.baseVal.width;
+    }), true, "The whole engagement label fits the radar");
     await page.close();
   }
 });
@@ -1259,7 +1271,7 @@ test("the introduction, walkthrough, rubric and FAQ are readable without scripts
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), file);
   }
   await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"Quality profile"}).click();
-  for (const label of ["Reader value","Contribution","Specificity","Clarity","Engagement"]) {
+  for (const label of ["Reader value","Contribution","Specificity","Clarity","Engaging writing"]) {
     assert.ok(await page.getByRole("heading", {name:label, exact:true}).isVisible(), label);
   }
   await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"Tutorial"}).click();
@@ -1382,7 +1394,7 @@ test("library article shows distinct ratings and a single decision for the openi
   const evidence = page.getByRole("region",{name:"Passage behind the rating"});
   await evidence.waitFor();
   const clarity = page.getByRole("button",{name:"Clarity Developing (48/100)"});
-  const strength = page.getByRole("button",{name:"Engagement Standout (94/100)"});
+  const strength = page.getByRole("button",{name:"Engaging writing Standout (94/100)"});
   assert.equal(await clarity.getAttribute("data-band"),"developing");
   assert.equal(await strength.getAttribute("data-band"),"strong");
   const color = row => row.locator(".quality-word").evaluate(el=>getComputedStyle(el).color);
@@ -1502,6 +1514,104 @@ test("a stopped link preview keeps the address and offers the next editorial ste
   await draft.fill(guide.input.draft);
   assert.ok(await page.getByRole("button",{name:"Review my draft",exact:true}).isEnabled());
   assert.deepEqual(submissions, []);
+});
+
+test("a reporter can use a source from a formatted paste after a publisher declines an article", async t => {
+  const [matchedFacts] = JSON.parse(await readFile(new URL("../footbridge-facts.json",import.meta.url),"utf8"));
+  const {browser,url} = await openSite(t);
+  const context = await browser.newContext({permissions:["clipboard-read","clipboard-write"],viewport:{width:390,height:844}});
+  const page = await context.newPage();
+  const articleUrl = "https://news.example.org/footbridge";
+  const sourceUrl = "https://records.example.org/works-notice-14";
+  const imports = [], submissions = [];
+  await page.route("**/api/import", route => {
+    const requested = route.request().postDataJSON().url;
+    imports.push(requested);
+    if (requested === articleUrl) return route.fulfill({status:403,json:{code:"refused"}});
+    assert.equal(requested,sourceUrl);
+    return route.fulfill({json:{title:guide.input.source.name,text:guide.input.source.text,url:sourceUrl}});
+  });
+  await page.route("**/api/review", route => {
+    if (route.request().method() === "GET") return route.continue();
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({json:{text:JSON.stringify({...guide.reply,facts:matchedFacts})}});
+  });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  await draft.fill(articleUrl);
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  const recovery = page.getByRole("region",{name:"The publisher declined the request"});
+  await recovery.waitFor();
+  assert.equal(await recovery.getByRole("link",{name:"Open the publisher’s page"}).getAttribute("href",{timeout:2000}),articleUrl);
+  await recovery.getByRole("button",{name:"Paste article text"}).click();
+  const plain = guide.input.draft;
+  const html = '<p>' + plain.replace('signed route','<a href="' + sourceUrl + '">signed route</a>') + '</p>';
+  await page.evaluate(async ({plain,html}) => navigator.clipboard.write([new ClipboardItem({
+    'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})
+  })]),{plain,html});
+  await draft.press('ControlOrMeta+v');
+  await page.waitForFunction(expected => document.getElementById('content').value===expected,plain,{timeout:3000});
+  const links = page.getByRole("region",{name:"Links in your draft"});
+  assert.equal(await links.getByRole("link",{name:/signed route/}).getAttribute("href",{timeout:2000}),sourceUrl);
+  assert.deepEqual(imports,[articleUrl]);
+  assert.deepEqual(submissions,[]);
+  await links.getByRole("button",{name:"Add as reporting"}).click();
+  await page.waitForFunction(text => document.getElementById('source-text').value===text,guide.input.source.text);
+  assert.deepEqual(imports,[articleUrl,sourceUrl]);
+  assert.deepEqual(submissions,[]);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByRole("heading",{name:"Your second read"}).waitFor();
+  assert.equal(submissions.length,1);
+  assert.equal(submissions[0].draft,plain);
+  assert.deepEqual(submissions[0].source,{...guide.input.source,url:sourceUrl});
+  await page.locator(".fact-panel > summary").click();
+  await page.locator(".fact-panel").getByRole("button",{name:/step-free|Dock Street/i}).first().click();
+  const evidence = page.locator(".writing-note:visible .note-passage");
+  assert.equal(await evidence.locator("mark").last().innerText(),"The signed route along Dock Street is step-free.");
+  assert.equal(await evidence.getByRole("link",{name:/Open source/}).getAttribute("href",{timeout:3000}),sourceUrl);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await context.close();
+});
+
+test("a linked record can be pasted after a public refusal while a managed edition keeps its access policy",async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const article = "https://news.example.org/mill-street";
+  const notice = "https://works.example.org/notice";
+  const edition = "https://edition.example.org/briefing";
+  const requests = [];
+  await page.route("**/api/import",route => {
+    const link = route.request().postDataJSON().url;
+    requests.push(link);
+    if (link === article) return route.fulfill({json:{url:article,title:"Mill Street",text:guide.input.draft,
+      links:[{label:"signed route",url:notice},{label:"Dock Street",url:edition}]}});
+    return route.fulfill({status:403,json:{code:link===notice ? "subscriber_only" : "publisher_access"}});
+  });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  await draft.fill(article);
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  const links = page.getByRole("region",{name:"Links in your draft"});
+  const managed = links.getByRole("listitem").filter({hasText:"Dock Street"});
+  await managed.getByRole("button",{name:"Add as reporting"}).click();
+  await managed.getByText(/installation manages access/).waitFor();
+  assert.equal(await managed.getByRole("button",{name:"Paste a source passage"}).count(),0);
+  const published = links.getByRole("listitem").filter({hasText:"signed route"});
+  await published.getByRole("button",{name:"Add as reporting"}).click();
+  await published.getByRole("button",{name:"Paste a source passage"}).click();
+  const passage = page.getByLabel("Passage from the record");
+  assert.equal(await passage.inputValue(),"");
+  assert.equal(await passage.evaluate(node=>node===document.activeElement),true);
+  await passage.fill(guide.input.source.text);
+  await published.getByRole("button",{name:"Show reporting passage"}).click();
+  assert.deepEqual(requests,[article,edition,notice]);
+  assert.equal(await page.locator("[data-record-origin] a").getAttribute("href"),notice);
+  await draft.fill("A different story.");
+  await links.waitFor({state:"hidden"});
+  assert.equal(await passage.inputValue(),guide.input.source.text);
+  await page.getByRole("button",{name:"Remove source link"}).click();
+  assert.equal(await page.locator("[data-record-origin] a").getAttribute("href"),null);
+  assert.equal(await passage.inputValue(),guide.input.source.text);
 });
 
 test("link recovery preserves the reporter's work and can review a selected passage on a phone", async t => {
@@ -1958,11 +2068,11 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     await desk.getByText("Previous draft 78.8/100").waitFor();
     assert.match(await desk.innerText(),/82\/100/);
     assert.match(await desk.locator(".component-scores").innerText(),/Clarity 68\/100\s*was 48/);
-    assert.match(await desk.locator(".component-scores").innerText(),/Engagement 90\/100\s*was 94/);
+    assert.match(await desk.locator(".component-scores").innerText(),/Engaging writing 90\/100\s*was 94/);
     const comparison=desk.getByRole("region",{name:"Your revision comparison"});
     assert.deepEqual(await comparison.locator(".revision-pair blockquote").allTextContents(),[
       libraryTrial.reply.plan[0].quote,"The gate counted entries, including repeat visits."]);
-    assert.match(await comparison.innerText(),/Clarity rose\. Engagement fell/);
+    assert.match(await comparison.innerText(),/Clarity rose\. Engaging writing fell/);
     assert.equal(await desk.locator(".component-scores").getByText("unchanged",{exact:true}).count(),3);
     if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await comparison.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-tradeoffs-"+viewport.width+".png")});
     assert.equal(requests.length,2);
@@ -2128,7 +2238,7 @@ test("a reporter retries a paragraph move, compares the available dimensions and
   assert.match(await change.innerText(),/End of paragraph 2/);
   assert.match(await change.innerText(),/no source match for the moved passage/);
   assert.equal(await change.locator("blockquote").first().textContent(),draft.split(/\n\s*\n/u)[4]);
-  assert.equal(await page.locator(".component-scores li").filter({hasText:"Engagement"}).locator("small").textContent(),"no paired point score");
+  assert.equal(await page.locator(".component-scores li").filter({hasText:"Engaging writing"}).locator("small").textContent(),"no paired point score");
   assert.equal(await page.locator(".story-average").count(),0);
   await change.getByRole("button",{name:"Keep this order"}).click();
   assert.equal(await input.inputValue(),moved);

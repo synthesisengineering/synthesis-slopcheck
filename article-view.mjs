@@ -63,7 +63,7 @@ function radar(profile) {
     const next=points[(i+1)%points.length];
     if(p && next) svg.append(svgNode("line",{class:"radar-edge",x1:p[0],y1:p[1],x2:next[0],y2:next[1]}));
   });
-  const labels=[[200,16,"middle"],[291,81,"start"],[263,208,"middle"],[137,208,"middle"],[109,81,"end"]];
+  const labels=[[200,16,"middle"],[291,81,"start"],[263,208,"middle"],[137,208,"middle"],[6,81,"start"]];
   profile.forEach((row,i)=>{
     const p=points[i];
     if (p) {
@@ -113,6 +113,8 @@ function quality(reading, textarea, openPassage, onSelect, workflow) {
   criterion.target = "_blank";
   criterion.rel = "noopener";
   question.append(criterion);
+  const audienceMetrics = el("span", " This rating comes from the passage. Page views and time spent come from audience analytics.");
+  question.append(audienceMetrics);
   const quote = el("blockquote", null, "quality-quote");
   const mark = el("mark");
   quote.append(mark);
@@ -134,6 +136,7 @@ function quality(reading, textarea, openPassage, onSelect, workflow) {
     criterion.textContent = row.question;
     criterion.href = "quality-profile.html#" + row.id;
     criterion.setAttribute("aria-label", row.question + " Read the " + row.label + " criterion in a new tab.");
+    audienceMetrics.hidden = row.id !== "engagement";
     mark.textContent = row.quote;
     reason.textContent = row.reason;
     const decision = ratingDecision(row);

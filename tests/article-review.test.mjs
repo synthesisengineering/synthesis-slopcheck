@@ -255,6 +255,42 @@ test("a labeled single FAQ retains its question and local evidence, while a feat
   assert.equal(standalone.answers[0].visibleToThisReader[0].text, "The last Friday ferry leaves East Pier at 9:40 p.m.");
 });
 
+test("service-guide questions keep the earlier steps in view while a linked FAQ isolates each answer", () => {
+  const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url)));
+  for (const {input} of cases.filter(row => row.id.startsWith("ordered-guide-"))) {
+    const ordered = JSON.parse(articleRequest(input).userPrompt).draft;
+    assert.deepEqual(ordered.map(row => row.text), input.draft.split(/\n+/u));
+    assert.ok(ordered[1].text.includes("That stamped slip is your bench ticket."));
+    assert.ok(ordered[3].text.includes("your bench ticket"));
+    const unspecified = JSON.parse(articleRequest({...input,assignment:undefined}).userPrompt).draft;
+    assert.match(unspecified.form, /did not specify an entry point/);
+    const passages = unspecified.answers.flatMap(answer => [answer.question, ...answer.visibleToThisReader]);
+    assert.deepEqual(passages, ordered);
+    const faq = JSON.parse(articleRequest({...input,assignment:"Public FAQ with an independently linked answer for each question."}).userPrompt).draft;
+    assert.equal(faq.answers.length, 2);
+    assert.deepEqual(faq.answers[1].visibleToThisReader.map(row => row.paragraph), [4]);
+  }
+});
+
+test("a reporting request follows the precise guide passage that needs it", async () => {
+  const cases = JSON.parse(readFileSync(new URL("./reader-context-cases.json", import.meta.url)));
+  const {input} = cases.find(row => row.id === "ordered-guide-missing-choice");
+  const passage = {paragraph:4, quote:"use the measurements below to choose the low or high bench"};
+  const reason = "Visitors have to choose a bench before the fitting, but the guide gives them no measurements.";
+  const direction = "Give the measurements visitors need to choose the low or high bench.";
+  const base = {genre:input.genre, facts:[], profile:axes.map(({id}) => ({id,rating:"Mixed",...passage,reason})),
+    findings:[{...passage,reason,action:"describe-action"}]};
+  const inspect = async edit => {
+    const reading = await readArticle(input, () => JSON.stringify({...base,plan:[edit]}));
+    return reading.findings.find(note => note.kind === "editorial" && note.quote === passage.quote);
+  };
+  const matched = await inspect({...passage,kind:"report",direction});
+  assert.equal(matched.revision,direction);
+  assert.equal(input.draft.slice(matched.start,matched.end),passage.quote);
+  const neighboring = await inspect({paragraph:2,quote:"Take a blue slip",kind:"report",direction:"Verify where visitors can pick up the slip."});
+  assert.doesNotMatch(neighboring.revision,/pick up the slip/);
+});
+
 test("five editorial levels preserve distinct passage decisions", async () => {
   const sample = reply();
   const labels = ["Limited", "Developing", "Mixed", "Strong", "Standout"];

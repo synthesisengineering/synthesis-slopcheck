@@ -1,4 +1,5 @@
 import { currentFinding, editPassage, setSourceMatch } from "./writer-review.mjs";
+import { reportingUrl } from "./reporting-sources.mjs";
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -236,6 +237,14 @@ export function showWritingNotes(container, draft, findings, { textarea, onEdit,
         const sourceHeading = item.game?.sourceHeading?.name;
         const sourceLabel = [item.evidence.name,sourceHeading,"Paragraph " + item.evidence.paragraph].filter(Boolean).join(" · ");
         source.append(element("strong",sourceLabel));
+        const origin = reportingUrl(record?.url);
+        if (origin) {
+          const link = element("a", "Open source at " + new URL(origin).hostname);
+          link.href = origin;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          source.append(document.createTextNode(" · "),link);
+        }
         const citation = element("blockquote", "", "excerpt");
         const at = item.evidence.context.indexOf(item.evidence.quote);
         citation.append(item.evidence.context.slice(0, at), element("mark", item.evidence.quote),

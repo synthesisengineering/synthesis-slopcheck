@@ -18,6 +18,25 @@ for (const fact of reply.facts) {
 }
 const reviewer = {provider:"fixture",model:"library"};
 
+test("a linked reporting record binds its address to the reading and sends its actual words to the reviewer",async () => {
+  const linked = {...source,url:"https://records.example.org/trial"};
+  const raw = {...base,draftId:"linked",source:linked};
+  const input = reviewInput(raw);
+  assert.deepEqual(input.source,linked);
+  const validate = new Ajv2020().compile(JSON.parse(await readFile(new URL("../schema/review-input.json",import.meta.url))));
+  assert.ok(validate(raw),JSON.stringify(validate.errors));
+  assert.equal(articleSize(input)-articleSize({...input,source}),linked.url.length);
+  const request = articleRequest(input);
+  assert.ok(request.userPrompt.includes("Money for a second staff member"));
+  assert.ok(!request.userPrompt.includes(linked.url));
+  assert.notEqual(await inputDigest(input),await inputDigest({...input,source:{...linked,url:linked.url+"-new"}}));
+  const reading = await readArticle(input,()=>JSON.stringify(libraryTrial.reply));
+  assert.equal(reading.sourceRecords[0].url,linked.url);
+  assert.throws(()=>articleInput({...input,source:{...linked,text:""}}));
+  assert.throws(()=>articleInput({...input,source:{...linked,text:linked.url}}),/words from the source/);
+  assert.throws(()=>articleInput({...input,source:{...linked,url:"mailto:editor@example.org"}}));
+});
+
 test("different records can each supply their own paragraph one to the same full-article review",async () => {
   const input = reviewInput(article);
   const modelInput = JSON.parse(articleRequest(input).userPrompt);

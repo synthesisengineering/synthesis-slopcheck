@@ -118,5 +118,23 @@
       "assignment": "A single FAQ item for passengers.",
       "draft": "When does the last ferry leave East Pier on Fridays?\nThe last Friday ferry leaves East Pier at 9:40 p.m."
     }
+  },
+  {
+    "id": "ordered-guide-later-choice",
+    "purpose": "The first step defines the bench ticket. At this stage a reader can complete registration and leave the bench choice to the carpenter at the fitting.",
+    "input": {
+      "genre": "Service notice",
+      "assignment": "A two-step guide for first-time workshop visitors. They read the steps in order.",
+      "draft": "How do I reserve a workbench?\nTake a blue slip from the rack inside Moss Lane Workshop. Write your name on it and hand it to the desk clerk. The clerk stamps the slip and hands it back. That stamped slip is your bench ticket.\n\nWhich bench will I use?\nBring your bench ticket to Thursday’s fitting. The carpenter will watch you try the low and high benches, then assign the one you can reach comfortably."
+    }
+  },
+  {
+    "id": "ordered-guide-missing-choice",
+    "purpose": "The same registration step still defines the ticket. The second step now requires a choice before the fitting and promises measurements the reader never receives. Ask for them without inventing measurements.",
+    "input": {
+      "genre": "Service notice",
+      "assignment": "A two-step guide for first-time workshop visitors. They read the steps in order.",
+      "draft": "How do I reserve a workbench?\nTake a blue slip from the rack inside Moss Lane Workshop. Write your name on it and hand it to the desk clerk. The clerk stamps the slip and hands it back. That stamped slip is your bench ticket.\n\nWhich bench will I use?\nBefore Thursday’s fitting, use the measurements below to choose the low or high bench. Write your choice on your bench ticket and bring it to the fitting."
+    }
   }
 ]

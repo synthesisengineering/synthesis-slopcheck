@@ -43,6 +43,7 @@
       <section id="link-recovery" class="import-preview link-recovery" aria-labelledby="link-recovery-title" hidden>
         <h3 id="link-recovery-title" tabindex="-1"></h3>
         <p id="link-recovery-detail"></p>
+        <a id="open-import-page" target="_blank" rel="noopener noreferrer" hidden>Open the publisher’s page</a>
         <div class="recovery-actions">
           <button type="button" id="retry-import">Retry link</button>
           <button type="button" id="edit-import-link">Check link</button>
@@ -98,6 +99,11 @@
           <option>Essay</option><option>Fiction or satire</option><option>Other</option>
         </select></label>
       </div>
+      <section id="draft-links" class="import-preview" aria-labelledby="draft-links-title" hidden>
+        <h3 id="draft-links-title">Links in your draft</h3>
+        <p>Open a link to inspect it. Choose <strong>Add as reporting</strong> to load its text for the fact check. You can edit the passage before submitting your draft.</p>
+        <ul id="draft-link-list"></ul>
+      </section>
       <div id="question-entry" class="assignment-entry" hidden>
         <label for="writer-question">Your question for the reviewer (optional)</label>
         <input id="writer-question" type="text" maxlength="600" placeholder="Does my lead promise more than my reporting shows?">
@@ -126,6 +132,9 @@
             <legend class="visually-hidden">Reporting record 1</legend>
             <label for="source-name">Name of the record</label>
             <input id="source-name" data-record-name type="text" maxlength="180" placeholder="For example, April 9 library gate log">
+            <p data-record-origin class="form-help" hidden><a target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" data-remove-origin class="link-button">Remove source link</button>
+              <span data-source-scope></span></p>
             <label for="source-text">Passage from the record</label>
             <textarea id="source-text" data-record-text rows="2" placeholder="Include dates, places and qualifications."></textarea>
           </fieldset>
