@@ -32,6 +32,25 @@ function fixture({adapters=[route],result=success,sourceEnv=env,extra={}}={}) {
 }
 const outcome = code => error => error.code === code;
 
+test("a managed story offers reporting links only for words in the supplied edition", async () => {
+  const text = "The board minutes give the time of the last sailing.";
+  const article = {...success.article,blocks:[{kind:"paragraph",text}]};
+  const minutes = {url:"https://example.org/minutes",label:"board minutes"};
+  const links = [minutes,{url:"/records/sailing",label:"last sailing"},
+    {url:"https://example.org/appendix",label:"absent appendix"},
+    {url:"#top",label:"time"},{url:"mailto:desk@example.org",label:"give"}];
+  const {sources,calls,set} = fixture({result:{...success,article}});
+  const withoutLinks = await sources.preview(new URL(story),operator);
+  assert.equal(withoutLinks.links,undefined);
+  set({...success,article:{...article,links}});
+  const withLinks = await sources.preview(new URL(story),operator);
+  assert.deepEqual(withLinks.links,[minutes,{url:"https://news.example.org/records/sailing",label:"last sailing"}]);
+  assert.equal(withLinks.text,withoutLinks.text);
+  assert.equal(withLinks.publisher.links,undefined);
+  assert.deepEqual(calls.map(call=>call.payload.purpose),["preview","preview"]);
+  assert.deepEqual(await sources.authorizeReview(withLinks.publisher.receipt,operator,reviewer),{excerpt:false});
+});
+
 test("a publisher-owned URL is resolved at its original or redirected address", async () => {
   const visited = [];
   const preview = {title:"Evening ferry",text:"The last ferry leaves at six."};

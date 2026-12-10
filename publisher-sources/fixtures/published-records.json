@@ -8,12 +8,14 @@
     "scope": "complete",
     "copy": [
       ["paragraph", "The first delivery arrived at seven."],
+      ["paragraph", "The board minutes list which entrances open first."],
       ["heading", "At the north entrance"],
       ["quote", "We had the chalkboard out before the first stall opened."],
       ["list-item", "1. Count arrivals at the north entrance."],
       ["caption", "The chalkboard beside the north gate at dawn."],
       ["paragraph", "By eight, rain had washed the chalk from the board."]
     ],
+    "links": [{"url":"https://example.org/minutes","label":"board minutes"}],
     "licensedReviewers": [{"provider":"ollama","model":"*"}]
   },
   "gate-evening": {

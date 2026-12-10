@@ -5,8 +5,9 @@
     {
       "name":"Morning edition", "url":"https://news.example.org/stories/gate-morning",
       "expect":{"status":"ok","title":"At the market gate","sourceId":"gate-morning","revision":"morning-2","edition":"Morning",
-        "byline":"Jo Vale","completeness":"complete","blocks":[
+        "byline":"Jo Vale","completeness":"complete","links":[{"url":"https://example.org/minutes","label":"board minutes"}],"blocks":[
           {"kind":"paragraph","text":"The first delivery arrived at seven."},
+          {"kind":"paragraph","text":"The board minutes list which entrances open first."},
           {"kind":"heading","text":"At the north entrance"},
           {"kind":"quote","text":"We had the chalkboard out before the first stall opened."},
           {"kind":"list-item","text":"1. Count arrivals at the north entrance."},

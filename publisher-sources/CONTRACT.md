@@ -41,15 +41,20 @@ A successful response uses HTTP 200 and JSON. Return the editorial blocks in pub
     "revision": "3",
     "completeness": "complete",
     "blocks": [
-      {"kind": "paragraph", "text": "The last ferry leaves at six."},
+      {"kind": "paragraph", "text": "The board minutes put the last ferry at six."},
       {"kind": "caption", "text": "The ticket clerk closes the gate after the last passenger boards."}
-    ]
+    ],
+    "links": [{"url": "https://example.org/minutes", "label": "board minutes"}]
   },
   "rights": {"reviewers": [{"provider": "ollama", "model": "desk-reader"}]}
 }
 ~~~
 
 Include the public canonical URL. If the incoming link uses a different address, list it under `article.alternateUrls` only after the publisher establishes that it identifies this edition. The host treats ordinary campaign parameters as incidental. It preserves edition-specific parameters. A shared title or similar text cannot establish a match.
+
+If words in the story link to a source, the adapter can include them in `article.links` in reading order. Each entry names the destination in `url` and its visible words in `label`. Keep those words in the original block. The editor resolves relative addresses against the canonical story URL and shows HTTP or HTTPS links whose words appear in the supplied edition. Return the same links when rechecking that edition. If the story has no links, omit the field.
+
+In the example, the reporter sees **board minutes** under **Links in your draft**. Choosing **Add as reporting** retrieves the linked record so the reporter can read its words before review. Previewing the story alone sends no request for the minutes. If the linked record is itself a managed publisher edition, its access rules still apply.
 
 Include the publisher’s stable story ID, revision, edition, byline and publication or update timestamp when available. Use `completeness: "partial"` for a known omission and `"unknown"` when the ending cannot be confirmed. Describe missing material in `missing`. Use `coverage` for published media, tables or other components that the reader encounters. The full [response schema](schema/result.v1.json) specifies the block types and field limits.
 

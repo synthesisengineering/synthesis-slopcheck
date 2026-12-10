@@ -54,6 +54,16 @@
         },
         "title": { "$ref": "#/definitions/label" },
         "blocks": { "type": "array", "minItems": 1, "maxItems": 4096, "items": { "$ref": "#/definitions/block" } },
+        "links": {
+          "type": "array", "maxItems": 4096,
+          "items": {
+            "type": "object", "required": ["url","label"], "additionalProperties": false,
+            "properties": {
+              "url": { "type": "string", "minLength": 1, "maxLength": 4096 },
+              "label": { "type": "string", "minLength": 1, "maxLength": 48000 }
+            }
+          }
+        },
         "completeness": { "enum": ["complete","partial","unknown"] },
         "missing": { "type": "array", "maxItems": 16, "items": { "$ref": "#/definitions/label" } },
         "sourceId": { "$ref": "#/definitions/label" }, "revision": { "$ref": "#/definitions/label" },

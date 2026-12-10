@@ -12,13 +12,18 @@ export function reportingUrl(value, base) {
   } catch { return null; }
 }
 
+export function reportingLink(value, words, base) {
+  const url = reportingUrl(value,base);
+  const label = typeof words === "string" ? words.trim().replace(/\s+/gu," ") : "";
+  return url && label ? {url,label} : null;
+}
+
 export function linksInText(root,base) {
   const links = [];
   for (const anchor of root.querySelectorAll("a[href]")) {
     if (anchor.closest("[hidden],[inert],[aria-hidden=true],template")) continue;
-    const url = reportingUrl(anchor.getAttribute("href"),base);
-    const label = anchor.textContent.trim().replace(/\s+/gu," ");
-    if (url && label) links.push({url,label});
+    const link = reportingLink(anchor.getAttribute("href"),anchor.textContent,base);
+    if (link) links.push(link);
   }
   return links;
 }

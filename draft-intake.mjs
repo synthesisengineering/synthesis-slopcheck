@@ -227,7 +227,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
     settingPreview = true;
     draft.value = previewText(result);
     draft.dispatchEvent(new Event("input",{bubbles:true}));
-    draftLinks.replace(!sourceResult && Array.isArray(result.links) ? result.links : []);
+    draftLinks.replace(Array.isArray(result.links) ? result.links : []);
     settingPreview = false;
     site.href = captured.href;
     site.textContent = result.site || captured.hostname;

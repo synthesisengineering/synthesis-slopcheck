@@ -44,6 +44,7 @@ export function createStarterResolver({origin,token,fetchSource=fetch}) {
     const article = {canonicalUrl:publication+"/stories/"+id,sourceId:id,revision:item.revision,title:item.headline,
       publication:"Example Gazette",edition:item.edition,byline:item.credit,completeness:item.scope,
       blocks:item.copy.map(([kind,text])=>({kind,text}))};
+    if (item.links?.length) article.links = item.links;
     if (item.omissions?.length) article.missing = item.omissions;
     return {status:"ok",article,rights:{reviewers:item.licensedReviewers}};
   };
