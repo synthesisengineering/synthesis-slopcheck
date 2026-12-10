@@ -1,3 +1,4 @@
+import { currentSettingName } from "./installation-settings.mjs";
 import { readBounded } from "../article-input/import.mjs";
 import { ImportProblem } from "../article-input/errors.mjs";
 import { validSourceRequest, validSourceResult } from "./article-source-protocol.mjs";
@@ -12,10 +13,10 @@ async function discard(response) {
 
 async function serviceToken(auth, env, signal, metadataFetch) {
   if (auth.type === "bearer-env") {
-    const value = env[auth.env];
+    const value = env[currentSettingName(auth.env)];
     if (typeof value !== "string" || value.trim() !== value || /\s/u.test(value) || value.length < 32 ||
-        value.length > maxTokenBytes || value === env.SLOPCHECK_REVIEW_KEY ||
-        value === env.SLOPCHECK_API_TOKEN || value === env.SLOPCHECK_ARTICLE_SOURCE_RECEIPT_SECRET) {
+        value.length > maxTokenBytes || value === env.STORY_REVIEW_REVIEW_KEY ||
+        value === env.STORY_REVIEW_API_TOKEN || value === env.STORY_REVIEW_ARTICLE_SOURCE_RECEIPT_SECRET) {
       throw unavailable();
     }
     return value;

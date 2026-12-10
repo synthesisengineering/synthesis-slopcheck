@@ -61,7 +61,7 @@ export function operatorFeedbackUrl(value) {
   if (!value) return null;
   const url = new URL(value);
   if (url.protocol !== "https:" || url.username || url.password) {
-    throw new TypeError("Set SLOPCHECK_FEEDBACK_URL to an HTTPS feedback page without credentials.");
+    throw new TypeError("Set STORY_REVIEW_FEEDBACK_URL to an HTTPS feedback page without credentials.");
   }
   return url.href;
 }

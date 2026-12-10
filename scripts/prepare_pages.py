@@ -5,10 +5,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "integrations"))
+from installation_settings import installation_setting
+
 PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mjs", "faq.html", "about.html", "tutorial.html", "article-example.html", "library-reading.mjs", "quality-profile.html",
           "style.css", "learn.css", "tutorial.mjs", "footbridge-reading.mjs", "_headers", "LICENSE", "app.js", "providers.js",
           "editorial-rubric.json", "editorial-report.mjs", "writer-view.mjs", "writer-review.mjs", "article-view.mjs", "game-listings.mjs",
@@ -21,13 +25,13 @@ PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mj
 
 def prepare(out, database_id, daily_limit, site_key, provider="", model="", scope="public", installation_config=None, involvement_profile=None):
     if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", database_id):
-        raise ValueError("Set the public installation's SLOPCHECK_REVIEW_DATABASE_ID.")
+        raise ValueError("Set the public installation's STORY_REVIEW_REVIEW_DATABASE_ID.")
     if not daily_limit.isascii() or not daily_limit.isdecimal() or not 0 < int(daily_limit) <= 2**53 - 1:
-        raise ValueError("Set SLOPCHECK_DAILY_LIMIT to the approved positive daily request count.")
+        raise ValueError("Set STORY_REVIEW_DAILY_LIMIT to the approved positive daily request count.")
     if not re.fullmatch(r"[a-zA-Z0-9_-]+", site_key):
-        raise ValueError("Set SLOPCHECK_SITE_KEY to the public Turnstile site key.")
+        raise ValueError("Set STORY_REVIEW_SITE_KEY to the public Turnstile site key.")
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,63}", scope):
-        raise ValueError("Choose a lowercase SLOPCHECK_USAGE_SCOPE.")
+        raise ValueError("Choose a lowercase STORY_REVIEW_USAGE_SCOPE.")
     for value in (provider, model):
         if value and not re.fullmatch(r"[a-zA-Z0-9._-]+", value):
             raise ValueError("Invalid model or provider setting.")
@@ -74,17 +78,17 @@ def prepare(out, database_id, daily_limit, site_key, provider="", model="", scop
     for name in ("package.json", "package-lock.json", "extract.mjs", "components.mjs", "promotions.mjs", "errors.mjs", "import.mjs"):
         shutil.copyfile(ROOT / "article-input" / name, reader / name)
     (out / "hosting").mkdir()
-    for name in ("sponsored-review.mjs", "usage.mjs"):
+    for name in ("sponsored-review.mjs", "usage.mjs", "installation-settings.mjs"):
         shutil.copyfile(ROOT / "hosting" / name, out / "hosting" / name)
     config = (ROOT / "wrangler.toml").read_text().replace('pages_build_output_dir = "."','pages_build_output_dir = "public"')
-    settings = {"SLOPCHECK_DAILY_LIMIT":daily_limit, "SLOPCHECK_SITE_KEY":site_key, "SLOPCHECK_USAGE_SCOPE":scope}
+    settings = {"STORY_REVIEW_DAILY_LIMIT":daily_limit, "STORY_REVIEW_SITE_KEY":site_key, "STORY_REVIEW_USAGE_SCOPE":scope}
     if provider:
-        settings["SLOPCHECK_REVIEW_PROVIDER"] = provider
+        settings["STORY_REVIEW_REVIEW_PROVIDER"] = provider
     if model:
-        settings["SLOPCHECK_REVIEW_MODEL"] = model
+        settings["STORY_REVIEW_REVIEW_MODEL"] = model
     entries = "\n".join(f'{k} = "{v}"' for k,v in settings.items())
     config = config.replace("[vars]", "[vars]\n"+entries)
-    config += ('\n[[d1_databases]]\nbinding = "SLOPCHECK_REVIEW_DB"\n'
+    config += ('\n[[d1_databases]]\nbinding = "STORY_REVIEW_REVIEW_DB"\n'
                f'database_name = "slopcheck-reviews"\ndatabase_id = "{database_id}"\n')
     (out / "wrangler.toml").write_text(config)
 
@@ -94,10 +98,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     try:
-        prepare(args.output, *(os.environ.get(k,"") for k in ("SLOPCHECK_REVIEW_DATABASE_ID", "SLOPCHECK_DAILY_LIMIT",
-                "SLOPCHECK_SITE_KEY", "SLOPCHECK_REVIEW_PROVIDER", "SLOPCHECK_REVIEW_MODEL")),
-                scope=os.environ.get("SLOPCHECK_USAGE_SCOPE","public"), installation_config=os.environ.get("SLOPCHECK_INSTALLATION_CONFIG"),
-                involvement_profile=os.environ.get("SLOPCHECK_INVOLVEMENT_PROFILE"))
+        prepare(args.output, *(installation_setting(os.environ,k,"") for k in ("REVIEW_DATABASE_ID", "DAILY_LIMIT",
+                "SITE_KEY", "REVIEW_PROVIDER", "REVIEW_MODEL")),
+                scope=installation_setting(os.environ,"USAGE_SCOPE","public"),
+                installation_config=installation_setting(os.environ,"INSTALLATION_CONFIG"),
+                involvement_profile=installation_setting(os.environ,"INVOLVEMENT_PROFILE"))
         subprocess.run(["npm", "ci", "--omit=dev", "--ignore-scripts", "--no-audit", "--no-fund"],
                        cwd=args.output / "article-input", check=True)
     except ValueError as error:

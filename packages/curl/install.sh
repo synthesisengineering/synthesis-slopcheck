@@ -5,7 +5,7 @@ if ! command -v python3 >/dev/null 2>&1; then
   echo 'synthesis-story-review requires Python 3.9 or later.' >&2
   exit 2
 fi
-exec python3 - "$@" <<'SLOPCHECK_INSTALLER'
+exec python3 - "$@" <<'STORY_REVIEW_INSTALLER'
 import argparse
 import fcntl
 import hashlib
@@ -81,15 +81,28 @@ def run_child(arguments):
         for signum,handler in previous.items():signal.signal(signum,handler)
 
 
+def install_directory():
+    current = os.environ.get("STORY_REVIEW_INSTALL_DIR")
+    prior = os.environ.get("SLOPCHECK_INSTALL_DIR")
+    if current is not None and prior is not None and current != prior:
+        raise ValueError("Conflicting installation settings STORY_REVIEW_INSTALL_DIR and SLOPCHECK_INSTALL_DIR.")
+    if current is not None:
+        return current
+    return prior if prior is not None else str(Path.home() / ".local/bin")
+
+
 def main():
     if sys.version_info < (3, 9):
         raise ValueError("Python 3.9 or later is required.")
     if len(ARCHIVE_SHA256) != 64:
         raise ValueError("This is maintainer source, not a built release installer.")
     parser = argparse.ArgumentParser(description="Install the verified Synthesis Story Review release; preserve unknown or edited files.")
-    parser.add_argument("--prefix", default=os.environ.get("SLOPCHECK_INSTALL_DIR", str(Path.home() / ".local/bin")))
+    parser.add_argument("--prefix", help="Directory for the installed command")
     args = parser.parse_args()
-    prefix = Path(args.prefix).expanduser().absolute()
+    destination = args.prefix if args.prefix is not None else install_directory()
+    if not destination.strip():
+        raise ValueError("Choose a nonempty installation directory.")
+    prefix = Path(destination).expanduser().absolute()
     directory(prefix)
     prefix.mkdir(parents=True, exist_ok=True)
     target = prefix / "synthesis-story-review"
@@ -198,4 +211,4 @@ except ChildFailure as exc:
 except (OSError, ValueError, tarfile.TarError, subprocess.SubprocessError) as exc:
     print("synthesis-story-review install: %s" % exc, file=sys.stderr)
     sys.exit(2)
-SLOPCHECK_INSTALLER
+STORY_REVIEW_INSTALLER

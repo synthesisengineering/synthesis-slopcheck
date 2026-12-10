@@ -86,13 +86,13 @@ test("the installed editor previews an edition over trusted TLS and rechecks it 
   });
   const modelPort = await listen(t,recordedReviewer);
   const route = {id:"desk",version:"1.0.0",hosts:["news.example.org"],pathPrefixes:["/stories"],identity:"none",
-    endpoint:"https://127.0.0.1:"+adapterPort+"/v1/articles/resolve",auth:{type:"bearer-env",env:"DESK_SOURCE_TOKEN"}};
+    endpoint:"https://127.0.0.1:"+adapterPort+"/v1/articles/resolve",auth:{type:"bearer-env",env:"SLOPCHECK_SOURCE_CALLER_TOKEN"}};
   const manifest = join(dir,"sources.json");
   await writeFile(manifest,JSON.stringify({version:1,adapters:[route,
     {...route,id:"staff",hosts:["staff.example.org"],identity:"required"}]}));
-  const base = await startEditor(t,{NODE_EXTRA_CA_CERTS:cert,SLOPCHECK_LOCAL_MODEL:reviewer.model,
-    SLOPCHECK_OLLAMA_URL:"http://127.0.0.1:"+modelPort,SLOPCHECK_ARTICLE_SOURCES:manifest,
-    SLOPCHECK_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url"),DESK_SOURCE_TOKEN:credential});
+  const base = await startEditor(t,{NODE_EXTRA_CA_CERTS:cert,STORY_REVIEW_LOCAL_MODEL:reviewer.model,
+    STORY_REVIEW_OLLAMA_URL:"http://127.0.0.1:"+modelPort,STORY_REVIEW_ARTICLE_SOURCES:manifest,
+    STORY_REVIEW_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url"),STORY_REVIEW_SOURCE_CALLER_TOKEN:credential});
   const post = (path,body,headers={}) => fetch(base+path,{method:"POST",
     headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
   assert.equal((await fetch(base+"/")).status,200);

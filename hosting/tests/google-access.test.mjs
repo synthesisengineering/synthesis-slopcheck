@@ -15,9 +15,9 @@ const {publicKey:iapKey,privateKey:iapSigner}=await generateKeyPair("ES256");
 const {publicKey:googleKey,privateKey:googleSigner}=await generateKeyPair("RS256");
 const audience="/projects/123/locations/region/services/editor";
 const email="editor@example.org";
-const iapEnv={SLOPCHECK_AUTH_MODE:"iap",SLOPCHECK_IAP_AUDIENCE:audience,SLOPCHECK_AUTH_ALLOWED_DOMAINS:"example.org"};
-const nativeEnv={SLOPCHECK_AUTH_MODE:"google",SLOPCHECK_AUTH_ALLOWED_EMAILS:email,SLOPCHECK_AUTH_ORIGIN:"https://editor.example.org",
-  SLOPCHECK_AUTH_CLIENT_ID:"example.apps.googleusercontent.com",SLOPCHECK_AUTH_SESSION_SECRET:randomBytes(32).toString("base64url")};
+const iapEnv={STORY_REVIEW_AUTH_MODE:"iap",STORY_REVIEW_IAP_AUDIENCE:audience,STORY_REVIEW_AUTH_ALLOWED_DOMAINS:"example.org"};
+const nativeEnv={STORY_REVIEW_AUTH_MODE:"google",STORY_REVIEW_AUTH_ALLOWED_EMAILS:email,STORY_REVIEW_AUTH_ORIGIN:"https://editor.example.org",
+  STORY_REVIEW_AUTH_CLIENT_ID:"example.apps.googleusercontent.com",STORY_REVIEW_AUTH_SESSION_SECRET:randomBytes(32).toString("base64url")};
 
 function request(headers={},method="GET",body="") {
   const req=Readable.from(body ? [Buffer.from(body)] : []);
@@ -30,7 +30,7 @@ function assertion(claims={},aud=audience) {
 function presented(token) {return request({"x-goog-iap-jwt-assertion":token});}
 function googleToken(nonce,claims={}) {
   return new SignJWT({email,hd:"example.org",email_verified:true,nonce,...claims}).setProtectedHeader({alg:"RS256"}).setIssuer("https://accounts.google.com")
-    .setSubject("test-user").setAudience(nativeEnv.SLOPCHECK_AUTH_CLIENT_ID).setIssuedAt().setExpirationTime("15m").sign(googleSigner);
+    .setSubject("test-user").setAudience(nativeEnv.STORY_REVIEW_AUTH_CLIENT_ID).setIssuedAt().setExpirationTime("15m").sign(googleSigner);
 }
 async function login(gate) {
   const page=await gate.check(request(),"/faq.html",true);
@@ -45,16 +45,16 @@ function callback(transaction,token,csrf="browser-generated-fixture") {
 
 test("access defaults to the existing public flow and incomplete private configuration fails closed",async()=>{
   assert.equal(await googleAccess({}).check(request(),"/",true),null);
-  for (const env of [{SLOPCHECK_AUTH_MODE:"other"},{SLOPCHECK_AUTH_ALLOWED_EMAILS:email},
-    {...nativeEnv,SLOPCHECK_AUTH_SESSION_SECRET:"short"},{...nativeEnv,SLOPCHECK_AUTH_ALLOWED_EMAILS:"*"},
-    {...iapEnv,SLOPCHECK_AUTH_ALLOWED_DOMAINS:""},{...iapEnv,SLOPCHECK_IAP_AUDIENCE:""},
-    {...iapEnv,SLOPCHECK_AUTH_POLICY_URL:"http://policy.example.org/decision"}]) {
+  for (const env of [{STORY_REVIEW_AUTH_MODE:"other"},{STORY_REVIEW_AUTH_ALLOWED_EMAILS:email},
+    {...nativeEnv,STORY_REVIEW_AUTH_SESSION_SECRET:"short"},{...nativeEnv,STORY_REVIEW_AUTH_ALLOWED_EMAILS:"*"},
+    {...iapEnv,STORY_REVIEW_AUTH_ALLOWED_DOMAINS:""},{...iapEnv,STORY_REVIEW_IAP_AUDIENCE:""},
+    {...iapEnv,STORY_REVIEW_AUTH_POLICY_URL:"http://policy.example.org/decision"}]) {
     assert.throws(()=>googleAccess(env));
   }
 });
 
 test("IAP checks a signed service identity and matches the Workspace claim or an exact account",async()=>{
-  const gate=googleAccess({...iapEnv,SLOPCHECK_AUTH_ALLOWED_EMAILS:"guest@gmail.com"},{iap:iapKey});
+  const gate=googleAccess({...iapEnv,STORY_REVIEW_AUTH_ALLOWED_EMAILS:"guest@gmail.com"},{iap:iapKey});
   assert.equal(await gate.check(presented(await assertion()),"/api/review",false),null);
   assert.equal(await gate.check(presented(await assertion({email:"editor@alias.example",hd:"example.org"})),"/",true),null);
   assert.equal(await gate.check(presented(await assertion({email:"guest@gmail.com",hd:undefined})),"/",true),null);
@@ -68,7 +68,7 @@ test("a protected request consults the current installation policy with identity
   const statuses=[new Response(null,{status:204}),Response.json({allowed:true}),Response.json({allowed:false}),
     new Response(null,{status:403}),new Response("unavailable",{status:503}),new Response("sign in",{status:200})];
   const calls=[];
-  const gate=googleAccess({...iapEnv,SLOPCHECK_AUTH_ALLOWED_DOMAINS:"",SLOPCHECK_AUTH_POLICY_URL:"https://policy.example.org/decision"},
+  const gate=googleAccess({...iapEnv,STORY_REVIEW_AUTH_ALLOWED_DOMAINS:"",STORY_REVIEW_AUTH_POLICY_URL:"https://policy.example.org/decision"},
     {iap:iapKey,fetchPolicy:async(url,init)=>{calls.push({url,init});return statuses.shift();}});
   for (const expected of [null,null,403,403,503,503]) {
     const decision=await gate.check(request({"x-goog-iap-jwt-assertion":token,cookie:"private-browser-cookie"},"POST","draft stays here"),"/api/review",false);
@@ -102,7 +102,7 @@ test("a Google account signs in once and returns to the requested page with a pr
   const signedIn=request({cookie:session.split(";")[0]});
   assert.equal(await gate.check(signedIn,"/",true),null);
   assert.equal(await gate.check(signedIn,"/api/review",false),null);
-  const logout=await gate.check(request({origin:nativeEnv.SLOPCHECK_AUTH_ORIGIN},"POST"),"/auth/logout",false);
+  const logout=await gate.check(request({origin:nativeEnv.STORY_REVIEW_AUTH_ORIGIN},"POST"),"/auth/logout",false);
   assert.equal(logout.status,303);
   assert.match(logout.headers.getSetCookie()[0],/Max-Age=0/);
 });
@@ -125,7 +125,7 @@ test("the running private server gates editor, import and sponsored review befor
   const state=await mkdtemp(join(tmpdir(),"slopcheck-login-test-"));
   const machineToken=randomBytes(32).toString("base64url");
   const child=spawn(process.execPath,[fileURLToPath(new URL("../server.mjs",import.meta.url))],{
-    env:{...nativeEnv,PORT:"0",SLOPCHECK_LOCAL_MODEL:"fixture",SLOPCHECK_API_TOKEN:machineToken,SLOPCHECK_API_STATE_DIR:state},stdio:["ignore","pipe","pipe"]});
+    env:{...nativeEnv,PORT:"0",STORY_REVIEW_LOCAL_MODEL:"fixture",STORY_REVIEW_API_TOKEN:machineToken,STORY_REVIEW_API_STATE_DIR:state},stdio:["ignore","pipe","pipe"]});
   t.after(async()=>{
     if(child.exitCode===null && child.signalCode===null) {
       const closed=new Promise(resolve=>child.once("exit",resolve));child.kill();await closed;

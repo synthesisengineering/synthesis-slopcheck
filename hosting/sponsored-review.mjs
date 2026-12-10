@@ -12,11 +12,11 @@ export function fundingPauseResponse(fundingPausedUntil) {
     error:"Sponsored reviews are paused because the provider reported a funding limit."},429);
 }
 export function providerSettings(env) {
-  const provider = env.SLOPCHECK_REVIEW_PROVIDER || "openai";
+  const provider = env.STORY_REVIEW_REVIEW_PROVIDER || "openai";
   const catalog = Object.hasOwn(modelCatalog, provider) && modelCatalog[provider];
-  const model = env.SLOPCHECK_REVIEW_MODEL || catalog?.defaultModel;
+  const model = env.STORY_REVIEW_REVIEW_MODEL || catalog?.defaultModel;
   if (!catalog || !catalog.models.some(m => m.id === model)) return null;
-  return {provider, model, key:env.SLOPCHECK_REVIEW_KEY, label:catalog.name, revision:env.SLOPCHECK_REVIEW_REVISION};
+  return {provider, model, key:env.STORY_REVIEW_REVIEW_KEY, label:catalog.name, revision:env.STORY_REVIEW_REVIEW_REVISION};
 }
 
 export function reviewerIdentity(settings) {

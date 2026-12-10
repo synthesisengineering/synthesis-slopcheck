@@ -8,6 +8,10 @@ import { publicReference } from "../involvement.mjs";
 import { provenanceService } from "./provenance-service.mjs";
 import { dailyLimit } from "./usage.mjs";
 
+import { installationSettings } from "./installation-settings.mjs";
+
+const env = installationSettings(process.env);
+
 // Serve only public UI assets. Configuration, source records and host files are private.
 const assets = new Set(["index.html","estimate.html","involvement.mjs","involvement-view.mjs","faq.html","about.html","tutorial.html","article-example.html","library-reading.mjs","quality-profile.html",
   "provenance.html","provenance.mjs","provenance-view.mjs",
@@ -20,10 +24,10 @@ const headersFile = await readFile(new URL("../_headers",import.meta.url),"utf8"
 const headers = Object.fromEntries(headersFile.split("\n").filter(line=>line.startsWith("  ")).map(line=>{
   const at=line.indexOf(":"); return [line.slice(0,at).trim().toLowerCase(),line.slice(at+1).trim()];
 }));
-const feedbackUrl = operatorFeedbackUrl(process.env.SLOPCHECK_FEEDBACK_URL);
-const localModel = process.env.SLOPCHECK_LOCAL_MODEL;
-const settings = localModel ? {label:"the local model", provider:"ollama", model:localModel, revision:process.env.SLOPCHECK_REVIEW_REVISION, generate:async(job, signal)=>{
-  const endpoint = new URL("/api/chat", process.env.SLOPCHECK_OLLAMA_URL || "http://127.0.0.1:11434");
+const feedbackUrl = operatorFeedbackUrl(env.STORY_REVIEW_FEEDBACK_URL);
+const localModel = env.STORY_REVIEW_LOCAL_MODEL;
+const settings = localModel ? {label:"the local model", provider:"ollama", model:localModel, revision:env.STORY_REVIEW_REVIEW_REVISION, generate:async(job, signal)=>{
+  const endpoint = new URL("/api/chat", env.STORY_REVIEW_OLLAMA_URL || "http://127.0.0.1:11434");
   const result=await fetch(endpoint,{method:"POST",signal,headers:{"Content-Type":"application/json"},
     body:JSON.stringify({model:localModel,stream:false,think:false,format:"json",options:{num_ctx:32768,num_predict:job.maxTokens,temperature:0},
       messages:[{role:"system",content:job.systemPrompt},{role:"user",content:job.userPrompt}]})});
@@ -31,44 +35,44 @@ const settings = localModel ? {label:"the local model", provider:"ollama", model
   const text=(await result.json()).message?.content;
   if (!text) throw new Error("Empty local reading.");
   return text;
-}} : providerSettings(process.env);
-if (!localModel && (process.env.SLOPCHECK_HOST_ACCESS !== "private" || !settings?.key)) {
-  throw new Error("Configure a private authenticated ingress, SLOPCHECK_HOST_ACCESS=private and a server provider key. For a local model, set SLOPCHECK_LOCAL_MODEL.");
+}} : providerSettings(env);
+if (!localModel && (env.STORY_REVIEW_HOST_ACCESS !== "private" || !settings?.key)) {
+  throw new Error("Configure a private authenticated ingress, STORY_REVIEW_HOST_ACCESS=private and a server provider key. For a local model, set STORY_REVIEW_LOCAL_MODEL.");
 }
-const admissions = await privateAdmissions(process.env);
-const installation = await readInstallation(process.env.SLOPCHECK_INSTALLATION_CONFIG);
-const sources = process.env.SLOPCHECK_ARTICLE_SOURCES
-  ? await (await import("./article-sources.mjs")).readArticleSources(process.env) : null;
+const admissions = await privateAdmissions(env);
+const installation = await readInstallation(env.STORY_REVIEW_INSTALLATION_CONFIG);
+const sources = env.STORY_REVIEW_ARTICLE_SOURCES
+  ? await (await import("./article-sources.mjs")).readArticleSources(env) : null;
 let originReference = null;
-if (process.env.SLOPCHECK_INVOLVEMENT_PROFILE) {
+if (env.STORY_REVIEW_INVOLVEMENT_PROFILE) {
   try {
-    const ref = JSON.parse(await readFile(process.env.SLOPCHECK_INVOLVEMENT_PROFILE,"utf8"));
+    const ref = JSON.parse(await readFile(env.STORY_REVIEW_INVOLVEMENT_PROFILE,"utf8"));
     originReference=publicReference(ref);
   } catch { console.error("The optional drafting reference is unavailable."); }
 }
-const articleTimeout = dailyLimit(process.env.SLOPCHECK_REVIEW_TIMEOUT_MS ?? (localModel ? "300000" : "85000"));
+const articleTimeout = dailyLimit(env.STORY_REVIEW_REVIEW_TIMEOUT_MS ?? (localModel ? "300000" : "85000"));
 if (!articleTimeout || articleTimeout > 3600000) throw new Error("Set an article review timeout of 1 to 3,600,000 milliseconds.");
-const token = process.env.SLOPCHECK_API_TOKEN;
+const token = env.STORY_REVIEW_API_TOKEN;
 let machine, receipts;
 if (token !== undefined) {
   if (token.trim() !== token || token.length < 32) throw new Error("Supply a service token of at least 32 characters.");
-  const maxConcurrent = dailyLimit(process.env.SLOPCHECK_API_MAX_CONCURRENT ?? "4");
-  const timeoutMs = dailyLimit(process.env.SLOPCHECK_API_TIMEOUT_MS ?? "85000");
+  const maxConcurrent = dailyLimit(env.STORY_REVIEW_API_MAX_CONCURRENT ?? "4");
+  const timeoutMs = dailyLimit(env.STORY_REVIEW_API_TIMEOUT_MS ?? "85000");
   if (!maxConcurrent || !timeoutMs || timeoutMs > 2147483647) throw new Error("Supply positive whole numbers for machine concurrency and timeout.");
   const { openRequestStore } = await import("./request-store.mjs");
   const { machineService } = await import("./machine-api.mjs");
-  receipts = await openRequestStore(process.env);
+  receipts = await openRequestStore(env);
   machine = machineService({token, store:receipts, reserve:admissions.reserve, maxConcurrent, timeoutMs,
     reviewer:reviewerIdentity(settings),
     generate:(job,signal) => generateReading(settings,job,signal)});
 }
-const authConfigured=Object.keys(process.env).some(key=>key==="SLOPCHECK_IAP_AUDIENCE" || (key.startsWith("SLOPCHECK_AUTH_") && key!=="SLOPCHECK_AUTH_MODE"));
-const auth=authConfigured || (process.env.SLOPCHECK_AUTH_MODE ?? "off")!=="off"
-  ? (await import("./google-access.mjs")).googleAccess(process.env, {installation}) : null;
-const provenance=provenanceService(process.env,{authenticated:auth?.mode==="google" || auth?.mode==="iap"});
+const authConfigured=Object.keys(env).some(key=>key==="STORY_REVIEW_IAP_AUDIENCE" || (key.startsWith("STORY_REVIEW_AUTH_") && key!=="STORY_REVIEW_AUTH_MODE"));
+const auth=authConfigured || (env.STORY_REVIEW_AUTH_MODE ?? "off")!=="off"
+  ? (await import("./google-access.mjs")).googleAccess(env, {installation}) : null;
+const provenance=provenanceService(env,{authenticated:auth?.mode==="google" || auth?.mode==="iap"});
 let history, historyStore, historyConfig;
-if (Object.keys(process.env).some(key=>key.startsWith("SLOPCHECK_HISTORY_"))) {
-  historyConfig=(await import("./history-access.mjs")).historySettings(process.env);
+if (Object.keys(env).some(key=>key.startsWith("STORY_REVIEW_HISTORY_"))) {
+  historyConfig=(await import("./history-access.mjs")).historySettings(env);
   if (historyConfig) {
     historyStore=(await import("./saved-review-store.mjs")).openSavedReviewStore(historyConfig);
     try { await historyStore.ready(); await historyStore.prune(); }
@@ -168,6 +172,6 @@ function sourcePrincipal(req) {
   return identity ? {authority:auth.mode,subject:identity.subject} : null;
 }
 
-server.listen(Number(process.env.PORT || 8080), localModel ? "127.0.0.1" : "0.0.0.0", () => {
-  console.log("SlopCheck is listening on port " + server.address().port);
+server.listen(Number(env.PORT || 8080), localModel ? "127.0.0.1" : "0.0.0.0", () => {
+  console.log("Synthesis Story Review is listening on port " + server.address().port);
 });

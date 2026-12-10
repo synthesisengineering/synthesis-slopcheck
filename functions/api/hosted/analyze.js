@@ -2,6 +2,7 @@
 // review see /api/review. This handler checks the allowed model, input size,
 // caller admission and estimated daily budget. KV holds expiring usage counts.
 
+import { installationSettings } from "../../../hosting/installation-settings.mjs";
 import { hashIp, utcDateKey } from "./_lib/ip-hash.js";
 import { verifyTurnstile } from "./_lib/turnstile.js";
 import {
@@ -12,13 +13,20 @@ import {
 } from "./_lib/providers.js";
 
 export async function onRequestPost(context) {
-  const { request, env } = context;
+  const { request, env: bindings } = context;
+  let env;
+  try {
+    env = installationSettings(bindings);
+  } catch (error) {
+    console.error(error.message);
+    return jsonResponse({error:"The hosted review service is not configured."},503);
+  }
 
-  // Required bindings: KV namespace `SLOPCHECK_KV`, secrets `IP_HASH_SALT`,
-  // `TURNSTILE_SECRET_KEY`, `SLOPCHECK_ANTHROPIC_KEY`, `SLOPCHECK_OPENAI_KEY`,
-  // `SLOPCHECK_GOOGLE_KEY`. Env vars: `PER_IP_DAILY_LIMIT`, `GLOBAL_DAILY_BUDGET_USD`,
+  // Required bindings: KV namespace `STORY_REVIEW_KV`, secrets `IP_HASH_SALT`,
+  // `TURNSTILE_SECRET_KEY`, `STORY_REVIEW_ANTHROPIC_KEY`, `STORY_REVIEW_OPENAI_KEY`,
+  // `STORY_REVIEW_GOOGLE_KEY`. Env vars: `PER_IP_DAILY_LIMIT`, `GLOBAL_DAILY_BUDGET_USD`,
   // `MAX_USER_CONTENT_CHARS`, `ALLOWED_MODELS` (comma-separated).
-  if (!env.SLOPCHECK_KV) {
+  if (!env.STORY_REVIEW_KV) {
     return jsonResponse({ error: "Hosted tier KV binding missing." }, 500);
   }
 
@@ -106,7 +114,7 @@ export async function onRequestPost(context) {
   const killSwitchKey = `killswitch:${today}`;
   const budgetKey = `budget:${today}`;
 
-  const killSwitch = await env.SLOPCHECK_KV.get(killSwitchKey);
+  const killSwitch = await env.STORY_REVIEW_KV.get(killSwitchKey);
   if (killSwitch === "1") {
     return jsonResponse(
       {
@@ -119,7 +127,7 @@ export async function onRequestPost(context) {
 
   const hashedIp = await hashIp(remoteIp, env.IP_HASH_SALT);
   const rlKey = `rl:${hashedIp}:${today}`;
-  const rlRaw = await env.SLOPCHECK_KV.get(rlKey);
+  const rlRaw = await env.STORY_REVIEW_KV.get(rlKey);
   const rlCount = rlRaw ? parseInt(rlRaw, 10) : 0;
   if (rlCount >= perIpDailyLimit) {
     return jsonResponse(
@@ -148,17 +156,17 @@ export async function onRequestPost(context) {
   // Update counters. The TTL is 90,000 sec (~25h) so the keys self-expire
   // shortly after the UTC day rolls over.
   const TTL_SECONDS = 90000;
-  await env.SLOPCHECK_KV.put(rlKey, String(rlCount + 1), { expirationTtl: TTL_SECONDS });
+  await env.STORY_REVIEW_KV.put(rlKey, String(rlCount + 1), { expirationTtl: TTL_SECONDS });
 
   const costCents = ESTIMATED_COST_CENTS[model] || 10;
-  const budgetRaw = await env.SLOPCHECK_KV.get(budgetKey);
+  const budgetRaw = await env.STORY_REVIEW_KV.get(budgetKey);
   const budgetSoFar = budgetRaw ? parseInt(budgetRaw, 10) : 0;
   const newBudget = budgetSoFar + costCents;
-  await env.SLOPCHECK_KV.put(budgetKey, String(newBudget), { expirationTtl: TTL_SECONDS });
+  await env.STORY_REVIEW_KV.put(budgetKey, String(newBudget), { expirationTtl: TTL_SECONDS });
 
   // Stop additional requests when the estimate reaches the configured threshold.
   if (newBudget >= Math.round(globalDailyBudgetCents * 0.95)) {
-    await env.SLOPCHECK_KV.put(killSwitchKey, "1", { expirationTtl: TTL_SECONDS });
+    await env.STORY_REVIEW_KV.put(killSwitchKey, "1", { expirationTtl: TTL_SECONDS });
   }
 
   return jsonResponse({ text: providerText });

@@ -8,20 +8,20 @@ If the article importer returns `coverage`, pass that object alongside the draft
 
 ## Start a private service
 
-Use Node 22.13 or newer, or the supplied container. In a source checkout, run `npm ci --prefix hosting` and `npm ci --prefix article-input` from the repository root. A build from the supplied Dockerfile includes both dependency sets. Enable machine access by setting `SLOPCHECK_API_TOKEN` to a randomly generated secret of at least 32 characters. Inject this secret into the server and authorized applications using your secret manager. Keep it distinct from the model provider’s key. A private cloud deployment still needs the [authenticated ingress and provider configuration](README.md#private-organization-site). Protect the browser endpoint at ingress too.
+Use Node 22.13 or newer, or the supplied container. In a source checkout, run `npm ci --prefix hosting` and `npm ci --prefix article-input` from the repository root. A build from the supplied Dockerfile includes both dependency sets. Enable machine access by setting `STORY_REVIEW_API_TOKEN` to a randomly generated secret of at least 32 characters. Inject this secret into the server and authorized applications using your secret manager. Keep it distinct from the model provider’s key. A private cloud deployment still needs the [authenticated ingress and provider configuration](README.md#private-organization-site). Protect the browser endpoint at ingress too.
 
-For a single local process, choose a persistent directory owned by the service user and set `SLOPCHECK_API_STATE_DIR` to that path. For an installation with multiple replicas, use the existing PostgreSQL usage configuration and apply [the request receipt table](schema/request-state.sql) to that database. Use the same database and scope across replicas. A configured local directory takes precedence. SQLite belongs on a local persistent volume serving one instance. Restart the service and check `GET /healthz` after configuring storage.
+For a single local process, choose a persistent directory owned by the service user and set `STORY_REVIEW_API_STATE_DIR` to that path. For an installation with multiple replicas, use the existing PostgreSQL usage configuration and apply [the request receipt table](schema/request-state.sql) to that database. Use the same database and scope across replicas. A configured local directory takes precedence. SQLite belongs on a local persistent volume serving one instance. Restart the service and check `GET /healthz` after configuring storage.
 
-For a local model, set `SLOPCHECK_LOCAL_MODEL` to an installed Ollama model ID and run `node hosting/server.mjs`. This mode binds to loopback. The default Ollama address is `http://127.0.0.1:11434`. A local test can specify the model server using `SLOPCHECK_OLLAMA_URL`. This is an operator setting. Incoming reviews cannot select a server address, model, API key or rubric.
+For a local model, set `STORY_REVIEW_LOCAL_MODEL` to an installed Ollama model ID and run `node hosting/server.mjs`. This mode binds to loopback. The default Ollama address is `http://127.0.0.1:11434`. A local test can specify the model server using `STORY_REVIEW_OLLAMA_URL`. This is an operator setting. Incoming reviews cannot select a server address, model, API key or rubric.
 
 | Operator setting | Meaning |
 | --- | --- |
-| `SLOPCHECK_API_TOKEN` | Enables the self-hosted machine routes. The public sponsored Pages Function serves the interactive editor. |
-| `SLOPCHECK_API_STATE_DIR` | Persistent local receipt database for a single instance. A multi-replica service can use its configured PostgreSQL database instead. |
-| `SLOPCHECK_API_MAX_CONCURRENT` | Number of machine calls admitted together per instance. Default 4. |
-| `SLOPCHECK_API_TIMEOUT_MS` | Time allowed per reviewing provider call. Default 85,000 ms. |
-| `SLOPCHECK_REVIEW_REVISION` | Optional operator-recorded identifier for a fixed model snapshot or local model digest. Include it in an evaluation when the installed provider offers one. |
-| `SLOPCHECK_DAILY_LIMIT` | Optional shared UTC-day allowance when PostgreSQL usage accounting is configured. The website and machine calls on this installation use its own counter. |
+| `STORY_REVIEW_API_TOKEN` | Enables the self-hosted machine routes. The public sponsored Pages Function serves the interactive editor. |
+| `STORY_REVIEW_API_STATE_DIR` | Persistent local receipt database for a single instance. A multi-replica service can use its configured PostgreSQL database instead. |
+| `STORY_REVIEW_API_MAX_CONCURRENT` | Number of machine calls admitted together per instance. Default 4. |
+| `STORY_REVIEW_API_TIMEOUT_MS` | Time allowed per reviewing provider call. Default 85,000 ms. |
+| `STORY_REVIEW_REVIEW_REVISION` | Optional operator-recorded identifier for a fixed model snapshot or local model digest. Include it in an evaluation when the installed provider offers one. |
+| `STORY_REVIEW_DAILY_LIMIT` | Optional shared UTC-day allowance when PostgreSQL usage accounting is configured. The website and machine calls on this installation use its own counter. |
 
 Supply a separate internal service and provider account if evaluation and newsroom traffic need different budgets. The public Synthesis Story Review site supplies interactive reviews. Teams use their own installation for bulk processing.
 
@@ -47,10 +47,10 @@ Give the draft an ID your application can look up. Keep the names of writing mod
 Save the request as `article.json`. With the service running locally and the token available through the environment, these calls inspect the reviewer and submit one article. A fresh submission can incur a provider charge.
 
 ```sh
-curl --fail-with-body -H "Authorization: Bearer ${SLOPCHECK_API_TOKEN}" \
+curl --fail-with-body -H "Authorization: Bearer ${STORY_REVIEW_API_TOKEN}" \
   http://127.0.0.1:8080/v1/reviews/meta
 
-curl --fail-with-body -H "Authorization: Bearer ${SLOPCHECK_API_TOKEN}" \
+curl --fail-with-body -H "Authorization: Bearer ${STORY_REVIEW_API_TOKEN}" \
   -H 'Content-Type: application/json' -H 'Idempotency-Key: library-comparison-A-1' \
   --data-binary @article.json http://127.0.0.1:8080/v1/reviews
 ```
@@ -81,7 +81,7 @@ Receipts include quoted draft and source passages and the completed review. Prot
 
 ## Connect an MCP client
 
-Use the standard stdio transport. In your agent client's MCP server settings, run `node` with the absolute path to `hosting/mcp.mjs` from the installed checkout. Set `SLOPCHECK_API_URL` to the base URL of the private installation and pass `SLOPCHECK_API_TOKEN` through the client's secret or environment binding. The adapter accepts HTTPS for remote services and HTTP on loopback. It uses the [official MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk).
+Use the standard stdio transport. In your agent client's MCP server settings, run `node` with the absolute path to `hosting/mcp.mjs` from the installed checkout. Set `STORY_REVIEW_API_URL` to the base URL of the private installation and pass `STORY_REVIEW_API_TOKEN` through the client's secret or environment binding. The adapter accepts HTTPS for remote services and HTTP on loopback. It uses the [official MCP SDK](https://github.com/modelcontextprotocol/typescript-sdk).
 
 First call **get_review_configuration**. It makes no provider call. Then use **review_article** with the same request fields as HTTP. The optional `idempotencyKey` and `expectedFingerprint` tool arguments correspond to the HTTP headers described above. An agent can inspect `structuredContent.profile`, `structuredContent.factCheck.claims` and the exact passage ranges directly. The service selected by the operator performs all review and validation.
 

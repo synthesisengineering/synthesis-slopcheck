@@ -48,7 +48,7 @@ jobs:
         run: |
           npm ci --prefix article-input --ignore-scripts --no-audit --no-fund
           npm ci --prefix hosting --ignore-scripts --no-audit --no-fund
-          node --test tests/article-input.test.mjs tests/service-contract.test.mjs tests/batch-compare.test.mjs
+          node --test tests/article-input.test.mjs tests/service-contract.test.mjs tests/batch-compare.test.mjs tests/installation-settings.test.mjs
           node --test tests/article-sources.test.mjs tests/publisher-host.test.mjs publisher-sources/tests/*.test.mjs
           node publisher-sources/conformance.mjs
       - name: Journalist guide in Chromium
@@ -62,7 +62,7 @@ jobs:
         if: matrix.os == 'macos-latest' && matrix.python == '3.12'
         working-directory: tests/browser
         env:
-          SLOPCHECK_TEST_BROWSER: webkit
+          STORY_REVIEW_TEST_BROWSER: webkit
         run: |
           npm ci --prefix ../../article-input --ignore-scripts --no-audit --no-fund
           npm ci --ignore-scripts --no-audit --no-fund
@@ -90,9 +90,9 @@ jobs:
       - name: Compile the public editor with the repository's locked compiler
         working-directory: .
         env:
-          SLOPCHECK_REVIEW_DATABASE_ID: 00000000-0000-4000-8000-000000000100
-          SLOPCHECK_SITE_KEY: fixture-site-key
-          SLOPCHECK_DAILY_LIMIT: '5'
+          STORY_REVIEW_REVIEW_DATABASE_ID: 00000000-0000-4000-8000-000000000100
+          STORY_REVIEW_SITE_KEY: fixture-site-key
+          STORY_REVIEW_DAILY_LIMIT: '5'
           WRANGLER_SEND_METRICS: 'false'
         run: bash scripts/build-pages.sh "$RUNNER_TEMP/slopcheck-pages"
 
@@ -120,18 +120,18 @@ jobs:
           npx --no-install playwright-core install --with-deps --only-shell chromium
       - run: node --test hosting/tests/*.test.mjs
         env:
-          SLOPCHECK_TEST_HISTORY_BROWSER: '1'
-          SLOPCHECK_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/slopcheck_test
+          STORY_REVIEW_TEST_HISTORY_BROWSER: '1'
+          STORY_REVIEW_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/slopcheck_test
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Signed files, local workflow receipts and voluntary issuer checks in the private editor
         env:
-          SLOPCHECK_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/slopcheck_test
+          STORY_REVIEW_TEST_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/slopcheck_test
         run: |
           python -m venv "$RUNNER_TEMP/slopcheck-provenance"
           "$RUNNER_TEMP/slopcheck-provenance/bin/pip" install --only-binary=:all: c2pa-python==0.39.1
-          SLOPCHECK_TEST_C2PA_PYTHON="$RUNNER_TEMP/slopcheck-provenance/bin/python" node --test tests/browser/provenance-private.mjs
+          STORY_REVIEW_TEST_C2PA_PYTHON="$RUNNER_TEMP/slopcheck-provenance/bin/python" node --test tests/browser/provenance-private.mjs
 
   ci:
     # The one check branch protection requires on main: it runs after every other job, even when one fails, and passes

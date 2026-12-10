@@ -13,6 +13,8 @@ import { rubricVersion, sharedEditorialRubric } from "./review-contract.mjs";
 
 import { showEditorialReport } from "./editorial-report.mjs";
 
+const browserProviders = window.STORY_REVIEW_PROVIDERS ?? window.SLOPCHECK_PROVIDERS;
+
 const STORAGE = {
   key: {
     session: "slopcheck.api-key.session",
@@ -292,7 +294,7 @@ function applyTierUi() {
 
 function setupProviderSelect() {
   el.provider.innerHTML = "";
-  Object.entries(window.SLOPCHECK_PROVIDERS).forEach(([id, p]) => {
+  Object.entries(browserProviders).forEach(([id, p]) => {
     const opt = document.createElement("option");
     opt.value = id;
     opt.textContent = p.name;
@@ -300,7 +302,7 @@ function setupProviderSelect() {
   });
 
   const stored = localStorage.getItem(STORAGE.provider);
-  const savedProvider = Object.hasOwn(window.SLOPCHECK_PROVIDERS, stored) ? stored : "openai";
+  const savedProvider = Object.hasOwn(browserProviders, stored) ? stored : "openai";
   el.provider.value = savedProvider;
 
   el.provider.addEventListener("change", () => {
@@ -358,7 +360,7 @@ function updateReviewRoute() {
       : "This edition requires the installation reviewer. Choose Use installation reviewer in the publisher preview.";
     return;
   }
-  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
+  const provider = browserProviders[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
     ? (sponsor ? "This site sends your draft, your question, any audience note and attached reporting to " + sponsor.provider + ". No personal API key required." : "This site hasn’t yet confirmed which reviewer will receive your draft and attached reporting.")
@@ -379,7 +381,7 @@ function updateSourceControls(hasPublisher) {
 }
 
 function populateModelOptions() {
-  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
+  const provider = browserProviders[el.provider.value];
   if (!provider) return;
   updateReviewRoute();
   el.model.innerHTML = "";
@@ -619,7 +621,7 @@ async function runAnalysis(kind) {
   let reporting;
   try { reporting = reportingIntake.input(); }
   catch (error) { setStatus(error.message,true); return; }
-  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
+  const provider = browserProviders[el.provider.value];
   const model = el.model.value;
   const apiKey = tier === "byok" ? el.apiKey.value.trim() : "";
   const mode = document.querySelector('input[name="mode"]:checked').value;

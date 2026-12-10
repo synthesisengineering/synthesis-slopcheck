@@ -17,7 +17,7 @@ import {composeBallot,loadReportAssets,renderReport} from "../../evaluation/repo
 let server,browser,url;
 before(async()=>{
   server=spawn(process.execPath,[fileURLToPath(new URL("../../hosting/server.mjs",import.meta.url))],
-    {env:{PORT:"0",SLOPCHECK_LOCAL_MODEL:"fixture"},stdio:["ignore","pipe","inherit"]});
+    {env:{PORT:"0",STORY_REVIEW_LOCAL_MODEL:"fixture"},stdio:["ignore","pipe","inherit"]});
   const output=createInterface({input:server.stdout});
   const {value}=await output[Symbol.asyncIterator]().next();output.close();
   const port=/port (\d+)$/.exec(value)?.[1];assert.ok(port);
@@ -199,7 +199,7 @@ test("the generated blind report keeps point scores off screen until lock, then 
 });
 
 test("two synthetic independent editor ballots download offline and join the coordinator summary with missing marks",async t=>{
-  const keep=process.env.SLOPCHECK_BALLOT_TEST_OUTPUT;
+  const keep=process.env.STORY_REVIEW_BALLOT_TEST_OUTPUT;
   const dir=await mkdtemp(join(keep||tmpdir(),"slopcheck-synthetic-ballots-"));
   if(keep)t.diagnostic("Synthetic editor files and summary: "+dir);
   else t.after(()=>rm(dir,{recursive:true,force:true}));

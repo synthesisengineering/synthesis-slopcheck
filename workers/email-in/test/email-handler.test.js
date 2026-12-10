@@ -54,7 +54,7 @@ function makeMessage({ from = "ada@example.com", raw = null } = {}) {
 
 function makeEnv(kv) {
   return {
-    SLOPCHECK_KV: kv,
+    STORY_REVIEW_KV: kv,
     SENDER_HASH_SALT: "test-salt",
     INTERNAL_PROXY_KEY: "test-key",
   };
@@ -172,7 +172,7 @@ describe("happy path", () => {
   });
 
   it("uses the installation's configured reviewer for mail", async () => {
-    const env = { ...makeEnv(makeKV()), SLOPCHECK_HOSTED_URL: "https://review.example/api/hosted/analyze" };
+    const env = { ...makeEnv(makeKV()), STORY_REVIEW_HOSTED_URL: "https://review.example/api/hosted/analyze" };
     const seen = [];
     globalThis.fetch = async (url, opts) => {
       seen.push({ url, opts });
@@ -181,7 +181,7 @@ describe("happy path", () => {
     const { message } = makeMessage();
     await worker.email(message, env, {});
     assert.equal(seen.length, 1);
-    assert.equal(seen[0].url, env.SLOPCHECK_HOSTED_URL);
+    assert.equal(seen[0].url, env.STORY_REVIEW_HOSTED_URL);
     assert.equal(seen[0].opts.redirect, "error");
   });
 
@@ -201,4 +201,17 @@ describe("happy path", () => {
     assert.match(replies[0], /encountered an error/);
     assert.doesNotMatch(replies[0], /verdict/i);
   });
+});
+
+it("rejects conflicting quota bindings before reading mail or contacting the reviewer", async () => {
+  const {message, rejections} = makeMessage();
+  let calls = 0;
+  globalThis.fetch = () => { calls++; throw new Error("unexpected request"); };
+  const legacy = makeKV();
+  const current = makeKV();
+  await worker.email(message, {...makeEnv(legacy), SLOPCHECK_KV: legacy, STORY_REVIEW_KV: current}, {});
+  assert.equal(rejections.length, 1);
+  assert.equal(legacy.store.size, 0);
+  assert.equal(current.store.size, 0);
+  assert.equal(calls, 0);
 });

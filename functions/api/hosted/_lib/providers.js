@@ -11,6 +11,6 @@ export function jsonResponse(payload, status = 200) {
 }
 
 export function callProvider({provider, env, ...request}) {
-  const keys = {openai:env.SLOPCHECK_OPENAI_KEY, anthropic:env.SLOPCHECK_ANTHROPIC_KEY, google:env.SLOPCHECK_GOOGLE_KEY};
+  const keys = {openai:env.STORY_REVIEW_OPENAI_KEY, anthropic:env.STORY_REVIEW_ANTHROPIC_KEY, google:env.STORY_REVIEW_GOOGLE_KEY};
   return callModel({provider, apiKey:keys[provider], ...request});
 }

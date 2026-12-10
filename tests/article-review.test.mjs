@@ -547,8 +547,8 @@ test("a visitor sees the available public allowance without reserving a review",
   db.exec(readFileSync(new URL("../hosting/quota.sql", import.meta.url),"utf8"));
   try {
     const binding = { prepare: sql => ({ bind: (...args) => ({ first: async () => db.prepare(sql).get(...args) }) }) };
-    const env = { SLOPCHECK_REVIEW_KEY:"fixture", TURNSTILE_SECRET_KEY:"fixture", SLOPCHECK_SITE_KEY:"fixture",
-      SLOPCHECK_DAILY_LIMIT:"3", SLOPCHECK_USAGE_SCOPE:"public", SLOPCHECK_REVIEW_DB:binding };
+    const env = { STORY_REVIEW_REVIEW_KEY:"fixture", TURNSTILE_SECRET_KEY:"fixture", STORY_REVIEW_SITE_KEY:"fixture",
+      STORY_REVIEW_DAILY_LIMIT:"3", STORY_REVIEW_USAGE_SCOPE:"public", STORY_REVIEW_REVIEW_DB:binding };
     const get = () => onRequest({request:new Request("https://example.org/api/review"), env});
     const day = new Date().toISOString().slice(0,10);
     const nextDay = new Date(Date.parse(day + "T00:00:00Z") + 86400000).toISOString();
@@ -625,9 +625,9 @@ test("a craft note retains the author's original words in a sourced editorial re
 
 test("the public endpoint exposes its provider, closes when its budget is missing, and checks the browser before reserving", async () => {
   const env = {
-    SLOPCHECK_REVIEW_KEY:"fixture-host-credential", SLOPCHECK_DAILY_LIMIT:"3",
-    SLOPCHECK_SITE_KEY:"test-public", TURNSTILE_SECRET_KEY:"fixture-browser-verification",
-    SLOPCHECK_REVIEW_DB:{prepare(){throw new Error("A browser check must come before spending a slot.");}},
+    STORY_REVIEW_REVIEW_KEY:"fixture-host-credential", STORY_REVIEW_DAILY_LIMIT:"3",
+    STORY_REVIEW_SITE_KEY:"test-public", TURNSTILE_SECRET_KEY:"fixture-browser-verification",
+    STORY_REVIEW_REVIEW_DB:{prepare(){throw new Error("A browser check must come before spending a slot.");}},
   };
   const url = "https://example.org/api/review";
   const get = () => new Request(url);
@@ -639,7 +639,7 @@ test("the public endpoint exposes its provider, closes when its budget is missin
   assert.equal(metadata.maxCharacters,48000);
   assert.equal(metadata.allowance.limit,3);
   assert.equal(metadata.allowance.remaining,null);
-  assert.equal((await onRequest({request:get(),env:{...env,SLOPCHECK_DAILY_LIMIT:""}})).status,503);
+  assert.equal((await onRequest({request:get(),env:{...env,STORY_REVIEW_DAILY_LIMIT:""}})).status,503);
   const request = new Request(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({draft})});
   assert.equal((await onRequest({request,env})).status,403);
 });
@@ -654,13 +654,13 @@ test("the Google Docs sidebar offers only the same models and defaults as the we
 
 test("a private cap requires persistent accounting and an explicit scope; uncapped accounting is available", () => {
   assert.equal(privateUsagePolicy({}),null);
-  for (const env of [{SLOPCHECK_DAILY_LIMIT:"2"}, {SLOPCHECK_USAGE_SCOPE:"staff"},
-    {SLOPCHECK_USAGE_DATABASE_URL:"db"}, {SLOPCHECK_USAGE_DATABASE_URL:"db",SLOPCHECK_USAGE_SCOPE:"staff",SLOPCHECK_DAILY_LIMIT:"0"}]) {
+  for (const env of [{STORY_REVIEW_DAILY_LIMIT:"2"}, {STORY_REVIEW_USAGE_SCOPE:"staff"},
+    {STORY_REVIEW_USAGE_DATABASE_URL:"db"}, {STORY_REVIEW_USAGE_DATABASE_URL:"db",STORY_REVIEW_USAGE_SCOPE:"staff",STORY_REVIEW_DAILY_LIMIT:"0"}]) {
     assert.throws(()=>privateUsagePolicy(env));
   }
-  const env={SLOPCHECK_USAGE_DATABASE_URL:"db",SLOPCHECK_USAGE_SCOPE:"staff"};
+  const env={STORY_REVIEW_USAGE_DATABASE_URL:"db",STORY_REVIEW_USAGE_SCOPE:"staff"};
   assert.deepEqual(privateUsagePolicy(env),{url:"db",scope:"staff",limit:null});
-  assert.equal(privateUsagePolicy({...env,SLOPCHECK_DAILY_LIMIT:"5"}).limit,5);
+  assert.equal(privateUsagePolicy({...env,STORY_REVIEW_DAILY_LIMIT:"5"}).limit,5);
   const ledger = new DatabaseSync(":memory:");
   ledger.exec(readFileSync(new URL("../hosting/quota.sql",import.meta.url),"utf8"));
   const record = ledger.prepare(quotaStatement("sqlite"));

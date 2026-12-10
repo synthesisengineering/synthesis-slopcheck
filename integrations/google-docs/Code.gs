@@ -2,10 +2,21 @@
  * Editor add-on for the current Google document. Google Apps Script receives
  * the selected text and any user key. See README.md for installation.
  */
+function operatorProperty_(properties, suffix) {
+  const name = "STORY_REVIEW_" + suffix;
+  const previous = "SLOPCHECK_" + suffix;
+  const value = properties.getProperty(name);
+  const prior = properties.getProperty(previous);
+  if (value !== null && prior !== null && value !== prior) {
+    throw new Error("Conflicting installation settings " + name + " and " + previous + ".");
+  }
+  return value === null ? prior : value;
+}
+
 function hostedSettings_() {
   const properties = PropertiesService.getScriptProperties();
-  const url = properties.getProperty("SLOPCHECK_HOSTED_URL");
-  const key = properties.getProperty("SLOPCHECK_INTERNAL_KEY");
+  const url = operatorProperty_(properties, "HOSTED_URL");
+  const key = operatorProperty_(properties, "INTERNAL_KEY");
   if (!url || !url.startsWith("https://") || !key) return null;
   return { url: url, key: key };
 }

@@ -23,8 +23,8 @@ export async function localFixture(t,env={},preload) {
   t.after(()=>new Promise(resolve=>{mock.close(resolve);mock.closeAllConnections();}));
   const args=preload?["--import",preload]:[];
   const child=spawn(process.execPath,[...args,fileURLToPath(new URL("../../hosting/server.mjs",import.meta.url))],{
-    env:{PATH:process.env.PATH,PORT:"0",SLOPCHECK_LOCAL_MODEL:"fixture",SLOPCHECK_OLLAMA_URL:mockUrl,
-      SLOPCHECK_TEST_ISSUER_RECEIVER:mockUrl+"/verdict",...env},stdio:["ignore","pipe","pipe"]});
+    env:{PATH:process.env.PATH,PORT:"0",STORY_REVIEW_LOCAL_MODEL:"fixture",STORY_REVIEW_OLLAMA_URL:mockUrl,
+      STORY_REVIEW_TEST_ISSUER_RECEIVER:mockUrl+"/verdict",...env},stdio:["ignore","pipe","pipe"]});
   let errors="";child.stderr.on("data",buf=>{errors+=buf;});
   t.after(()=>{child.kill();});
   const lines=createInterface({input:child.stdout}),{value}=await lines[Symbol.asyncIterator]().next();lines.close();

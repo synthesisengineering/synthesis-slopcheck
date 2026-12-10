@@ -14,7 +14,7 @@ const operator = {authority:"iap",subject:"editor-id"};
 const reviewer = {provider:"ollama",model:"fixture"};
 const route = {id:"desk",version,hosts:["news.example.org","paper.example.org"],pathPrefixes:["/stories"],
   endpoint:"https://publisher.example.org/v1/articles/resolve",auth:{type:"bearer-env",env:"DESK_SOURCE_TOKEN"},identity:"required"};
-const env = {SLOPCHECK_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url"),
+const env = {STORY_REVIEW_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url"),
   DESK_SOURCE_TOKEN:randomBytes(32).toString("base64url")};
 const success = {version:1,adapterVersion:version,status:"ok",article:{canonicalUrl:story,
   title:"Evening ferry",publication:"Example Gazette",sourceId:"42",revision:"3",edition:"County",
@@ -200,7 +200,7 @@ test("receipts expire and cannot be used across installations or route version c
   let time=Date.now();
   const {sources}=fixture({extra:{now:()=>time}});
   const receipt=(await sources.preview(new URL(story),operator)).publisher.receipt;
-  const other=fixture({sourceEnv:{...env,SLOPCHECK_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url")}});
+  const other=fixture({sourceEnv:{...env,STORY_REVIEW_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url")}});
   await assert.rejects(other.sources.authorizeReview(receipt,operator,reviewer),outcome("publisher_receipt_expired"));
   const changed=fixture({adapters:[{...route,version:"1.0.1"}]});
   await assert.rejects(changed.sources.authorizeReview(receipt,operator,reviewer),outcome("publisher_receipt_expired"));

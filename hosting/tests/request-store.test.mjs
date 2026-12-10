@@ -5,11 +5,11 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { openRequestStore } from "../request-store.mjs";
 
-const connection = process.env.SLOPCHECK_TEST_DATABASE_URL;
+const connection = process.env.STORY_REVIEW_TEST_DATABASE_URL;
 test("PostgreSQL shares atomic receipts across replicas and separates installations", {skip:!connection}, async () => {
   const db = new pg.Pool({connectionString:connection});
   const label = randomUUID();
-  const connect = scope => openRequestStore({SLOPCHECK_USAGE_DATABASE_URL:connection,SLOPCHECK_USAGE_SCOPE:scope});
+  const connect = scope => openRequestStore({STORY_REVIEW_USAGE_DATABASE_URL:connection,STORY_REVIEW_USAGE_SCOPE:scope});
   const [first,second,other] = await Promise.all([connect(label),connect(label),connect(label + "-other")]);
   try {
     await db.query(await readFile(new URL("../schema/request-state.sql", import.meta.url), "utf8"));
