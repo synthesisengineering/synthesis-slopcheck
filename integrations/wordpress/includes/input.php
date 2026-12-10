@@ -42,14 +42,30 @@ function validate_input( $value ) {
     if ( ! is_array( $sources ) || count($sources)>32 || isset( $value['source'], $value['sources'] ) ) { throw new \InvalidArgumentException( 'Use up to 32 separate records.' ); }
     $names=array(); $records=array();
     foreach ( $sources as $record ) {
-        if ( ! is_array($record) || array_diff( array_keys($record),array('name','text') ) ) { throw new \InvalidArgumentException('Check the reporting record.'); }
+        if ( ! is_array($record) || array_diff( array_keys($record),array('name','text','url') ) ) { throw new \InvalidArgumentException('Check the reporting record.'); }
         $name=trim(text_field($record['name'] ?? null,180)); $text=text_field($record['text'] ?? null,48000);
         $key=normalized($name);
         foreach ( $names as $other ) {
             if ( preg_match( '/^' . preg_quote( $other, '/' ) . '$/iuD', $key ) ) { throw new \InvalidArgumentException('Give each reporting record a distinct name.'); }
         }
         if ( normalized($text)===normalized($out['draft']) ) { throw new \InvalidArgumentException('Use an independent reporting record.'); }
-        $names[]=$key; $records[]=array('name'=>$name,'text'=>$text); $length+=units($name)+units($text);
+        if ( preg_match( '~^https?://\S+$~iuD', trim( $text ) ) ) { throw new \InvalidArgumentException( 'Paste words from the source to compare with your draft.' ); }
+        $names[]=$key;
+        $clean_record = array( 'name'=>$name, 'text'=>$text );
+        $length += units( $name ) + units( $text );
+        if ( array_key_exists( 'url', $record ) ) {
+            // The editor sends a normalized web address. Keep it with the named record.
+            // Only the supplied passage is sent to the model; this server never fetches the link.
+            $url = trim( text_field( $record['url'], 4096 ) );
+            $parts = parse_url( $url );
+            if ( ! preg_match( '~^https?://~i', $url ) || preg_match( '/[\x00-\x20\x7f]/', $url ) || strpos( $url, '\\' ) !== false ||
+                empty( $parts['host'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+                throw new \InvalidArgumentException( 'Use a full web address for the reporting record.' );
+            }
+            $clean_record['url'] = $url;
+            $length += units( $url );
+        }
+        $records[] = $clean_record;
     }
     if ( count($records)>1 ) { $out['sources']=$records; } elseif ( $records ) { $out['source']=$records[0]; }
     if ( isset( $value['coverage'] ) ) {
@@ -70,21 +86,29 @@ function validate_input( $value ) {
     return $out;
 }
 function reader_draft( $text,$assignment,$rules ) {
-    $lines=numbered($text); $blocks=preg_split('/\r?\n\s*\r?\n/u',trim($text));
-    $layout=count($blocks)>1;
-    foreach ( $blocks as $block ) { if ( ! preg_match('/^[^\n?]{1,180}\?[^\S\n]*\r?\n\s*\S/u',trim($block)) ) { $layout=false; break; } }
-    $faq=$layout || preg_match('/\bfaq\b|frequently asked questions|independently (?:linked|opened) answers/iu',$assignment."\n".$lines[0]['text']);
+    $lines = numbered( $text );
+    $description = $assignment . "\n" . $lines[0]['text'];
+    $faq = preg_match( '/\bfaqs?\b|frequently asked questions|independently (?:linked|opened) (?:answers?|entries|sections?)/i', $description );
+    if ( ! $faq ) {
+        if ( preg_match( '/\b(?:step[- ]by[- ]step|in order(?! to\b)|in sequence|sequential(?:ly)?|continuously)\b/i', $description ) ) { return $lines; }
+        $blocks = preg_split( '/\r?\n\s*\r?\n/u', trim( $text ) );
+        if ( count( $blocks ) < 2 ) { return $lines; }
+        foreach ( $blocks as $block ) {
+            if ( ! preg_match( '/^[^\n?]{1,180}\?[^\S\n]*\r?\n\s*\S/u', trim( $block ) ) ) { return $lines; }
+        }
+    }
     $heads=array();
     foreach ( $lines as $row ) {
-        if ( units($row['text'])<=180 && substr($row['text'],-1)==='?' && ($faq || preg_match('/^Q(?:uestion)?\s*[:.]/i',$row['text'])) ) { $heads[]=$row; }
+        if ( units($row['text'])<=180 && substr($row['text'],-1)==='?' ) { $heads[]=$row; }
     }
-    if ( !$heads || (count($heads)===1 && !$faq) ) { return $lines; }
+    if ( !$heads ) { return $lines; }
     $answers=array();
     foreach($heads as $i=>$head) {
         $end=$heads[$i+1]['paragraph'] ?? count($lines)+1;
         $answers[]=array('question'=>$head,'visibleToThisReader'=>array_slice($lines,$head['paragraph'],$end-$head['paragraph']-1));
     }
-    return array('form'=>$rules['faqForm'],'introduction'=>array_slice($lines,0,$heads[0]['paragraph']-1),'answers'=>$answers,'editorialCheck'=>$rules['faqCheck']);
+    $reading = $rules[$faq ? 'independent' : 'unspecified'];
+    return array('form'=>$reading['form'],'introduction'=>array_slice($lines,0,$heads[0]['paragraph']-1),'answers'=>$answers,'editorialCheck'=>$reading['editorialCheck']);
 }
 function game_groups( $groups,$draft,$records,$source ) {
     if ( !is_array($groups) || count($groups)>160 ) { throw new \InvalidArgumentException('Invalid game index.'); }

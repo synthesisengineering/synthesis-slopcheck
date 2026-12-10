@@ -18,12 +18,16 @@ for (const part of ["assets","includes"]) {
 }
 const template = data => articleRequest({draft:"Example paragraph.\n\nNext paragraph.",genre:"Auto",...data});
 const basic=template({}), withQuestion=template({question:"What supports the claim?"});
-const faq=JSON.parse(template({draft:"Q: First?\nAnswer one.\n\nQ: Second?\nAnswer two."}).userPrompt).draft;
+const questionHeadings = "First question?\nAnswer one.\n\nSecond question?\nAnswer two.";
+const groupedReader = assignment => {
+  const {draft} = JSON.parse(template({draft:questionHeadings,assignment}).userPrompt);
+  return {form:draft.form, editorialCheck:draft.editorialCheck};
+};
 const shape=JSON.parse(basic.userPrompt);
 await writeFile(join(out,"includes","instructions.json"),JSON.stringify({
   standard:basic.systemPrompt, question:withQuestion.systemPrompt, maximumOutput:basic.maxTokens,
   auto:shape.genre, continuous:shape.readingSequence, excerpt:JSON.parse(template({excerpt:true}).userPrompt).scope,
-  faqForm:faq.form, faqCheck:faq.editorialCheck, genres
+  independent:groupedReader("Public FAQ"), unspecified:groupedReader(undefined), genres
 }));
 const modules=new Set();
 async function ship(name) {

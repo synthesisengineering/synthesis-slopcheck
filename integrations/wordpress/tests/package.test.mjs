@@ -9,15 +9,21 @@ import {fileURLToPath,pathToFileURL} from "node:url";
 import {passageToKeep} from "../../../article-view.mjs";
 
 const run=promisify(execFile);
-let folder,read,saved;
+let folder,read,saved,target;
 before(async()=>{
   folder=await mkdtemp(join(tmpdir(),"wordpress-story-review-"));
-  const target=join(folder,"plugin");
+  target=join(folder,"plugin");
   await run(process.execPath,[fileURLToPath(new URL("../build.mjs",import.meta.url)),target]);
   ({serviceReading:read}=await import(pathToFileURL(join(target,"assets","service-reading.mjs"))));
   saved=JSON.parse(await readFile(join(target,"assets","practice.json"),"utf8"));
 });
 after(async()=>{if (folder) await rm(folder,{recursive:true,force:true});});
+
+test("the packaged PHP request matches the standalone reading order and reporting records",async()=>{
+  const fixtures=join(folder,"requests.json");
+  await run(process.execPath,[fileURLToPath(new URL("request-cases.mjs",import.meta.url)),fixtures]);
+  await run(process.env.PHP_BINARY || "php",[fileURLToPath(new URL("check-requests.php",import.meta.url)),target,fixtures]);
+});
 
 test("the packaged practice reading opens through the private-service result contract",async()=>{
   const original=await read(saved.input,saved.review);

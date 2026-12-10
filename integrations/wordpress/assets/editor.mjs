@@ -141,7 +141,9 @@ function mountEditor(host,postId) {
     if(fields.length>=32) return;
     const group=node("div",null,"source-input");
     const name=field(group,"Name of the record","input"), text=field(group,"Passage from the record");
-    text.rows=3; sources.append(group); fields.push({name,text});
+    const url=field(group,"Link to this record (optional)","input");
+    url.type="url"; url.maxLength=4096;
+    text.rows=3; sources.append(group); fields.push({name,text,url});
   }
   addSource();
   const add=button("Add another record",addSource);
@@ -172,7 +174,9 @@ function mountEditor(host,postId) {
       if (!replay) {
         const selection=scope.value==="excerpt"?(chosen || "no-selection"):null;
         const snapshot=blockSnapshot(wp,selection);
-        const records=fields.map(s=>({name:s.name.value.trim(),text:s.text.value})).filter(s=>s.name || s.text.trim());
+        const records=fields.map(({name,text,url})=>({
+          name:name.value.trim(),text:text.value,...(url.value.trim()?{url:url.value.trim()}:{})
+        })).filter(record=>record.name || record.text.trim() || record.url);
         const input=reviewInput({draftId:"post-"+postId,draft:snapshot.draft,genre:genre.value,...(selection?{excerpt:true}:{}),
           ...(records.length?{sources:records}:{}),...(audience.value.trim()?{assignment:audience.value.trim()}:{}),
           ...(question.value.trim()?{question:question.value.trim()}:{}),...(snapshot.coverage?{coverage:snapshot.coverage}:{})});

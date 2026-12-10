@@ -20,7 +20,7 @@ The block adapter maps story offsets to Gutenberg client IDs. Text changes use W
 
 ## Checking a build
 
-Run the packaging tests from the repository root. The comparison command creates fixtures for a full story, an excerpt, a question, independent FAQ answers, multiple records, page components, sports listings and Unicode text.
+Run the packaging tests from the repository root. They require PHP on the command path or the `PHP_BINARY` environment variable pointing to a PHP executable. The tests compare the packaged adapter with the standalone reviewer for a full story, an excerpt, a question from the writer, an ordered guide, independent FAQ answers, question headings without an assigned reading order, linked records, page components, sports listings and Unicode text.
 
 ~~~sh
 node --test integrations/wordpress/tests/package.test.mjs
