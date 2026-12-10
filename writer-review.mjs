@@ -722,7 +722,7 @@ export async function recordFindings(draft, record, reply, draftLines = paragrap
   const multiple = sources.length > 1;
   return {version:await versionOfOriginal(draft,multiple ? sources : sources[0]), takeaway, sourceName,
     recordText:multiple ? sources.map(item => item.name+"\n"+item.text).join("\n\n") : sources[0].text,
-    ...(multiple ? {sourceRecords:sources} : {}), findings:[...gameNotes,...findings], omitted, unmatchedEvidence};
+    ...(multiple || sources[0].url ? {sourceRecords:sources} : {}), findings:[...gameNotes,...findings], omitted, unmatchedEvidence};
 }
 
 // A finding about the original wording no longer describes an edited passage.

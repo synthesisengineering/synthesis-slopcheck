@@ -20,23 +20,23 @@ The owner can return to all five ratings and the fact check. To share one dimens
 
 ## Configure an installation
 
-1. Configure [Google sign-in or Identity-Aware Proxy](README.md#optional-google-sign-in). Serve the editor through HTTPS. Set `SLOPCHECK_HOST_ACCESS=private`. The Node editor’s `google` or `iap` mode verifies the individual account for each history request.
+1. Configure [Google sign-in or Identity-Aware Proxy](README.md#optional-google-sign-in). Serve the editor through HTTPS. Set `STORY_REVIEW_HOST_ACCESS=private`. The Node editor’s `google` or `iap` mode verifies the individual account for each history request.
 2. Provision a dedicated PostgreSQL database and role for editorial history. Apply [the saved-review schema](schema/saved-reviews.sql) with a migration account. The CMS tables are `saved_reviews`, `saved_review_grants` and `saved_review_receipts`. Standalone mode uses `standalone_saved_reviews` and `standalone_saved_review_receipts`. Give each service role read and write access only to its mode’s tables. Set access controls, encryption and backup expiry. Keep editorial history separate from metrics, machine request receipts and audit logs.
 3. Provide the settings below on every replica. Pass secrets through the host’s secret manager. Set the mode and retention period for this installation. For CMS mode, connect the publication’s story permission adapter.
 4. Check `/healthz`, then use a fictional story and two eligible accounts. For a standalone installation, save a draft with the first account, open its link with the second and verify the second account cannot read it. A review with attached reporting should stay readable in the editor without a save button. For a CMS installation, grant the second account one finding and revoke it. Also withdraw its story permission while a grant exists. Both withdrawals should close the finding.
 
 | Setting | Operator decision |
 | --- | --- |
-| `SLOPCHECK_HISTORY_ENABLED` | Set to `true` to start the private service. Leave history variables unset to keep it off. |
-| `SLOPCHECK_HISTORY_MODE` | `cms` (default) uses current CMS permissions and permits named sharing. `standalone` permits only owner-only saves of reviews made without attached reporting. The operator selects the mode for the whole installation. |
-| `SLOPCHECK_HISTORY_ORIGIN` | Public-facing HTTPS origin used by the private editor. Mutations require this browser origin. Google mode can inherit `SLOPCHECK_AUTH_ORIGIN`. |
-| `SLOPCHECK_HISTORY_SCOPE` | Unique, stable identifier for this installation’s records and receipts. Set a different scope for audiences whose histories must stay separate. |
-| `SLOPCHECK_HISTORY_DATABASE_URL` | PostgreSQL connection string for this installation’s history database. |
-| `SLOPCHECK_HISTORY_RETENTION_DAYS` | Whole days until the saved content and its grants expire, from 1 to 36,500. Choose the period under the publication’s retention policy. |
-| `SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE` | In CMS mode, defaults to `false`. Set to `true` only if a reporter may choose to retain the entire reporting attachment. The selection initially excludes the attachment on every save. Standalone reviews with an attachment cannot be saved under either setting. |
-| `SLOPCHECK_HISTORY_RECEIPT_SECRET` | An independent 32-byte cryptographically random secret, encoded as base64url without padding. All replicas use the same secret. Rotating it invalidates unsubmitted receipts and pagination cursors. |
-| `SLOPCHECK_HISTORY_POLICY_URL` | CMS mode’s fixed HTTPS endpoint for current story permissions. Synthesis Story Review sends the writer’s CMS link to this adapter only. Standalone mode makes no story-adapter request. |
-| `SLOPCHECK_HISTORY_POLICY_TOKEN` | CMS mode’s dedicated high-entropy service credential for the story adapter, at least 32 characters. The browser never receives it. |
+| `STORY_REVIEW_HISTORY_ENABLED` | Set to `true` to start the private service. Leave history variables unset to keep it off. |
+| `STORY_REVIEW_HISTORY_MODE` | `cms` (default) uses current CMS permissions and permits named sharing. `standalone` permits only owner-only saves of reviews made without attached reporting. The operator selects the mode for the whole installation. |
+| `STORY_REVIEW_HISTORY_ORIGIN` | Public-facing HTTPS origin used by the private editor. Mutations require this browser origin. Google mode can inherit `STORY_REVIEW_AUTH_ORIGIN`. |
+| `STORY_REVIEW_HISTORY_SCOPE` | Unique, stable identifier for this installation’s records and receipts. Set a different scope for audiences whose histories must stay separate. |
+| `STORY_REVIEW_HISTORY_DATABASE_URL` | PostgreSQL connection string for this installation’s history database. |
+| `STORY_REVIEW_HISTORY_RETENTION_DAYS` | Whole days until the saved content and its grants expire, from 1 to 36,500. Choose the period under the publication’s retention policy. |
+| `STORY_REVIEW_HISTORY_ALLOW_FULL_SOURCE` | In CMS mode, defaults to `false`. Set to `true` only if a reporter may choose to retain the entire reporting attachment. The selection initially excludes the attachment on every save. Standalone reviews with an attachment cannot be saved under either setting. |
+| `STORY_REVIEW_HISTORY_RECEIPT_SECRET` | An independent 32-byte cryptographically random secret, encoded as base64url without padding. All replicas use the same secret. Rotating it invalidates unsubmitted receipts and pagination cursors. |
+| `STORY_REVIEW_HISTORY_POLICY_URL` | CMS mode’s fixed HTTPS endpoint for current story permissions. Synthesis Story Review sends the writer’s CMS link to this adapter only. Standalone mode makes no story-adapter request. |
+| `STORY_REVIEW_HISTORY_POLICY_TOKEN` | CMS mode’s dedicated high-entropy service credential for the story adapter, at least 32 characters. The browser never receives it. |
 
 Use separate installation addresses and database roles if both workflows are available. The browser cannot select the mode. Even with the same database, scope and signing key, the modes use separate tables and receipt audiences. Switching modes leaves the earlier records in their original tables and preserves their expiry dates. It grants no new access. Reapply the current schema before enabling standalone mode on a database first installed with CMS tables only.
 

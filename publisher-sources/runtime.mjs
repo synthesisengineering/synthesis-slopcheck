@@ -1,3 +1,4 @@
+import { installationSettings } from "../hosting/installation-settings.mjs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import { resolve as absolute } from "node:path";
@@ -82,7 +83,7 @@ export function createAdapterServer({token,resolve}) {
 export function startExample(handler) {
   const port = Number(process.env.PORT ?? "8788");
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error("Set PORT to a valid port number.");
-  const server = createAdapterServer({token:process.env.SLOPCHECK_SOURCE_CALLER_TOKEN,resolve:handler});
+  const server = createAdapterServer({token:installationSettings(process.env).STORY_REVIEW_SOURCE_CALLER_TOKEN,resolve:handler});
   server.listen(port,process.env.ADAPTER_BIND_HOST || "127.0.0.1",() =>
     process.stdout.write("Article source listening on port "+server.address().port+"\n"));
 }

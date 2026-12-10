@@ -3,7 +3,11 @@ import { reportingRecords } from "./reporting-sources.mjs";
 import editorialRubric from "./editorial-rubric.json" with { type: "json" };
 
 export { editorialRubric };
-export const axes = editorialRubric.axes;
+// The dashboard names the craft being judged. The rubric ID stays the same
+// across the model response, passage links and saved comparisons.
+export const axes = editorialRubric.axes.map(axis =>
+  axis.id === "engagement" ? {...axis, label:"Engaging writing"} : axis
+);
 export const pointRanges = Object.fromEntries(
   editorialRubric.levels.map(({label, min, max}) => [label, [min, max]])
 );

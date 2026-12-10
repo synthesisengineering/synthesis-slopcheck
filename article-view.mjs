@@ -63,7 +63,7 @@ function radar(profile) {
     const next=points[(i+1)%points.length];
     if(p && next) svg.append(svgNode("line",{class:"radar-edge",x1:p[0],y1:p[1],x2:next[0],y2:next[1]}));
   });
-  const labels=[[200,16,"middle"],[291,81,"start"],[263,208,"middle"],[137,208,"middle"],[109,81,"end"]];
+  const labels=[[200,16,"middle"],[291,81,"start"],[263,208,"middle"],[137,208,"middle"],[6,81,"start"]];
   profile.forEach((row,i)=>{
     const p=points[i];
     if (p) {
@@ -113,6 +113,8 @@ function quality(reading, textarea, openPassage, onSelect, workflow) {
   criterion.target = "_blank";
   criterion.rel = "noopener";
   question.append(criterion);
+  const audienceMetrics = el("span", " This rating comes from the passage. Page views and time spent come from audience analytics.");
+  question.append(audienceMetrics);
   const quote = el("blockquote", null, "quality-quote");
   const mark = el("mark");
   quote.append(mark);
@@ -134,6 +136,7 @@ function quality(reading, textarea, openPassage, onSelect, workflow) {
     criterion.textContent = row.question;
     criterion.href = "quality-profile.html#" + row.id;
     criterion.setAttribute("aria-label", row.question + " Read the " + row.label + " criterion in a new tab.");
+    audienceMetrics.hidden = row.id !== "engagement";
     mark.textContent = row.quote;
     reason.textContent = row.reason;
     const decision = ratingDecision(row);
@@ -631,9 +634,30 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
     element.focus({preventScroll:true});
     element.scrollIntoView({block:"start"});
   }
+  // A host editor commits the same decision to its native document. Keep both
+  // histories together if a block was locked or edited since the review.
+  let hostIssue = "";
+  function changeDraft(action, item, value, destination) {
+    hostIssue = "";
+    const bridge = options.editorBridge?.commit ? options.editorBridge : null;
+    const before = draft.text;
+    const previous = bridge && {edits:new Map(draft.edits), keeps:new Map(draft.keeps), range:draft.range(item)};
+    const updated = action === "undo" ? draft.undo(textarea.value, item) : draft.apply(textarea.value, item, value, destination);
+    if (!updated || !bridge) return updated;
+    try {
+      bridge.commit({action, item, before, after:draft.text, range:previous.range, destination, wording:value});
+      return true;
+    } catch (error) {
+      draft.edits = previous.edits;
+      draft.keeps = previous.keeps;
+      draft.rebuild();
+      hostIssue = error.message || "The editor could not change this passage.";
+      return false;
+    }
+  }
   function undoEdit(item, focus) {
-    if (!draft.undo(textarea.value, item)) {
-      const message = el("p", "Your draft has newer wording. Undo would replace it.");
+    if (!changeDraft("undo", item)) {
+      const message = el("p", hostIssue || "Your draft has newer wording. Undo would replace it.");
       message.setAttribute("role", "status");
       focus.after(message);
       return;
@@ -643,7 +667,7 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
     focusAt(focus.isConnected ? focus : heading);
   }
   function apply(item, value, destination, owner) {
-    if (!draft.apply(textarea.value, item, value, destination)) return false;
+    if (!changeDraft("apply", item, value, destination)) return false;
     receipt?.remove();
     changed();
     const change = draft.changes.at(-1);
@@ -719,8 +743,8 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
     cancel.addEventListener("click", () => toggle(false));
     function applyHere(text, destination) {
       if (!apply(item, text, destination, host)) {
-        status.textContent = textarea.value !== draft.text ? "Your draft has newer wording. Review it again before applying this edit." :
-          "The passage already has this wording or position, or another edit covers it.";
+        status.textContent = hostIssue || (textarea.value !== draft.text ? "Your draft has newer wording. Review it again before applying this edit." :
+          "The passage already has this wording or position, or another edit covers it.");
       } else {
         composer.hidden = true;
         adapt.setAttribute("aria-expanded", "false");
@@ -765,7 +789,7 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
   }
   const find = item => {
     const range = draft.range(anchors.get(item) ?? item);
-    if (range && textarea.value === draft.text) findPassage(textarea, range);
+    if (range && textarea.value === draft.text && !options.editorBridge?.find(range)) findPassage(textarea, range);
   };
   updateNotes();
   return {draft, ledger, controls, find, refresh};

@@ -341,7 +341,10 @@ test("URL preview preserves reported newsletter mentions, quoted invitations, st
     '<h3>Sources</h3><p><a href="/records/count">The clerk’s count</a></p><p><a href="/records/shift">The duty roster</a></p>',
     '<p><a href="/notices/register">Sign up for a public hearing</a></p>'
   ];
-  const lines = extractArticle(content.replace("<blockquote>",items.join("")+"<blockquote>"),address).text.split("\n\n");
+  const preview = extractArticle(content.replace("<blockquote>",items.join("")+"<blockquote>"),address);
+  const lines = preview.text.split("\n\n");
+  assert.ok(preview.links.some(link => link.label === "The signed notice" && link.url === "https://records.example.org/notice"));
+  assert.ok(preview.links.some(link => link.label === "The scanned ledger" && link.url === new URL("/evidence/ledger.pdf",address).href));
   for (const line of [passage,quoted,"The notice says Sign up for our newsletter on its first line.","Who rings the bell?",
       "The only button on the form said Sign up for our newsletter", "During the pilot, readers could sign up in person or by mail.",
       "The signed notice", "The scanned ledger", "Sources",

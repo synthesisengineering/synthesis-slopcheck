@@ -39,41 +39,41 @@ function databaseIdentity(value) {
   return [url.searchParams.get("host")||url.hostname,url.searchParams.get("port")||url.port||"5432",decodeURIComponent(url.pathname)].join("|");
 }
 export function historySettings(env) {
-  const enabled=env.SLOPCHECK_HISTORY_ENABLED??"false";
-  if (!["true","false"].includes(enabled)) throw new Error("Set SLOPCHECK_HISTORY_ENABLED to true or false.");
+  const enabled=env.STORY_REVIEW_HISTORY_ENABLED??"false";
+  if (!["true","false"].includes(enabled)) throw new Error("Set STORY_REVIEW_HISTORY_ENABLED to true or false.");
   if (enabled==="false") {
-    if (Object.keys(env).some(key=>key.startsWith("SLOPCHECK_HISTORY_") && key!=="SLOPCHECK_HISTORY_ENABLED")) {
+    if (Object.keys(env).some(key=>key.startsWith("STORY_REVIEW_HISTORY_") && key!=="STORY_REVIEW_HISTORY_ENABLED")) {
       throw new Error("Enable private saved reviews explicitly before configuring history.");
     }
     return null;
   }
-  const authority=env.SLOPCHECK_AUTH_MODE;
-  if (env.SLOPCHECK_HOST_ACCESS!=="private" || !["iap","google"].includes(authority)) throw new Error("Private saved reviews require authenticated private hosting.");
-  const origin=https(env.SLOPCHECK_HISTORY_ORIGIN ?? env.SLOPCHECK_AUTH_ORIGIN);
-  if (!origin || origin.pathname!=="/" || origin.search || (authority==="google" && origin.origin!==env.SLOPCHECK_AUTH_ORIGIN)) {
+  const authority=env.STORY_REVIEW_AUTH_MODE;
+  if (env.STORY_REVIEW_HOST_ACCESS!=="private" || !["iap","google"].includes(authority)) throw new Error("Private saved reviews require authenticated private hosting.");
+  const origin=https(env.STORY_REVIEW_HISTORY_ORIGIN ?? env.STORY_REVIEW_AUTH_ORIGIN);
+  if (!origin || origin.pathname!=="/" || origin.search || (authority==="google" && origin.origin!==env.STORY_REVIEW_AUTH_ORIGIN)) {
     throw new Error("Supply the installation’s HTTPS origin for private saves.");
   }
-  const mode=env.SLOPCHECK_HISTORY_MODE??"cms";
-  if (!["cms","standalone"].includes(mode)) throw new Error("Choose cms or standalone for SLOPCHECK_HISTORY_MODE.");
-  const policy=mode==="cms"?https(env.SLOPCHECK_HISTORY_POLICY_URL):null;
-  const token=mode==="cms"?env.SLOPCHECK_HISTORY_POLICY_TOKEN:null;
+  const mode=env.STORY_REVIEW_HISTORY_MODE??"cms";
+  if (!["cms","standalone"].includes(mode)) throw new Error("Choose cms or standalone for STORY_REVIEW_HISTORY_MODE.");
+  const policy=mode==="cms"?https(env.STORY_REVIEW_HISTORY_POLICY_URL):null;
+  const token=mode==="cms"?env.STORY_REVIEW_HISTORY_POLICY_TOKEN:null;
   if (mode==="cms") {
     if (!policy) throw new Error("Configure an HTTPS story permission adapter for CMS saved reviews.");
     if (typeof token!=="string" || token.length<32 || token.length>4096 || /\s/u.test(token)) throw new Error("Supply the adapter’s service credential.");
   }
-  const scope=env.SLOPCHECK_HISTORY_SCOPE;
+  const scope=env.STORY_REVIEW_HISTORY_SCOPE;
   if (!validId(scope)) throw new Error("Supply a distinct history scope for this installation.");
-  const secret=env.SLOPCHECK_HISTORY_RECEIPT_SECRET??"";
+  const secret=env.STORY_REVIEW_HISTORY_RECEIPT_SECRET??"";
   const key=Buffer.from(secret,"base64url");
-  if (key.length!==32 || key.toString("base64url")!==secret || secret===token || secret===env.SLOPCHECK_AUTH_SESSION_SECRET ||
-      token===env.SLOPCHECK_API_TOKEN || token===env.SLOPCHECK_REVIEW_KEY) throw new Error("Supply independent service and 32-byte base64url receipt secrets.");
-  const retentionDays=Number(env.SLOPCHECK_HISTORY_RETENTION_DAYS);
+  if (key.length!==32 || key.toString("base64url")!==secret || secret===token || secret===env.STORY_REVIEW_AUTH_SESSION_SECRET ||
+      token===env.STORY_REVIEW_API_TOKEN || token===env.STORY_REVIEW_REVIEW_KEY) throw new Error("Supply independent service and 32-byte base64url receipt secrets.");
+  const retentionDays=Number(env.STORY_REVIEW_HISTORY_RETENTION_DAYS);
   if (!Number.isSafeInteger(retentionDays) || retentionDays<1 || retentionDays>36500) throw new Error("Choose a private history retention period of 1 to 36,500 days.");
-  const database=env.SLOPCHECK_HISTORY_DATABASE_URL;
+  const database=env.STORY_REVIEW_HISTORY_DATABASE_URL;
   const db=databaseIdentity(database);
-  if (env.SLOPCHECK_USAGE_DATABASE_URL && db===databaseIdentity(env.SLOPCHECK_USAGE_DATABASE_URL)) throw new Error("Keep editorial history in a separate database from metering and machine receipts.");
-  const full=env.SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE ?? "false";
-  if (!["true","false"].includes(full)) throw new Error("Set SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE to true or false.");
+  if (env.STORY_REVIEW_USAGE_DATABASE_URL && db===databaseIdentity(env.STORY_REVIEW_USAGE_DATABASE_URL)) throw new Error("Keep editorial history in a separate database from metering and machine receipts.");
+  const full=env.STORY_REVIEW_HISTORY_ALLOW_FULL_SOURCE ?? "false";
+  if (!["true","false"].includes(full)) throw new Error("Set STORY_REVIEW_HISTORY_ALLOW_FULL_SOURCE to true or false.");
   return {origin:origin.origin,mode,policy:policy?.href??null,token,key,scope,authority,database,retentionDays,allowFullSource:mode==="cms" && full==="true",
     cursorKey:createHmac("sha256",key).update("saved-review-list-cursor-v1").digest()};
 }

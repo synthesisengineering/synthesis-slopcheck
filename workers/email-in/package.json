@@ -1,7 +1,7 @@
 {
-  "name": "slopcheck-email-in",
+  "name": "synthesis-story-review-email-in",
   "version": "0.1.0",
-  "description": "Cloudflare Email Worker that accepts emails to check@slopcheck.<domain> and replies with the slopcheck analysis.",
+  "description": "Cloudflare Email Worker that replies to a submitted passage with a Synthesis Story Review report.",
   "private": true,
   "type": "module",
   "scripts": {

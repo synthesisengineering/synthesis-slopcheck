@@ -49,7 +49,9 @@ class QualityReview(unittest.TestCase):
         first = report.split("### Contribution", 1)[0]
         for value in ("Reader value", "Strong (82/100)", "with two fingers", "how loose the plank was", "Keep the carpenter"):
             self.assertIn(value, first)
-        self.assertLess(report.index("### Engagement"), report.index("## Claims to check"))
+        self.assertLess(report.index("### Engaging writing"), report.index("## Claims to check"))
+        self.assertIn("Page views and time spent come from audience analytics.", report)
+        self.assertIn("engagement (Engaging writing)", requests[0]["messages"][0]["content"])
         self.assertIn("Check the opening time with the operator.", report)
         self.assertIn("720 input", diagnostics)
         self.assertIn("411 output", diagnostics)
@@ -95,12 +97,12 @@ class QualityReview(unittest.TestCase):
                 draft = "A carpenter lifted a loose board with two fingers.\n\n" + followup
                 status, report, err, _ = self.submit(payload, draft=draft)
                 self.assertEqual(status, 0, err)
-                passage = report.partition("### Engagement")[2].partition("## Claims to check")[0]
+                passage = report.partition("### Engaging writing")[2].partition("## Claims to check")[0]
                 self.assertIn("> lifted a loose board", passage)
                 self.assertIn("**Check.** What reporting connects the loose board to the Tuesday closure?", passage)
                 self.assertNotIn(action, passage)
                 self.assertIn("Story quality · 76/100", report)
-                self.assertIn("Lowest score · Engagement (52/100)", report)
+                self.assertIn("Lowest score · Engaging writing (52/100)", report)
 
     def test_causal_assignment_option_keeps_the_other_option_and_the_main_edit(self):
         payload = reading()
@@ -214,7 +216,7 @@ class QualityReview(unittest.TestCase):
                 payload["facts"] = [dict(paragraph=2, quote=claim, check="Consult the timetable.")]
                 status, report, err, _ = self.submit(payload, draft=draft)
                 self.assertEqual(status, 0, err)
-                passage, _, facts = report.partition("### Engagement")[2].partition("## Claims to check")
+                passage, _, facts = report.partition("### Engaging writing")[2].partition("## Claims to check")
                 self.assertEqual("[Claim 1](#claim-1)" in passage, linked)
                 self.assertIn(claim, facts)
 

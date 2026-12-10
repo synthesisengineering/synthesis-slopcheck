@@ -21,10 +21,10 @@ Deployment options:
 Required environment variables:
   SLACK_BOT_TOKEN          — xoxb-... from your Slack app's OAuth & Permissions
   SLACK_SIGNING_SECRET     — from your Slack app's Basic Information
-  SLOPCHECK_HOSTED_URL     — optional; default https://storyreview.synthesiswork.org/api/hosted/analyze
-  SLOPCHECK_INTERNAL_KEY   — optional; shared secret to bypass Turnstile on the hosted tier
-  SLOPCHECK_BYOK_PROVIDER  — optional; if set, use BYOK instead of hosted tier
-  SLOPCHECK_BYOK_KEY       — required if SLOPCHECK_BYOK_PROVIDER is set
+  STORY_REVIEW_HOSTED_URL     — optional; default https://storyreview.synthesiswork.org/api/hosted/analyze
+  STORY_REVIEW_INTERNAL_KEY   — optional; shared secret to bypass Turnstile on the hosted tier
+  STORY_REVIEW_BYOK_PROVIDER  — optional; if set, use BYOK instead of hosted tier
+  STORY_REVIEW_BYOK_KEY       — required if STORY_REVIEW_BYOK_PROVIDER is set
 """
 
 from __future__ import annotations
@@ -41,6 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "cli"))
 from story_review import PROVIDERS, PROVIDER_CALL
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from installation_settings import installation_setting
 from passage_review import format_passage_review, review_system_prompt
 
 
@@ -54,12 +55,12 @@ except ImportError:
     sys.exit(2)
 
 
-SLOPCHECK_HOSTED_URL = os.environ.get(
-    "SLOPCHECK_HOSTED_URL", "https://storyreview.synthesiswork.org/api/hosted/analyze"
+HOSTED_URL = installation_setting(
+    os.environ, "HOSTED_URL", "https://storyreview.synthesiswork.org/api/hosted/analyze"
 )
-INTERNAL_KEY = os.environ.get("SLOPCHECK_INTERNAL_KEY", "")
-BYOK_PROVIDER = os.environ.get("SLOPCHECK_BYOK_PROVIDER", "")
-BYOK_KEY = os.environ.get("SLOPCHECK_BYOK_KEY", "")
+INTERNAL_KEY = installation_setting(os.environ, "INTERNAL_KEY", "")
+BYOK_PROVIDER = installation_setting(os.environ, "BYOK_PROVIDER", "")
+BYOK_KEY = installation_setting(os.environ, "BYOK_KEY", "")
 DEFAULT_MODEL = "claude-haiku-5-5"
 MAX_INPUT_CHARS = 200000
 
@@ -79,7 +80,7 @@ def handle_mention(event, say, client):
         text = fetch_thread_parent(client, event["channel"], event["thread_ts"])
     if not text.strip():
         say(
-            text="Mention me with the text to slopcheck, or use me in a thread to slopcheck the thread's first message.",
+            text="Mention me with the passage you want reviewed, or mention me in a thread to review its first message.",
             thread_ts=event.get("ts"),
         )
         return
@@ -166,7 +167,7 @@ def call_hosted(text: str) -> str:
     if INTERNAL_KEY:
         headers["X-Internal-Proxy-Key"] = INTERNAL_KEY
     req = urllib.request.Request(
-        SLOPCHECK_HOSTED_URL,
+        HOSTED_URL,
         data=json.dumps(payload).encode("utf-8"),
         headers=headers,
         method="POST",
@@ -182,9 +183,9 @@ def call_hosted(text: str) -> str:
 
 def call_byok(text: str) -> str:
     if BYOK_PROVIDER not in PROVIDERS or not BYOK_KEY:
-        raise RuntimeError("Set a supported SLOPCHECK_BYOK_PROVIDER and its SLOPCHECK_BYOK_KEY.")
+        raise RuntimeError("Set a supported STORY_REVIEW_BYOK_PROVIDER and its STORY_REVIEW_BYOK_KEY.")
     catalog = PROVIDERS[BYOK_PROVIDER]
-    model = os.environ.get("SLOPCHECK_BYOK_MODEL") or catalog["default_model"]
+    model = installation_setting(os.environ, "BYOK_MODEL") or catalog["default_model"]
     if model not in {entry["id"] for entry in catalog["models"]}:
         raise RuntimeError("Choose a model in the provider catalog.")
     return PROVIDER_CALL[BYOK_PROVIDER](BYOK_KEY, model, review_system_prompt(), "Submitted passage:\n\n" + text, 6000)

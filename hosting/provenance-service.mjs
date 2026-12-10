@@ -33,7 +33,7 @@ async function bounded(stream,limit) {
 }
 function offlineVerifier(env,mime,data,signal) {
   return new Promise((resolve,reject)=>{
-    const child=spawn(env.SLOPCHECK_C2PA_PYTHON,["-I",helper,env.SLOPCHECK_C2PA_ANCHORS,mime],
+    const child=spawn(env.STORY_REVIEW_C2PA_PYTHON,["-I",helper,env.STORY_REVIEW_C2PA_ANCHORS,mime],
       {stdio:["pipe","pipe","ignore"],env:{PATH:process.env.PATH},signal,timeout:10000,killSignal:"SIGKILL"});
     const chunks=[];let length=0;
     child.on("error",reject);
@@ -96,8 +96,8 @@ export function provenanceService(env,{authenticated=false,now=Date.now,fetcher=
     const key=JSON.stringify([config.counterScope,config.dailyLimit]);
     if(key!==usageKey) {
       const old=usage;
-      usage=openAdmissions({SLOPCHECK_USAGE_DATABASE_URL:env.SLOPCHECK_PROVENANCE_DATABASE_URL,
-        SLOPCHECK_USAGE_SCOPE:config.counterScope,SLOPCHECK_DAILY_LIMIT:String(config.dailyLimit)});
+      usage=openAdmissions({STORY_REVIEW_USAGE_DATABASE_URL:env.STORY_REVIEW_PROVENANCE_DATABASE_URL,
+        STORY_REVIEW_USAGE_SCOPE:config.counterScope,STORY_REVIEW_DAILY_LIMIT:String(config.dailyLimit)});
       usageKey=key;
       if(old) void old.then(pool=>pool.close?.()).catch(()=>{});
     }
@@ -111,15 +111,15 @@ export function provenanceService(env,{authenticated=false,now=Date.now,fetcher=
     return probe;
   }
   async function load(identity) {
-    if(!authenticated || !identity?.subject || !env.SLOPCHECK_PROVENANCE_CONFIG) return {available:{}};
+    if(!authenticated || !identity?.subject || !env.STORY_REVIEW_PROVENANCE_CONFIG) return {available:{}};
     try {
-      const config=JSON.parse(await readFile(env.SLOPCHECK_PROVENANCE_CONFIG,"utf8"));
+      const config=JSON.parse(await readFile(env.STORY_REVIEW_PROVENANCE_CONFIG,"utf8"));
       const available=grantsFor(config,identity,now());
-      if(available.mistral && (!env.SLOPCHECK_MISTRAL_DETECTOR_KEY || !env.SLOPCHECK_PROVENANCE_DATABASE_URL ||
-        config.mistral.counterScope===env.SLOPCHECK_USAGE_SCOPE)) delete available.mistral;
+      if(available.mistral && (!env.STORY_REVIEW_MISTRAL_DETECTOR_KEY || !env.STORY_REVIEW_PROVENANCE_DATABASE_URL ||
+        config.mistral.counterScope===env.STORY_REVIEW_USAGE_SCOPE)) delete available.mistral;
       if(available.mistral) {try{if(!await (await meter(config.mistral)).ready()) delete available.mistral;}catch{delete available.mistral;}}
       if(available.file) {
-        if(![env.SLOPCHECK_C2PA_PYTHON,env.SLOPCHECK_C2PA_ANCHORS].every(v=>v && isAbsolute(v))) delete available.file;
+        if(![env.STORY_REVIEW_C2PA_PYTHON,env.STORY_REVIEW_C2PA_ANCHORS].every(v=>v && isAbsolute(v))) delete available.file;
         else if(!await fileReady()) delete available.file;
       }
       return {config,available};
@@ -155,7 +155,7 @@ export function provenanceService(env,{authenticated=false,now=Date.now,fetcher=
     if(method==="mistral") {
       if(text.trim().split(/\s+/u).length<100) return local("inconclusive","Synthesis Story Review withheld this short sample. Mistral notes short passages may carry too little signal.");
       if(!await reserve(config.mistral)) return local("unavailable","The installation’s verifier allowance is exhausted or unavailable.");
-      return reply(await mistralFinding(text,subject,grant,{key:env.SLOPCHECK_MISTRAL_DETECTOR_KEY,fetcher,signal:request.signal}));
+      return reply(await mistralFinding(text,subject,grant,{key:env.STORY_REVIEW_MISTRAL_DETECTOR_KEY,fetcher,signal:request.signal}));
     }
     if(activeFiles>=2) return local("unavailable","The local file verifier is busy. Try again shortly.");
     activeFiles++;

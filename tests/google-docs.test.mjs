@@ -10,7 +10,7 @@ const defaultReading = JSON.stringify({change: null, keep: {quote: "A fictional 
 function installation(settings = {}, reading = defaultReading) {
   const requests = [];
   const context = {
-    PropertiesService: { getScriptProperties: () => ({ getProperty: key => settings[key] || null }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: key => settings[key] ?? null }) },
     UrlFetchApp: { fetch: (url, options) => {
       requests.push({ url, options });
       const result = url.includes("openai.com") ? {choices: [{message: {content: reading}}]} : {text: reading};
@@ -23,8 +23,8 @@ function installation(settings = {}, reading = defaultReading) {
 
 test("the Docs action returns a passage edit and a separate reporting question with either funding route", () => {
   for (const options of [{}, {useByok: true, byokProvider: "openai", byokKey: "fixture"}]) {
-    const {service, requests} = installation({SLOPCHECK_HOSTED_URL: "https://review.example/api/hosted/analyze",
-      SLOPCHECK_INTERNAL_KEY: "fixture"}, JSON.stringify(example.response));
+    const {service, requests} = installation({STORY_REVIEW_HOSTED_URL: "https://review.example/api/hosted/analyze",
+      STORY_REVIEW_INTERNAL_KEY: "fixture"}, JSON.stringify(example.response));
     const report = service.analyzeText(example.draft, options);
     const payload = JSON.parse(requests[0].options.payload);
     const system = options.useByok ? payload.messages[0].content : payload.systemPrompt;
@@ -45,8 +45,8 @@ test("a Docs installation without an operator reviewer keeps the draft in Google
 
 test("a configured Docs review goes to the installation operator with its assigned credential", () => {
   const { service, requests } = installation({
-    SLOPCHECK_HOSTED_URL: "https://review.example/api/hosted/analyze",
-    SLOPCHECK_INTERNAL_KEY: "disposable-fixture"
+    STORY_REVIEW_HOSTED_URL: "https://review.example/api/hosted/analyze",
+    STORY_REVIEW_INTERNAL_KEY: "disposable-fixture"
   });
   assert.equal(service.hasHostedReviewer(), true);
   assert.match(service.analyzeText("A fictional draft.", {}), /What to keep\n“A fictional draft\.”\nA saved reading\./);
@@ -60,8 +60,8 @@ test("a configured Docs review goes to the installation operator with its assign
 test("the Docs sidebar preserves valid findings when a different quoted passage is absent", () => {
   const missing = {quote: "invented wording", advice: "Insert a fabricated detail."};
   const reading = {...example.response, keep: missing, checks: [{quote: missing.quote, question: "Where is it?"}]};
-  const {service} = installation({SLOPCHECK_HOSTED_URL: "https://review.example/review",
-    SLOPCHECK_INTERNAL_KEY: "fixture"}, JSON.stringify(reading));
+  const {service} = installation({STORY_REVIEW_HOSTED_URL: "https://review.example/review",
+    STORY_REVIEW_INTERNAL_KEY: "fixture"}, JSON.stringify(reading));
   const report = service.analyzeText(example.draft, {});
   assert.ok(report.includes(example.response.change.advice));
   assert.match(report, /No passage-backed detail to keep/);
@@ -71,8 +71,24 @@ test("the Docs sidebar preserves valid findings when a different quoted passage 
 
 test("a missing key for the selected provider cannot send a draft to the installation reviewer", () => {
   const { service, requests } = installation({
-    SLOPCHECK_HOSTED_URL: "https://review.example/api/hosted/analyze", SLOPCHECK_INTERNAL_KEY: "disposable-fixture"
+    STORY_REVIEW_HOSTED_URL: "https://review.example/api/hosted/analyze", STORY_REVIEW_INTERNAL_KEY: "disposable-fixture"
   });
   assert.throws(() => service.analyzeText("A fictional draft.", { useByok: true, byokProvider: "openai" }), /key/i);
+  assert.equal(requests.length, 0);
+});
+
+test("both generations of operator properties resolve before a draft can leave Docs", () => {
+  for (const prefix of ["STORY_REVIEW_", "SLOPCHECK_"]) {
+    const {service, requests} = installation({
+      [prefix + "HOSTED_URL"]: "https://editor.example/review",
+      [prefix + "INTERNAL_KEY"]: "disposable-fixture"
+    });
+    assert.equal(service.hasHostedReviewer(), true);
+    service.analyzeText("A fictional draft.", {});
+    assert.equal(requests[0].url, "https://editor.example/review");
+  }
+  const {service, requests} = installation({STORY_REVIEW_HOSTED_URL: "https://new.example/review",
+    SLOPCHECK_HOSTED_URL: "https://other.example/review", STORY_REVIEW_INTERNAL_KEY: "private-fixture"});
+  assert.throws(() => service.analyzeText("A fictional draft.", {}), /STORY_REVIEW_HOSTED_URL/);
   assert.equal(requests.length, 0);
 });

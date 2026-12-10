@@ -15,13 +15,14 @@ ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = json.loads((ROOT / "tests/integration-passage.json").read_text(encoding="utf-8"))
 
 
-def installed_bot(platform):
+def installed_bot(platform, operator=None):
     name = "slopcheck_" + platform + "_bot"
     path = ROOT / "integrations" / platform / (name + ".py")
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
-    env = {"SLACK_BOT_TOKEN": "test", "SLACK_SIGNING_SECRET": "fixture", "SLOPCHECK_BYOK_PROVIDER": "",
-           "SLOPCHECK_HOSTED_URL": "https://review.example/api/hosted/analyze"}
+    env = {"SLACK_BOT_TOKEN": "test", "SLACK_SIGNING_SECRET": "fixture",
+           **(operator if operator is not None else {"STORY_REVIEW_BYOK_PROVIDER": "",
+                 "STORY_REVIEW_HOSTED_URL": "https://review.example/api/hosted/analyze"})}
     bolt, discord = Mock(), Mock()
     bolt.App.return_value.event.side_effect = lambda name: lambda callback: callback
     discord.Client.return_value.event.side_effect = lambda callback: callback
@@ -35,6 +36,16 @@ def installed_bot(platform):
 
 
 class IntegrationReports(unittest.TestCase):
+    def test_installed_bots_read_existing_properties_and_stop_on_different_reviewer_addresses(self):
+        for platform in ("slack", "discord"):
+            with self.subTest(platform=platform):
+                old = {"SLOPCHECK_HOSTED_URL": "https://desk.example/review", "SLOPCHECK_INTERNAL_KEY": "test-only"}
+                bot = installed_bot(platform, old)
+                self.assertEqual(bot.HOSTED_URL, "https://desk.example/review")
+                self.assertEqual(bot.INTERNAL_KEY, "test-only")
+                with self.assertRaisesRegex(ValueError, "Conflicting installation settings STORY_REVIEW_HOSTED_URL"):
+                    installed_bot(platform, {**old, "STORY_REVIEW_HOSTED_URL": "https://other.example/review"})
+
     def test_former_discord_command_names_its_successor_and_reviews_the_original_text_once(self):
         bot = installed_bot("discord")
         interaction = Mock()

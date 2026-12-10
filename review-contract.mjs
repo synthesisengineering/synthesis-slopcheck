@@ -5,7 +5,7 @@ import { editorialRubric } from "./article-edits.mjs";
 
 export const schemaVersion = "1.0";
 export const rubricVersion = "whole-article-9";
-export const reviewEngineVersion = "1.11";
+export const reviewEngineVersion = "1.12";
 export { articleCharacterLimit as characterLimit, inputDigest, sha256 };
 let artifactIdentity;
 export function sharedEditorialRubric() {
@@ -21,10 +21,6 @@ export function reviewInput(raw) {
       Object.keys(raw).some(key => !allowedInput.has(key))) throw new TypeError("Supply a supported review object.");
   if (typeof raw.draftId !== "string" || !raw.draftId.trim() || raw.draftId.length > 160) {
     throw new TypeError("Supply a draftId of 1 to 160 characters.");
-  }
-  if (raw.source != null && (typeof raw.source !== "object" || Array.isArray(raw.source) ||
-      Object.keys(raw.source).some(key => key !== "name" && key !== "text"))) {
-    throw new TypeError("Supply a source with a name and text.");
   }
   const article = articleInput(raw);
   if (articleSize(article) > articleCharacterLimit) throw new RangeError("The draft, question, assignment, page material and source exceed 48,000 UTF-16 code units.");

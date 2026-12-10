@@ -4,15 +4,19 @@ import { CallToolRequestSchema, ListToolsRequestSchema, ErrorCode, McpError } fr
 import Ajv2020 from "ajv/dist/2020.js";
 import { schemas } from "./machine-api.mjs";
 
-const api = new URL(process.env.SLOPCHECK_API_URL || "http://127.0.0.1:8080/");
+import { installationSettings } from "./installation-settings.mjs";
+
+const env = installationSettings(process.env);
+
+const api = new URL(env.STORY_REVIEW_API_URL || "http://127.0.0.1:8080/");
 const loopback = api.hostname === "localhost" || api.hostname === "[::1]" || /^127(?:\.\d{1,3}){3}$/.test(api.hostname);
 if ((api.protocol !== "https:" && !(api.protocol === "http:" && loopback)) ||
     api.username || api.password || api.search || api.hash) {
   throw new Error("Use an HTTPS service address, or HTTP on loopback. Put the service token in the environment.");
 }
 api.pathname = api.pathname.replace(/\/?$/, "/");
-const token = process.env.SLOPCHECK_API_TOKEN;
-if (!token) throw new Error("Set SLOPCHECK_API_TOKEN for this installation.");
+const token = env.STORY_REVIEW_API_TOKEN;
+if (!token) throw new Error("Set STORY_REVIEW_API_TOKEN for this installation.");
 
 const empty = {type:"object", properties:{}, additionalProperties:false};
 const requestSchema = schemas["review-input"];
@@ -34,7 +38,7 @@ const metadataTool = {
 const ajv = new Ajv2020();
 const validators = new Map([metadataTool, reviewTool].map(tool =>
   [tool.name, {input:ajv.compile(tool.inputSchema),output:ajv.compile(tool.outputSchema)}]));
-const server = new Server({name:"synthesis-slopcheck",version:"1.0.0"}, {capabilities:{tools:{}}});
+const server = new Server({name:"synthesis-story-review",version:"1.0.0"}, {capabilities:{tools:{}}});
 server.setRequestHandler(ListToolsRequestSchema, () => ({tools:[metadataTool,reviewTool]}));
 server.setRequestHandler(CallToolRequestSchema, async ({params}, extra) => {
   const validate = validators.get(params.name);

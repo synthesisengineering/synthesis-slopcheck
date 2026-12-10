@@ -6,8 +6,8 @@ const schemaUrl = new URL("./schema/request-state.sql", import.meta.url);
 // A receipt exists before a potentially billable call. An unfinished receipt is
 // never an invitation to repeat it. Successful and rejected responses are cached.
 export async function openRequestStore(env) {
-  const directory = env.SLOPCHECK_API_STATE_DIR;
-  const scope = env.SLOPCHECK_USAGE_SCOPE ?? "local";
+  const directory = env.STORY_REVIEW_API_STATE_DIR;
+  const scope = env.STORY_REVIEW_USAGE_SCOPE ?? "local";
   const schema = await readFile(schemaUrl, "utf8");
   let query, close;
   if (directory) {
@@ -26,16 +26,16 @@ export async function openRequestStore(env) {
       return statements.get(sql).all(bound);
     };
     close = () => db.close();
-  } else if (env.SLOPCHECK_USAGE_DATABASE_URL) {
+  } else if (env.STORY_REVIEW_USAGE_DATABASE_URL) {
     const { Pool } = await import("pg");
-    const pool = new Pool({ connectionString:env.SLOPCHECK_USAGE_DATABASE_URL, max:4,
+    const pool = new Pool({ connectionString:env.STORY_REVIEW_USAGE_DATABASE_URL, max:4,
       connectionTimeoutMillis:3000, query_timeout:5000 });
     pool.on("error", () => console.error("Review receipt database connection interrupted."));
     query = async (sql, values) => (await pool.query(sql, values)).rows;
     close = () => pool.end();
     // The operator installs the table using the schema in this directory.
   } else {
-    throw new Error("Machine reviews need a persistent SLOPCHECK_API_STATE_DIR or a configured usage database.");
+    throw new Error("Machine reviews need a persistent STORY_REVIEW_API_STATE_DIR or a configured usage database.");
   }
 
   return {

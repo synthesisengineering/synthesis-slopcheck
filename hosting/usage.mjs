@@ -28,9 +28,9 @@ export async function reviewAllowance(limit, readUsed, now = new Date()) {
 }
 
 export function privateUsagePolicy(env) {
-  const url = env.SLOPCHECK_USAGE_DATABASE_URL;
-  const scope = env.SLOPCHECK_USAGE_SCOPE;
-  const rawLimit = env.SLOPCHECK_DAILY_LIMIT;
+  const url = env.STORY_REVIEW_USAGE_DATABASE_URL;
+  const scope = env.STORY_REVIEW_USAGE_SCOPE;
+  const rawLimit = env.STORY_REVIEW_DAILY_LIMIT;
   if (!url && !scope && rawLimit === undefined) return null;
   const limit = rawLimit === undefined ? null : dailyLimit(rawLimit);
   if (!url || !validScope(scope) || limit === 0) {

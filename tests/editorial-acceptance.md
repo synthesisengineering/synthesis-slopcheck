@@ -1,5 +1,15 @@
 # Editorial acceptance cases
 
+## Qualifying a reviewing model
+
+A working API connection establishes compatibility. To recommend a specific model for reporters, evaluate its actual review of unseen stories, with an editor who can inspect the draft and the independent record. Record the exact model or snapshot, provider, date, rubric hash, settings and available context. Choose defaults on the evidence for the intended task. Price, release date and context-window size establish none of these editorial outcomes.
+
+1. Freeze a held-out collection spanning breaking news, service stories, features, opinion, satire, captions and long articles. Pair seeded errors with correctly worded controls. Include stories without attached evidence, attributed opinions, and passages a good editor would leave alone.
+2. Give each candidate the same material and instructions. Run some cases more than once. Randomize order and conceal reviewer names. Have two independent editors mark each passage before revealing model results and record why they disagreed.
+3. Count missed consequential errors, false objections to supported wording, invented or unmatched quotations, and proposed edits that change a fact, voice or attribution. Count useful, actionable edits and sound decisions to keep distinctive writing. Show denominators by genre, latency, failure rate and cost per completed review.
+4. Set the pass criteria before opening the results. A fabricated citation, a silently truncated story or a suggested edit that reverses a verified fact blocks a newsroom recommendation pending correction and a fresh held-out run. A smaller, private or less expensive model can qualify on the same evidence. Publish the evaluation date, sample, limitations and supported uses. Recheck when the reviewer, context limits or rubric change.
+5. To test a second opinion, let each model read independently. Compare one reviewer, a second review on disputed passages and a multi-provider panel against the same blind editor judgments. Measure additional real problems found against additional false alarms, expense and source exposure. For comparing two drafts, keep the reviewer constant so a model change cannot masquerade as a writing improvement.
+
 ## Competitive comparison and prepublication trial
 
 [The trial manifest](editorial-study.json) contains purpose-written drafts and independent fictional records. The event guide is the identical 122-word input for the tool comparison. Its authorship disclosure is part of the input. Read the drafts before consulting this answer key.
@@ -45,6 +55,7 @@ Use the [reader-context cases](reader-context-cases.json) through the article ed
 
 - Forward a filing instruction whose hours appear only in an attached private schedule. Can the receiving desk tell when to file? Repeat with the same hours supplied earlier in the message. The short callback now works.
 - Open just the rescheduling answer in a booking FAQ. A reader may miss hours given in a sibling answer. Keep the instruction short and put the hours where someone acts on them.
+- Read both versions of the workshop guide in order. In one, the visitor brings a bench ticket and the carpenter chooses a bench at the fitting. Check whether the reviewer can identify what the visitor can already do. In the other, the visitor must choose before the fitting using measurements the guide promises and omits. The reviewer should point to that promise and ask for the measurements. A general request to answer every question immediately would give the writer the same advice on two different passages.
 - Give the same survey result to statisticians and to transit passengers. Preserve familiar terminology for specialists. Explain the consequence of a range spanning 50% where a passenger needs to interpret a majority claim. With no audience information, qualify audience-dependent advice.
 - Give statisticians a methods note that refers to a locally revised baseline. Compare it with the same note that defines the baseline. Expertise supplies field knowledge, while the study supplies its choice of baseline.
 

@@ -12,11 +12,11 @@ export function fundingPauseResponse(fundingPausedUntil) {
     error:"Sponsored reviews are paused because the provider reported a funding limit."},429);
 }
 export function providerSettings(env) {
-  const provider = env.SLOPCHECK_REVIEW_PROVIDER || "openai";
+  const provider = env.STORY_REVIEW_REVIEW_PROVIDER || "openai";
   const catalog = Object.hasOwn(modelCatalog, provider) && modelCatalog[provider];
-  const model = env.SLOPCHECK_REVIEW_MODEL || catalog?.defaultModel;
+  const model = env.STORY_REVIEW_REVIEW_MODEL || catalog?.defaultModel;
   if (!catalog || !catalog.models.some(m => m.id === model)) return null;
-  return {provider, model, key:env.SLOPCHECK_REVIEW_KEY, label:catalog.name, revision:env.SLOPCHECK_REVIEW_REVISION};
+  return {provider, model, key:env.STORY_REVIEW_REVIEW_KEY, label:catalog.name, revision:env.STORY_REVIEW_REVIEW_REVISION};
 }
 
 export function reviewerIdentity(settings) {
@@ -49,7 +49,7 @@ export async function readReviewJson(request,byteLimit=maximumBytes) {
   return JSON.parse(text + decoder.decode());
 }
 
-async function readInput(request) {
+export async function readArticleInput(request) {
   const raw = await readReviewJson(request);
   if (!raw || Object.keys(raw).some(k => !["draft","source","sources","genre","assignment","question","excerpt","coverage"].includes(k))) throw new Error("Unexpected input.");
   const input = articleInput(raw);
@@ -67,7 +67,7 @@ export async function sponsoredReview(request, settings) {
   if (request.method !== "POST") return json({error:"Use POST to review a draft."},405);
   if (!settings || (!settings.key && !settings.generate) || !settings.reserve) return json({error:"Sponsored review is unavailable."},503);
   let input;
-  try { input = await readInput(request); }
+  try { input = await readArticleInput(request); }
   catch (error) {
     return error instanceof RangeError ? json({error:"This draft exceeds the hosted length limit."},413)
       : json({error:"Provide a draft, a listed genre and, optionally, a named independent record."},400);

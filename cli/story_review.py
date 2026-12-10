@@ -346,7 +346,10 @@ RUBRIC_TEXT = r"""{
 # END bundled editorial rubric
 SHARED_RUBRIC = json.loads(RUBRIC_TEXT)
 RUBRIC_SHA256 = hashlib.sha256(RUBRIC_TEXT.encode("utf-8")).hexdigest()
-AXES = {axis["id"]: (axis["label"], axis["question"]) for axis in SHARED_RUBRIC["axes"]}
+AXES = {
+    axis["id"]: ("Engaging writing" if axis["id"] == "engagement" else axis["label"], axis["question"])
+    for axis in SHARED_RUBRIC["axes"]
+}
 RATING_SCALE = {level["label"]: level["meaning"] for level in SHARED_RUBRIC["levels"]}
 POINT_RANGES = {level["label"]: (level["min"], level["max"]) for level in SHARED_RUBRIC["levels"]}
 UNRATED = tuple(SHARED_RUBRIC["unassessed"])
@@ -357,7 +360,9 @@ EDITORIAL_RUBRIC = "\n".join([
     *(f"{axis_id} ({label}): {question}" for axis_id, (label, question) in AXES.items()),
     *(f"{label} ({POINT_RANGES[label][0]}–{POINT_RANGES[label][1]}): {meaning}" for label, meaning in RATING_SCALE.items()),
     "Consider the opening promise, development and ending. Distinguish what the reader gains from what the writer contributed. "
-    "Credit a useful observation, a distinctive voice or an economical service instruction. Shortness alone is no fault.",
+    "Credit a useful observation, a distinctive voice or an economical service instruction. Shortness alone is no fault. Judge engagement from the words. "
+    "Page views and time spent require audience data. In a step-by-step guide, credit a later decision that readers can wait for. "
+    "When an immediate choice needs instructions the passage promises but omits, name what is missing.",
     "Before suggesting a link between two events, ask whether the reporting establishes a cause. If it does not, "
     "suggest a specific reporting question or keep the events separate. Sequence alone cannot support a causal transition. "
     "For a comparison, identify the baseline, "
@@ -605,6 +610,8 @@ def quality_report(raw, paragraphs):
             heading = f"{rating} ({points}/100)"
             overview.append(f"{label} {points}/100")
         section = ["", f"### {label} · {heading}", "", f"Paragraph {row['paragraph']}", quoted_passage(quote), ""]
+        if axis_id == "engagement":
+            section.extend(["This rating comes from the passage. Page views and time spent come from audience analytics.", ""])
         if action.casefold().strip(" .") in ("none", "n/a", "no change", "no changes", "no changes needed"):
             section.append(f"**{decision}.** {reason}")
         else:

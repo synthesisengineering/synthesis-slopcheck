@@ -13,7 +13,7 @@ const text="The keeper entered the ferry departure in the register after the vis
 const subject=makeSubject("whole_draft",text.length);
 const grant={purpose:"Check material cleared for this trial.",handling:"Text goes to the named provider under the operator’s agreement.",
   terms:"https://desk.example.org/handling",expires:"2099-06-01T00:00:00Z",allowUnpublished:false,counterScope:"verifier-fixture",dailyLimit:2};
-const env={SLOPCHECK_MISTRAL_DETECTOR_KEY:"test-fixture",SLOPCHECK_PROVENANCE_DATABASE_URL:"disposable-injected-counter"};
+const env={STORY_REVIEW_MISTRAL_DETECTOR_KEY:"test-fixture",STORY_REVIEW_PROVENANCE_DATABASE_URL:"disposable-injected-counter"};
 const signed=()=>new Request(origin+"/provenance-policy.json");
 const check=(consent,overrides={},body=text)=>new Request(origin+"/api/provenance/mistral",{method:"POST",body,
   headers:{Origin:origin,"Content-Type":"text/plain","X-SlopCheck-Scope":"whole_draft","X-SlopCheck-Subject":subject.id,
@@ -70,7 +70,7 @@ test("private policy, consent changes, a revoked grant and allowance are recheck
   let config={schema:policySchema,origin,revision:"1",allowedSubjects:["reporter"],mistral:{...grant}};
   const write=()=>writeFile(file,JSON.stringify(config));await write();
   let contacts=0,reservations=0;
-  const settings={...env,SLOPCHECK_PROVENANCE_CONFIG:file};
+  const settings={...env,STORY_REVIEW_PROVENANCE_CONFIG:file};
   const dependencies={authenticated:true,openAdmissions:async()=>({ready:async()=>true,reserve:async()=>++reservations<=1}),
     fetcher:async(url,options)=>{contacts++;assert.equal(JSON.parse(options.body).text,"\uFEFF"+text);return response({watermarked:"false"});}};
   const serve=provenanceService(settings,dependencies), reporter={subject:"reporter"};

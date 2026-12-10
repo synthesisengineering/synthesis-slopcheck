@@ -6,7 +6,7 @@ import {chromium, devices, webkit} from "playwright-core";
 const root = new URL("../../", import.meta.url);
 
 test("the product name and former name read as two lines on every site header", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const browser = await (phone ? webkit : chromium).launch();
   t.after(() => browser.close());
   const screen = phone ? devices["iPhone 13"] : {viewport:{width:1440, height:900}};

@@ -1,6 +1,8 @@
 import {checkedCoverage} from "./article-coverage.mjs";
 import {materialPanel} from "./material-view.mjs";
 import {modelCatalog} from "./model-api.mjs";
+import {setupDraftLinks} from "./draft-links.mjs";
+import {reportingUrl} from "./reporting-sources.mjs";
 
 export function isArticleLink(value) {
   return /^https?:\/\/[^\s]+$/i.test(value.trim());
@@ -83,6 +85,8 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
   let fetchingEdition = false;
   let knownIncompleteText = null;
   let settingPreview = false;
+  const draftLinks = setupDraftLinks({draft,reporting,fetchPreview,
+    pasteBase:() => ["article","passage"].includes(replacement) ? reportingUrl(draft.value.trim()) : undefined});
 
   function reviewRestriction() {
     if (!sourceResult) return "";
@@ -223,6 +227,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
     settingPreview = true;
     draft.value = previewText(result);
     draft.dispatchEvent(new Event("input",{bubbles:true}));
+    draftLinks.replace(!sourceResult && Array.isArray(result.links) ? result.links : []);
     settingPreview = false;
     site.href = captured.href;
     site.textContent = result.site || captured.hostname;
@@ -300,6 +305,11 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
         document.getElementById("link-recovery-detail").textContent = detail;
         retry.hidden = !["temporary","browser_check","publisher_unavailable"].includes(code);
         const publisherProblem = code === "publisher_access" || code === "publisher_unavailable";
+        const openPage = byId("open-import-page");
+        openPage.removeAttribute("href");
+        const address = ["refused","subscriber_only"].includes(code) && reportingUrl(url);
+        openPage.hidden = !address;
+        if (address) openPage.href = address;
         byId("paste-import-article").hidden = byId("paste-import-passage").hidden = publisherProblem;
         const help = byId("link-recovery-help");
         help.href = publisherProblem ? "faq.html#publisher-edition-help" : "faq.html#link-preview-help";

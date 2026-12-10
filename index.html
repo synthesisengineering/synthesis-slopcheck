@@ -43,6 +43,7 @@
       <section id="link-recovery" class="import-preview link-recovery" aria-labelledby="link-recovery-title" hidden>
         <h3 id="link-recovery-title" tabindex="-1"></h3>
         <p id="link-recovery-detail"></p>
+        <a id="open-import-page" target="_blank" rel="noopener noreferrer" hidden>Open the publisher’s page</a>
         <div class="recovery-actions">
           <button type="button" id="retry-import">Retry link</button>
           <button type="button" id="edit-import-link">Check link</button>
@@ -98,6 +99,11 @@
           <option>Essay</option><option>Fiction or satire</option><option>Other</option>
         </select></label>
       </div>
+      <section id="draft-links" class="import-preview" aria-labelledby="draft-links-title" hidden>
+        <h3 id="draft-links-title">Links in your draft</h3>
+        <p>Open a link to inspect it. Choose <strong>Add as reporting</strong> to load its text for the fact check. You can edit the passage before submitting your draft.</p>
+        <ul id="draft-link-list"></ul>
+      </section>
       <div id="question-entry" class="assignment-entry" hidden>
         <label for="writer-question">Your question for the reviewer (optional)</label>
         <input id="writer-question" type="text" maxlength="600" placeholder="Does my lead promise more than my reporting shows?">
@@ -126,6 +132,9 @@
             <legend class="visually-hidden">Reporting record 1</legend>
             <label for="source-name">Name of the record</label>
             <input id="source-name" data-record-name type="text" maxlength="180" placeholder="For example, April 9 library gate log">
+            <p data-record-origin class="form-help" hidden><a target="_blank" rel="noopener noreferrer"></a>
+              <button type="button" data-remove-origin class="link-button">Remove source link</button>
+              <span data-source-scope></span></p>
             <label for="source-text">Passage from the record</label>
             <textarea id="source-text" data-record-text rows="2" placeholder="Include dates, places and qualifications."></textarea>
           </fieldset>
@@ -141,9 +150,19 @@
       <a class="example-link" href="faq.html#whole-article" target="_blank" rel="noopener">Reviewing a long article?</a>
     </section>
 
+    <section id="own-chat-workflow" class="review-options" aria-labelledby="own-chat-title" hidden>
+      <h2 id="own-chat-title">Take this reading to your chat</h2>
+      <p>Copy the review request and paste it into the chat you choose. It includes your draft and any reporting you attached. The chat provider receives them when you send the message.</p>
+      <details><summary>Read the request</summary><label for="chat-prompt">Editorial instructions and story</label><textarea id="chat-prompt" rows="5" readonly></textarea></details>
+      <button type="button" class="note-button" id="copy-chat-prompt">Copy review request</button>
+      <a id="open-chat" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Open ChatGPT</a>
+      <label for="chat-return">Reply from your chat</label><textarea id="chat-return" rows="4"></textarea>
+      <button type="button" class="note-button" id="import-chat">Show this review</button><p id="chat-status" role="status"></p>
+    </section>
     <section class="result" id="result-section" aria-labelledby="result-heading" hidden>
       <h2 id="result-heading" tabindex="-1">Your review</h2>
       <p id="review-summary"></p>
+      <p class="form-help" id="reading-reviewer" hidden></p>
       <div id="result"></div>
       <button type="button" class="note-button" id="compare-reviewed" hidden>Compare a revision</button>
       <div id="private-review" hidden></div>
@@ -167,9 +186,26 @@
       <p class="form-help">Looks for common English phrases that can hide a result, a source, or the point of a sentence. Your draft stays in this browser during this check.</p>
       <fieldset class="mode-fieldset">
         <legend>Where to send a review</legend>
-        <label><input type="radio" name="tier" value="hosted" checked> Free hosted review</label>
+        <label><input type="radio" name="tier" value="hosted" checked> <span id="included-review-label">Free hosted review</span></label>
         <label><input type="radio" name="tier" value="byok"> Use my own provider key</label>
+        <label><input type="radio" name="tier" value="chat"> Use my own ChatGPT, Claude or Gemini chat</label>
       </fieldset>
+      <div id="chat-choice" hidden>
+        <label for="chat-app">Where will you read the story?</label>
+        <select id="chat-app"><option value="chatgpt">ChatGPT</option><option value="claude">Claude</option><option value="gemini">Gemini</option></select>
+        <p>The editor prepares a request you can copy to your own chat. Paste its reply back here to use the ratings, passages and fact check. Your chat account’s limits and data settings apply.</p>
+      </div>
+      <div id="local-chatgpt" hidden>
+        <h3>Your ChatGPT connection</h3>
+        <p id="chatgpt-status" role="status"></p>
+        <a id="chatgpt-browser-tab" href="?connect=chatgpt" target="_blank" rel="noopener noreferrer">Connect ChatGPT</a>
+        <button type="button" class="link-button" id="chatgpt-check">Check connection</button>
+        <button type="button" class="link-button" id="chatgpt-disconnect" hidden>Disconnect</button>
+        <a id="chatgpt-manage" href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer" hidden>Manage usage in ChatGPT</a>
+        <div id="chatgpt-model-wrap" hidden><label for="chatgpt-model">Review model</label><select id="chatgpt-model"></select>
+          <button type="button" class="link-button" id="chatgpt-reload-models">Refresh models</button></div>
+      </div>
+      <p class="form-help">One model reads each story. Reviewers can differ on which passages need work and which details to keep. <a href="faq.html#review-model">Choosing a review model</a>.</p>
       <div class="form-row byok-only">
         <label for="provider">Provider</label>
         <select id="provider" name="provider">
@@ -243,7 +279,7 @@
 
       <h3>Try it inside your chat tool</h3>
       <ul class="install-list">
-        <li><strong>ChatGPT.</strong> Follow the <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/gpt-store.md#try-a-complete-story">guide to reviewing a story in ChatGPT</a>. Paste the review instructions, your draft and any source you want to check into a new chat.</li>
+        <li><strong>ChatGPT.</strong> On your own computer, eligible Plus and Pro users can connect their plan to the local editor. <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/personal-accounts.md">Personal account setup</a>. For a review in your regular chat, follow the <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/gpt-store.md#try-a-complete-story">guide to reviewing a story in ChatGPT</a>. Paste the review instructions, your draft and any source you want to check into a new chat.</li>
         <li><strong>Claude.</strong> Follow the <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/claude-project.md">guide to reviewing an article in Claude</a>. Try one story in a chat or save the instructions in a Claude project for future drafts.</li>
         <li><strong>In another chat.</strong> Copy the <a href="https://github.com/synthesisengineering/synthesis-story-review/blob/main/platforms/claude-project.md#instructions-to-copy">instructions for a five-quality reading</a> into your chat, then paste your draft and any source you want checked. The material you paste goes into that chat account.</li>
       </ul>

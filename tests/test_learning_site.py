@@ -173,7 +173,7 @@ class LearningSiteTest(unittest.TestCase):
                         if url.fragment and "=" not in url.fragment and target in pages:
                             self.assertIn(url.fragment, pages[target].ids)
             self.assertTrue((public / "footbridge-reading.mjs").is_file())
-            for module in ("reporting-intake.mjs", "reporting-sources.mjs"):
+            for module in ("reporting-intake.mjs", "reporting-sources.mjs", "draft-links.mjs"):
                 self.assertTrue((public / module).is_file(), module)
                 self.assertTrue(reaches_container(module), module)
             self.assertTrue((out / "reporting-sources.mjs").is_file())

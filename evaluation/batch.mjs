@@ -1,3 +1,4 @@
+import { installationSettings } from "../hosting/installation-settings.mjs";
 import {DatabaseSync} from "node:sqlite";
 import {writeFileSync,renameSync} from "node:fs";
 import {randomUUID, createHash, randomBytes} from "node:crypto";
@@ -195,7 +196,7 @@ const help = [
   "  node evaluation/batch.mjs summarize --out RUN --judgments editor-one.json --judgments editor-two.json",
   "  node evaluation/batch.mjs report --out RUN",
   "  --concurrency 1..16  --budget-usd N --max-review-usd N  --timeout-seconds N  --reconcile  --stream",
-  "Set SLOPCHECK_API_TOKEN in the environment for a live run. See evaluation/README.md."
+  "Set STORY_REVIEW_API_TOKEN in the environment for a live run. See evaluation/README.md."
 ].join("\n");
 function integer(value,label,min=0) {
   if(!/^\d+$/.test(value||"") || !Number.isSafeInteger(Number(value)) || Number(value)<min) throw new Error("Enter a whole number for "+label+".");
@@ -218,7 +219,7 @@ export function operatorClient(address,token,fetcher=fetch,timeoutMs=360000) {
   try {base=new URL(address);} catch {throw new Error("Supply the installation's absolute base URL.");}
   if(!token || base.username || base.password || base.search || base.hash ||
       base.protocol!=="https:" && !(base.protocol==="http:" && ["localhost","127.0.0.1","[::1]"].includes(base.hostname)))
-    throw new Error("Use HTTPS for a remote host, or HTTP on loopback. Set SLOPCHECK_API_TOKEN.");
+    throw new Error("Use HTTPS for a remote host, or HTTP on loopback. Set STORY_REVIEW_API_TOKEN.");
   const endpoint=base.href.replace(/\/$/,"")+"/v1/reviews";
   async function request(url,options) {
     const res=await fetcher(url,{...options,redirect:"error",signal:AbortSignal.timeout(timeoutMs)});
@@ -281,7 +282,7 @@ export async function main(argv) {
     rows=await loadLines(o.input);validatedRows(rows);
     const seconds=integer(o["timeout-seconds"]??"360","--timeout-seconds",1);
     if(seconds>3600)throw new Error("Set a request timeout of up to one hour.");
-    const client=operatorClient(o.base,process.env.SLOPCHECK_API_TOKEN,fetch,seconds*1000);
+    const client=operatorClient(o.base,installationSettings(process.env).STORY_REVIEW_API_TOKEN,fetch,seconds*1000);
     const config=await client.meta();
     spec={mode:"self-hosted",base:client.base,config};review=(row,key)=>client.review(row,key,config.fingerprint);
   }else throw new Error("Unknown command. "+help);

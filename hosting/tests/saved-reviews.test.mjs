@@ -42,12 +42,12 @@ import { historySettings, storyPolicy } from "../history-access.mjs";
 const origin="https://desk.example.org";
 const secret=()=>randomBytes(32).toString("base64url");
 function privateEnv() {
-  return {SLOPCHECK_HOST_ACCESS:"private",SLOPCHECK_AUTH_MODE:"google",SLOPCHECK_AUTH_ORIGIN:origin,
-    SLOPCHECK_AUTH_CLIENT_ID:"fixture.apps.googleusercontent.com",SLOPCHECK_AUTH_ALLOWED_DOMAINS:"news.example",
-    SLOPCHECK_AUTH_SESSION_SECRET:secret(), SLOPCHECK_HISTORY_ENABLED:"true",SLOPCHECK_HISTORY_SCOPE:randomUUID(),
-    SLOPCHECK_HISTORY_DATABASE_URL:"postgresql://localhost/saved",SLOPCHECK_HISTORY_RETENTION_DAYS:"2",
-    SLOPCHECK_HISTORY_POLICY_URL:"https://policy.example.org/decide",SLOPCHECK_HISTORY_POLICY_TOKEN:secret(),
-    SLOPCHECK_HISTORY_RECEIPT_SECRET:secret()};
+  return {STORY_REVIEW_HOST_ACCESS:"private",STORY_REVIEW_AUTH_MODE:"google",STORY_REVIEW_AUTH_ORIGIN:origin,
+    STORY_REVIEW_AUTH_CLIENT_ID:"fixture.apps.googleusercontent.com",STORY_REVIEW_AUTH_ALLOWED_DOMAINS:"news.example",
+    STORY_REVIEW_AUTH_SESSION_SECRET:secret(), STORY_REVIEW_HISTORY_ENABLED:"true",STORY_REVIEW_HISTORY_SCOPE:randomUUID(),
+    STORY_REVIEW_HISTORY_DATABASE_URL:"postgresql://localhost/saved",STORY_REVIEW_HISTORY_RETENTION_DAYS:"2",
+    STORY_REVIEW_HISTORY_POLICY_URL:"https://policy.example.org/decide",STORY_REVIEW_HISTORY_POLICY_TOKEN:secret(),
+    STORY_REVIEW_HISTORY_RECEIPT_SECRET:secret()};
 }
 const story={source:"cms",parent:"river-desk",id:"friday-feature",version:"7"};
 const storyLink={url:"https://news.example/edit/friday-feature"};
@@ -56,31 +56,31 @@ const hash=value=>createHash("sha256").update(value).digest("hex");
 test("the operator can choose standalone history without a publishing-system adapter",()=>{
   const env=privateEnv();
   assert.equal(historySettings(env).mode,"cms");
-  delete env.SLOPCHECK_HISTORY_POLICY_URL;
-  delete env.SLOPCHECK_HISTORY_POLICY_TOKEN;
+  delete env.STORY_REVIEW_HISTORY_POLICY_URL;
+  delete env.STORY_REVIEW_HISTORY_POLICY_TOKEN;
   assert.throws(()=>historySettings(env));
-  const standalone={...env,SLOPCHECK_HISTORY_MODE:"standalone"};
+  const standalone={...env,STORY_REVIEW_HISTORY_MODE:"standalone"};
   assert.equal(historySettings(standalone).mode,"standalone");
-  assert.equal(historySettings({...standalone,SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE:"true"}).allowFullSource,false);
-  assert.throws(()=>historySettings({...standalone,SLOPCHECK_AUTH_MODE:"off"}));
-  assert.throws(()=>historySettings({...standalone,SLOPCHECK_HISTORY_MODE:"both"}));
+  assert.equal(historySettings({...standalone,STORY_REVIEW_HISTORY_ALLOW_FULL_SOURCE:"true"}).allowFullSource,false);
+  assert.throws(()=>historySettings({...standalone,STORY_REVIEW_AUTH_MODE:"off"}));
+  assert.throws(()=>historySettings({...standalone,STORY_REVIEW_HISTORY_MODE:"both"}));
 });
 
 test("private history is off by default and requires independent storage, verified identity and an explicit retention policy",()=>{
   assert.equal(historySettings({}),null);
-  assert.equal(historySettings({SLOPCHECK_HISTORY_ENABLED:"false"}),null);
+  assert.equal(historySettings({STORY_REVIEW_HISTORY_ENABLED:"false"}),null);
   const env=privateEnv();
   assert.equal(historySettings(env).retentionDays,2);
   assert.equal(historySettings(env).allowFullSource,false);
-  assert.equal(historySettings({...env,SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE:"true"}).allowFullSource,true);
-  assert.throws(()=>historySettings({...env,SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE:"yes"}));
+  assert.equal(historySettings({...env,STORY_REVIEW_HISTORY_ALLOW_FULL_SOURCE:"true"}).allowFullSource,true);
+  assert.throws(()=>historySettings({...env,STORY_REVIEW_HISTORY_ALLOW_FULL_SOURCE:"yes"}));
   for (const fields of [
-    {SLOPCHECK_HISTORY_ENABLED:"false"}, {SLOPCHECK_AUTH_MODE:"off"}, {SLOPCHECK_HOST_ACCESS:"public"},
-    {SLOPCHECK_HISTORY_DATABASE_URL:"sqlite:x"}, {SLOPCHECK_HISTORY_POLICY_URL:"http://desk.example"},
-    {SLOPCHECK_HISTORY_POLICY_URL:"https://user@desk.example",}, {SLOPCHECK_HISTORY_RETENTION_DAYS:""},
-    {SLOPCHECK_HISTORY_ORIGIN:"https://desk.example.org/private"}, {SLOPCHECK_HISTORY_RECEIPT_SECRET:"weak"},
-    {SLOPCHECK_HISTORY_SCOPE:""}, {SLOPCHECK_HISTORY_POLICY_TOKEN:""},
-    {SLOPCHECK_USAGE_DATABASE_URL:env.SLOPCHECK_HISTORY_DATABASE_URL.replace("localhost","reader@localhost")}
+    {STORY_REVIEW_HISTORY_ENABLED:"false"}, {STORY_REVIEW_AUTH_MODE:"off"}, {STORY_REVIEW_HOST_ACCESS:"public"},
+    {STORY_REVIEW_HISTORY_DATABASE_URL:"sqlite:x"}, {STORY_REVIEW_HISTORY_POLICY_URL:"http://desk.example"},
+    {STORY_REVIEW_HISTORY_POLICY_URL:"https://user@desk.example",}, {STORY_REVIEW_HISTORY_RETENTION_DAYS:""},
+    {STORY_REVIEW_HISTORY_ORIGIN:"https://desk.example.org/private"}, {STORY_REVIEW_HISTORY_RECEIPT_SECRET:"weak"},
+    {STORY_REVIEW_HISTORY_SCOPE:""}, {STORY_REVIEW_HISTORY_POLICY_TOKEN:""},
+    {STORY_REVIEW_USAGE_DATABASE_URL:env.STORY_REVIEW_HISTORY_DATABASE_URL.replace("localhost","reader@localhost")}
   ]) assert.throws(()=>historySettings({...env,...fields}));
 });
 
@@ -98,7 +98,7 @@ test("only an admitted Google or IAP request exposes a subject and a native sign
   const tx=login.headers.getSetCookie()[0].split(";")[0];
   const signed=await new SignJWT({email:"reporter@news.example",hd:"news.example",nonce,email_verified:true})
     .setProtectedHeader({alg:"RS256"}).setIssuer("https://accounts.google.com").setSubject("reporter")
-    .setIssuedAt().setAudience(env.SLOPCHECK_AUTH_CLIENT_ID).setExpirationTime("5m").sign(privateKey);
+    .setIssuedAt().setAudience(env.STORY_REVIEW_AUTH_CLIENT_ID).setExpirationTime("5m").sign(privateKey);
   const post=create({cookie:tx+"; g_csrf_token=fixture","content-type":"application/x-www-form-urlencoded"},"POST",
     new URLSearchParams({g_csrf_token:"fixture",credential:signed}).toString());
   const redirect=await gate.check(post,"/auth/google",false);
@@ -109,15 +109,15 @@ test("only an admitted Google or IAP request exposes a subject and a native sign
   assert.deepEqual(gate.identity(admitted),{subject:"reporter",email:"reporter@news.example"});
   const iap=await generateKeyPair("ES256");
   const audience="/projects/000/locations/test/services/saved";
-  const igate=googleAccess({SLOPCHECK_AUTH_MODE:"iap",SLOPCHECK_IAP_AUDIENCE:audience,
-    SLOPCHECK_AUTH_ALLOWED_DOMAINS:"news.example",SLOPCHECK_AUTH_POLICY_URL:"https://policy.example.org/"},
+  const igate=googleAccess({STORY_REVIEW_AUTH_MODE:"iap",STORY_REVIEW_IAP_AUDIENCE:audience,
+    STORY_REVIEW_AUTH_ALLOWED_DOMAINS:"news.example",STORY_REVIEW_AUTH_POLICY_URL:"https://policy.example.org/"},
     {iap:iap.publicKey,fetchPolicy:async()=>Response.json({allowed:false})});
   const token=await new SignJWT({hd:"news.example",email:"reporter@news.example"}).setProtectedHeader({alg:"ES256"})
     .setIssuer("https://cloud.google.com/iap").setSubject("reporter").setAudience(audience).setIssuedAt().setExpirationTime("5m").sign(iap.privateKey);
   const denied=create({"x-goog-iap-jwt-assertion":token});
   assert.equal((await igate.check(denied,"/api/saved-reviews",false)).status,403);
   assert.equal(igate.identity(denied),undefined);
-  const approved=googleAccess({SLOPCHECK_AUTH_MODE:"iap",SLOPCHECK_IAP_AUDIENCE:audience,SLOPCHECK_AUTH_ALLOWED_DOMAINS:"news.example"},{iap:iap.publicKey});
+  const approved=googleAccess({STORY_REVIEW_AUTH_MODE:"iap",STORY_REVIEW_IAP_AUDIENCE:audience,STORY_REVIEW_AUTH_ALLOWED_DOMAINS:"news.example"},{iap:iap.publicKey});
   assert.equal(await approved.check(denied,"/api/saved-reviews",false),null);
   assert.deepEqual(approved.identity(denied),{subject:"reporter",email:"reporter@news.example"});
 });
@@ -163,17 +163,17 @@ async function startEditor(osEnv,t) {
   t.after(stop);
   const lines=createInterface({input:child.stdout});
   const {value}=await lines[Symbol.asyncIterator]().next();lines.close();
-  assert.match(value??stderr,/SlopCheck is listening on port (\d+)/);
+  assert.match(value??stderr,/Synthesis Story Review is listening on port (\d+)/);
   return {url:"http://127.0.0.1:"+/port (\d+)/.exec(value)[1],stop};
 }
 async function nativeCookie(env,subject,email=subject+"@news.example") {
   const token=await new EncryptJWT({sub:subject,email,hd:"news.example"}).setProtectedHeader({alg:"dir",enc:"A256GCM"})
-    .setIssuer(origin).setAudience(env.SLOPCHECK_AUTH_CLIENT_ID+"/session").setIssuedAt().setExpirationTime("20m")
-    .encrypt(Buffer.from(env.SLOPCHECK_AUTH_SESSION_SECRET,"base64url"));
+    .setIssuer(origin).setAudience(env.STORY_REVIEW_AUTH_CLIENT_ID+"/session").setIssuedAt().setExpirationTime("20m")
+    .encrypt(Buffer.from(env.STORY_REVIEW_AUTH_SESSION_SECRET,"base64url"));
   return "__Host-slopcheck-session="+token;
 }
 
-const connection=process.env.SLOPCHECK_TEST_DATABASE_URL;
+const connection=process.env.STORY_REVIEW_TEST_DATABASE_URL;
 test("authenticated saved reviews survive restart, enforce live story and finding access, and remove expired content",
   {skip:!connection,timeout:90_000},async t=>{
     const dir=await mkdtemp(join(tmpdir(),"private-editor-test-"));
@@ -183,9 +183,9 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       "-addext","subjectAltName=IP:127.0.0.1","-days","1","-keyout",key,"-out",cert]);
     const env=privateEnv();
     env.NODE_EXTRA_CA_CERTS=cert;
-    env.SLOPCHECK_HISTORY_DATABASE_URL=connection;
+    env.STORY_REVIEW_HISTORY_DATABASE_URL=connection;
     const db=new pg.Pool({connectionString:connection});
-    const scope=env.SLOPCHECK_HISTORY_SCOPE;
+    const scope=env.STORY_REVIEW_HISTORY_SCOPE;
     await db.query(await readFile(new URL("../schema/saved-reviews.sql",import.meta.url),"utf8"));
     t.after(async()=>{
       await db.query("DELETE FROM saved_reviews WHERE scope=$1",[scope]);
@@ -204,7 +204,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       let input="";for await(const part of req) input+=part;
       const call=JSON.parse(input);decisions.push(call);
       res.setHeader("Content-Type","application/json");
-      assert.equal(req.headers.authorization,"Bearer "+env.SLOPCHECK_HISTORY_POLICY_TOKEN);
+      assert.equal(req.headers.authorization,"Bearer "+env.STORY_REVIEW_HISTORY_POLICY_TOKEN);
       assert.equal(req.url,"/story"); assert.equal(call.authority,"google"); assert.equal(call.installation,scope);
       if (policyState==="down") {res.writeHead(503);res.end("{}");return;}
       const current=call.story.url===storyLink.url || JSON.stringify(call.story)===JSON.stringify(story) ||
@@ -219,15 +219,15 @@ test("authenticated saved reviews survive restart, enforce live story and findin
         ...(call.action==="share_finding"?{recipientSubject:"colleague"}:{})}));
     });
     const adapterPort=await localServer(adapter,t);
-    env.SLOPCHECK_HISTORY_POLICY_URL="https://127.0.0.1:"+adapterPort+"/story";
+    env.STORY_REVIEW_HISTORY_POLICY_URL="https://127.0.0.1:"+adapterPort+"/story";
     let calls=0;
     const model=createServer(async(req,res)=>{
       for await(const unused of req) { /* Consume the local fixture request. */ }
       calls++;res.setHeader("Content-Type","application/json");
       res.end(JSON.stringify({message:{content:JSON.stringify(libraryTrial.reply)}}));
     });
-    env.SLOPCHECK_LOCAL_MODEL="fixture";
-    env.SLOPCHECK_OLLAMA_URL="http://127.0.0.1:"+await localServer(model,t);
+    env.STORY_REVIEW_LOCAL_MODEL="fixture";
+    env.STORY_REVIEW_OLLAMA_URL="http://127.0.0.1:"+await localServer(model,t);
     let server=await startEditor(env,t);
     const url=(path)=>server.url+path;
     const home="/api/saved-reviews";
@@ -330,7 +330,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       assert.equal(item.input.source,null);
       assert.ok(!JSON.stringify(item).includes("A later desk note was attached."));
     }
-    await server.stop(); env.SLOPCHECK_HISTORY_ALLOW_FULL_SOURCE="true"; server=await startEditor(env,t);
+    await server.stop(); env.STORY_REVIEW_HISTORY_ALLOW_FULL_SOURCE="true"; server=await startEditor(env,t);
     const rawFull=await(await request("/api/review",{method:"POST",body:later})).json();
     const full=await save({input:later,receipt:rawFull.saveReceipt,text:rawFull.text,story,sourceRetention:{mode:"full"}});
     assert.equal(full.status,201);
@@ -350,7 +350,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       assert.equal(Object.hasOwn(call,"text"),false);
       assert.ok(!JSON.stringify(call).includes("brass key"));
     }
-    if (process.env.SLOPCHECK_TEST_HISTORY_BROWSER==="1") {
+    if (process.env.STORY_REVIEW_TEST_HISTORY_BROWSER==="1") {
       const {runSavedBrowserTrial}=await import("../../tests/browser/private-service-trial.mjs");
       await runSavedBrowserTrial({t,serverUrl:server.url,origin,author,colleague,input,storyLink:storyLink.url});
     }
@@ -369,7 +369,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       assert.equal((await request(cmsPath+"?axis=clarity",{cookie:colleague})).status,200);
       const cmsRaw=await generate(free);
       await server.stop();
-      server=await startEditor({...env,SLOPCHECK_HISTORY_MODE:"standalone"},t);
+      server=await startEditor({...env,STORY_REVIEW_HISTORY_MODE:"standalone"},t);
       // The two hosts use identical account signing, origin, database, scope and receipt key.
       const decisionsBefore=decisions.length;
       const status=await(await request("/api/review")).json();
@@ -383,7 +383,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       const attached=await generate(input);
       assert.equal(typeof attached.text,"string");
       assert.equal(Object.hasOwn(attached,"saveReceipt"),false);
-      if (process.env.SLOPCHECK_TEST_HISTORY_BROWSER==="1") {
+      if (process.env.STORY_REVIEW_TEST_HISTORY_BROWSER==="1") {
         const {runStandaloneBrowserTrial}=await import("../../tests/browser/private-service-trial.mjs");
         await runStandaloneBrowserTrial({t,serverUrl:server.url,origin,author,colleague,input});
       }
@@ -426,7 +426,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
       assert.equal((await request(cmsPath)).status,503);
       assert.equal((await request(cmsPath+"?axis=clarity",{cookie:colleague})).status,503);
       policyState="allowed";
-      await server.stop();server=await startEditor({...env,SLOPCHECK_HISTORY_MODE:"standalone"},t);
+      await server.stop();server=await startEditor({...env,STORY_REVIEW_HISTORY_MODE:"standalone"},t);
       assert.equal((await request(personalPath)).status,200);
       assert.equal((await request(personalPath,{method:"DELETE"})).status,204);
       assert.equal((await persist(draft)).status,409);
@@ -435,7 +435,7 @@ test("authenticated saved reviews survive restart, enforce live story and findin
   });
 
 test("a default self-host offers the editor without exposing private saved-review routes or assets",async t=>{
-  const server=await startEditor({SLOPCHECK_LOCAL_MODEL:"fixture"},t);
+  const server=await startEditor({STORY_REVIEW_LOCAL_MODEL:"fixture"},t);
   const status=await(await fetch(server.url+"/api/review")).json();
   assert.equal(status.installation,"self-hosted");
   assert.equal(Object.hasOwn(status,"history"),false);
@@ -453,8 +453,8 @@ test("the public Pages handler writes only its quota on review and provider fail
   const dbCalls=[],challenge=[],logs=[];
   for(const method of ["log","warn","error"]) t.mock.method(console,method,(...line)=>logs.push(line));
   const binding={prepare:sql=>({bind:(...args)=>({first:async()=>{dbCalls.push({sql,args});return db.prepare(sql).get(...args);}})})};
-  const env={...privateEnv(),SLOPCHECK_REVIEW_KEY:"folding-chair",SLOPCHECK_SITE_KEY:"fixture-site",
-    TURNSTILE_SECRET_KEY:"local-test",SLOPCHECK_DAILY_LIMIT:"5",SLOPCHECK_REVIEW_DB:binding};
+  const env={...privateEnv(),STORY_REVIEW_REVIEW_KEY:"folding-chair",STORY_REVIEW_SITE_KEY:"fixture-site",
+    TURNSTILE_SECRET_KEY:"local-test",STORY_REVIEW_DAILY_LIMIT:"5",STORY_REVIEW_REVIEW_DB:binding};
   let upstream=true;
   t.mock.method(globalThis,"fetch",async (url,options)=>{
     if (url==="https://challenges.cloudflare.com/turnstile/v0/siteverify") {
@@ -491,7 +491,7 @@ test("owner pagination returns every eligible review when the page boundary fall
   {skip:!connection},async t=>{
     const {openSavedReviewStore}=await import("../saved-review-store.mjs");
     const {savedReviewService}=await import("../saved-reviews.mjs");
-    const env={...privateEnv(),SLOPCHECK_HISTORY_DATABASE_URL:connection};
+    const env={...privateEnv(),STORY_REVIEW_HISTORY_DATABASE_URL:connection};
     const config=historySettings(env);
     const db=new pg.Pool({connectionString:connection});
     await db.query(await readFile(new URL("../schema/saved-reviews.sql",import.meta.url),"utf8"));

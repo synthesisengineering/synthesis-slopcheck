@@ -1,3 +1,4 @@
+import { installationSettings } from "../hosting/installation-settings.mjs";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
@@ -95,11 +96,11 @@ if (isEntryPoint(import.meta.url)) {
     const {values} = parseArgs({options:{endpoint:{type:"string"},cases:{type:"string"},help:{type:"boolean"}}});
     if (values.help) {
       console.log("node publisher-sources/conformance.mjs [--endpoint <adapter operation URL> --cases <JSON cases file>]");
-      console.log("The default starts two local fixture services. For your endpoint, set SLOPCHECK_SOURCE_CALLER_TOKEN.");
+      console.log("The default starts two local fixture services. For your endpoint, set STORY_REVIEW_SOURCE_CALLER_TOKEN.");
     } else {
       if (Boolean(values.endpoint)!==Boolean(values.cases)) throw new Error("Supply both --endpoint and --cases.");
       const results = values.endpoint
-        ? await runCases(JSON.parse(await readFile(values.cases,"utf8")),values.endpoint,process.env.SLOPCHECK_SOURCE_CALLER_TOKEN)
+        ? await runCases(JSON.parse(await readFile(values.cases,"utf8")),values.endpoint,installationSettings(process.env).STORY_REVIEW_SOURCE_CALLER_TOKEN)
         : await runDemo();
       for (const result of results) console.log([result.name,result.rule,result.source,result.outcome,result.reason].filter(Boolean).join(" | "));
     }

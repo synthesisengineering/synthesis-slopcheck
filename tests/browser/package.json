@@ -1,5 +1,5 @@
 {
-  "name": "slopcheck-browser-tests",
+  "name": "synthesis-story-review-browser-tests",
   "private": true,
   "type": "module",
   "scripts": {

@@ -1,3 +1,4 @@
+import { installationSettings } from "./installation-settings.mjs";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { checkedUrl } from "../article-input/import.mjs";
@@ -113,16 +114,16 @@ function editorialText(blocks) {
   return paragraphs.join("\n\n");
 }
 function receiptKey(env) {
-  const secret = env.SLOPCHECK_ARTICLE_SOURCE_RECEIPT_SECRET || "";
+  const secret = env.STORY_REVIEW_ARTICLE_SOURCE_RECEIPT_SECRET || "";
   const key = Buffer.from(secret,"base64url");
   if (key.length !== 32 || key.toString("base64url") !== secret ||
-      [env.SLOPCHECK_AUTH_SESSION_SECRET,env.SLOPCHECK_HISTORY_RECEIPT_SECRET,env.SLOPCHECK_API_TOKEN,env.SLOPCHECK_REVIEW_KEY].includes(secret)) {
-    throw new Error("Configure an independent 32-byte base64url SLOPCHECK_ARTICLE_SOURCE_RECEIPT_SECRET on every editor replica.");
+      [env.STORY_REVIEW_AUTH_SESSION_SECRET,env.STORY_REVIEW_HISTORY_RECEIPT_SECRET,env.STORY_REVIEW_API_TOKEN,env.STORY_REVIEW_REVIEW_KEY].includes(secret)) {
+    throw new Error("Configure an independent 32-byte base64url STORY_REVIEW_ARTICLE_SOURCE_RECEIPT_SECRET on every editor replica.");
   }
   return key;
 }
 
-export function articleSources(manifest,{env=process.env,now=Date.now,fetcher=fetch,metadataFetch=fetch}={}) {
+export function articleSources(manifest,{env=installationSettings(process.env),now=Date.now,fetcher=fetch,metadataFetch=fetch}={}) {
   if (!validSourceInstallation(manifest)) throw routingError();
   if (!manifest.adapters.length) return null;
   const match = sourceRoutes(manifest,{env,fetcher,metadataFetch});
@@ -199,7 +200,7 @@ export function articleSources(manifest,{env=process.env,now=Date.now,fetcher=fe
 }
 
 export async function readArticleSources(env) {
-  const file = env.SLOPCHECK_ARTICLE_SOURCES;
+  const file = env.STORY_REVIEW_ARTICLE_SOURCES;
   if (!file) return null;
   return articleSources(JSON.parse(await readFile(file,"utf8")),{env});
 }

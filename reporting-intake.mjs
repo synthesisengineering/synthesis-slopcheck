@@ -1,4 +1,4 @@
-import {maxReportingRecords, reportingInput} from "./reporting-sources.mjs";
+import {maxReportingRecords, reportingInput, reportingUrl} from "./reporting-sources.mjs";
 
 export function setupReportingIntake(onChange) {
   const container = document.getElementById("reporting-records");
@@ -7,11 +7,32 @@ export function setupReportingIntake(onChange) {
   const rows = () => Array.from(container.children);
   let lastId = 1;
 
-  function values() {
-    return rows().map(row => ({
+  function value(row) {
+    const url = row.querySelector("[data-record-origin] a").getAttribute("href");
+    return {
       name:row.querySelector("[data-record-name]").value.trim(),
-      text:row.querySelector("[data-record-text]").value
-    }));
+      text:row.querySelector("[data-record-text]").value,
+      ...(url ? {url} : {})
+    };
+  }
+  const values = () => rows().map(value);
+  const findSource = url => rows().find(row => value(row).url === url);
+
+  function fill(row,record) {
+    row.querySelector("[data-record-name]").value = record.name;
+    row.querySelector("[data-record-text]").value = record.text;
+    const origin = row.querySelector("[data-record-origin]");
+    const link = origin.querySelector("a");
+    const url = reportingUrl(record.url);
+    origin.hidden = !url;
+    origin.querySelector("[data-source-scope]").textContent = url && record.partial ? "This passage comes from a partial preview. Check it against the original." : "";
+    if (url) {
+      link.href = url;
+      link.textContent = "Open source at " + new URL(url).hostname;
+    } else {
+      link.removeAttribute("href");
+      link.textContent = "";
+    }
   }
 
   function updateHint() {
@@ -34,7 +55,7 @@ export function setupReportingIntake(onChange) {
     const labels = row.querySelectorAll("label");
     name.id = "source-name-" + number;
     text.id = "source-text-" + number;
-    name.value = text.value = "";
+    fill(row,{name:"",text:""});
     row.querySelector("legend").textContent = "Reporting record " + number;
     row.querySelector("legend").classList.remove("visually-hidden");
     labels[0].htmlFor = name.id;
@@ -60,21 +81,56 @@ export function setupReportingIntake(onChange) {
     add.disabled = rows().length >= maxReportingRecords;
     row.querySelector("input").focus();
   });
-  container.addEventListener("input",changed);
+  container.addEventListener("click",event => {
+    if (!event.target.closest("[data-remove-origin]")) return;
+    const row = event.target.closest("fieldset");
+    const record = value(row);
+    fill(row,{name:record.name,text:record.text});
+    changed();
+    row.querySelector("[data-record-name]").focus();
+  });
+  container.addEventListener("input",event => {
+    const row = event.target.closest("fieldset");
+    if (row) {
+      const record = value(row);
+      if (!record.name && !record.text && record.url) fill(row,{name:"",text:""});
+    }
+    changed();
+  });
   draft.addEventListener("input",updateHint);
   return {
     container,
     names:() => values().filter(record => record.name && record.text.trim()).map(record => record.name),
+    hasSource:url => Boolean(findSource(url)),
+    attach({name,text,url,partial=false}) {
+      const existing = findSource(url);
+      if (existing) {
+        existing.querySelector("[data-record-text]").focus();
+        return;
+      }
+      const row = rows().find(row => {
+        const record = value(row);
+        return !record.name && !record.text && !record.url;
+      });
+      if (!row && rows().length >= maxReportingRecords) throw new RangeError("Remove a reporting record before adding another.");
+      const recordRow = row || addRow();
+      const names = new Set(values().map(record => record.name.toLowerCase().replace(/\s+/gu," ")));
+      const base = name.trim().replace(/\s+/gu," ").slice(0,180);
+      let title = base, n = 1;
+      while (names.has(title.toLowerCase())) {
+        const suffix = " (" + (++n) + ")";
+        title = base.slice(0,180-suffix.length) + suffix;
+      }
+      fill(recordRow,{name:title,text,url,partial});
+      changed();
+      recordRow.querySelector("[data-record-text]").focus();
+    },
     replace(records) {
       const first = container.firstElementChild;
       container.replaceChildren(first);
       lastId = 1;
-      first.querySelector("[data-record-name]").value = first.querySelector("[data-record-text]").value = "";
-      records.forEach((record,i) => {
-        const row = i ? addRow() : first;
-        row.querySelector("[data-record-name]").value = record.name;
-        row.querySelector("[data-record-text]").value = record.text;
-      });
+      fill(first,{name:"",text:""});
+      records.forEach((record,i) => fill(i ? addRow() : first,record));
       changed();
     },
     input() {

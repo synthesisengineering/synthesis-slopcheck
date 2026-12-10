@@ -1,3 +1,4 @@
+import { accountControls, localAccountControls, showBrowserSignIn } from "./account-review.mjs";
 import { readArticle, articleSize } from "./article-review.mjs";
 import { showArticle, revisionComparison } from "./article-view.mjs";
 import { changedReviewConditions } from "./article-edits.mjs";
@@ -12,6 +13,8 @@ import { reporterFeedback, showWritingNotes } from "./writer-view.mjs";
 import { rubricVersion, sharedEditorialRubric } from "./review-contract.mjs";
 
 import { showEditorialReport } from "./editorial-report.mjs";
+
+const browserProviders = window.STORY_REVIEW_PROVIDERS ?? window.SLOPCHECK_PROVIDERS;
 
 const STORAGE = {
   key: {
@@ -37,6 +40,7 @@ let fundingPausedUntil = 0;
 let articleIntake;
 let reportingIntake;
 let comparisonDraftId;
+let chat, localAccount;
 const reviewUrl = new URL("api/review", import.meta.url);
 async function refreshSponsor() {
   if (sponsorRead) return sponsorRead;
@@ -67,6 +71,8 @@ async function refreshSponsor() {
         saved.textContent = "Saved reviews";
         savedNav.append(saved);
       }
+      localAccount?.update(sponsor);
+      if(sponsor?.installation === "personal-chatgpt") $("included-review-label").textContent = "Use my connected ChatGPT plan";
       updateReviewRoute();
       articleIntake?.syncInstallation();
       renderAllowance();
@@ -94,6 +100,10 @@ function renderAllowance() {
   panel.hidden = currentTier !== "hosted";
   updateReviewButton();
   if (panel.hidden) return;
+  if(sponsor?.installation==="personal-chatgpt") {
+    $("allowance-summary").textContent=sponsor.account?.sharing ? "Reviews use your own ChatGPT plan." : "Connect your ChatGPT account below to review with your plan.";
+    $("allowance-options").hidden=true; return;
+  }
   const quota = sponsor?.allowance;
   const isPublic = sponsor?.installation === "public";
   const limited = Number.isSafeInteger(quota?.limit) && quota.limit > 0;
@@ -157,6 +167,10 @@ function $(id) {
 }
 
 function init() {
+  if (location.hostname === "127.0.0.1" && new URLSearchParams(location.search).get("connect") === "chatgpt") {
+    void showBrowserSignIn(document);
+    return;
+  }
   el = {
     tierRadios: document.querySelectorAll('input[name="tier"]'),
     provider: $("provider"),
@@ -188,6 +202,8 @@ function init() {
     hostedStatusText: $("hosted-status-text"),
   };
 
+  chat = accountControls(document);
+  localAccount = localAccountControls(document,refreshSponsor);
   setupTierSelect();
   setupProviderSelect();
   setupModelSelect();
@@ -254,7 +270,7 @@ function setupTierSelect() {
     r.checked = r.value === savedTier;
     r.addEventListener("change", () => {
       if (r.checked) {
-        if (r.value === "byok" && articleIntake?.publisher) {
+        if (r.value !== "hosted" && articleIntake?.publisher) {
           document.querySelector('input[name="tier"][value="hosted"]').checked = true;
           currentTier = "hosted";
           applyTierUi();
@@ -273,6 +289,7 @@ function setupTierSelect() {
 }
 
 function applyTierUi() {
+  $("chat-choice").hidden = currentTier !== "chat";
   el.byokOnlyEls.forEach((node) => {
     node.style.display = currentTier === "byok" ? "" : "none";
   });
@@ -292,7 +309,7 @@ function applyTierUi() {
 
 function setupProviderSelect() {
   el.provider.innerHTML = "";
-  Object.entries(window.SLOPCHECK_PROVIDERS).forEach(([id, p]) => {
+  Object.entries(browserProviders).forEach(([id, p]) => {
     const opt = document.createElement("option");
     opt.value = id;
     opt.textContent = p.name;
@@ -300,7 +317,7 @@ function setupProviderSelect() {
   });
 
   const stored = localStorage.getItem(STORAGE.provider);
-  const savedProvider = Object.hasOwn(window.SLOPCHECK_PROVIDERS, stored) ? stored : "openai";
+  const savedProvider = Object.hasOwn(browserProviders, stored) ? stored : "openai";
   el.provider.value = savedProvider;
 
   el.provider.addEventListener("change", () => {
@@ -326,6 +343,16 @@ function updateReviewAudience() {
     : sponsor?.provider === "the local model"
       ? "The host controls staff access to its systems and logs."
       : "The provider and site host set their own rules for staff access and retention.";
+  if (currentTier === "chat" && !publisher) {
+    audience.textContent = "You decide whether to paste your draft and reporting into another service. Its chat history and privacy settings apply there.";
+    $("review-policies").textContent = "Importing a reply into this editor processes it in this tab.";
+    return;
+  }
+  if(sponsor?.installation === "personal-chatgpt" && !ownKey) {
+    audience.textContent = "Your local editor sends the review to OpenAI using your authorized ChatGPT plan.";
+    $("review-policies").textContent = "OpenAI’s plan usage and data policies apply.";
+    return;
+  }
   if (ownKey && !publisher) {
     audience.textContent = "The review opens in this tab. Other visitors can’t open it here. The app keeps no server copy of your draft, reporting or review.";
     return;
@@ -358,14 +385,24 @@ function updateReviewRoute() {
       : "This edition requires the installation reviewer. Choose Use installation reviewer in the publisher preview.";
     return;
   }
-  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
+  if(currentTier === "chat") {
+    el.route.textContent="Prepare a request to copy into your own chat. You choose what to send.";
+    return;
+  }
+  if(currentTier === "hosted" && sponsor?.installation === "personal-chatgpt") {
+    const selected=$("chatgpt-model").selectedOptions[0]?.textContent;
+    el.route.textContent="A review sends your draft and reporting to OpenAI"+(selected ? " ("+selected+")" : "")+" using your ChatGPT plan.";
+    return;
+  }
+  const provider = browserProviders[el.provider.value];
   if (!provider) return;
   el.route.textContent = currentTier === "hosted"
-    ? (sponsor ? "This site sends your draft, your question, any audience note and attached reporting to " + sponsor.provider + ". No personal API key required." : "This site hasn’t yet confirmed which reviewer will receive your draft and attached reporting.")
-    : `Your browser sends your draft, your question, any audience note and attached reporting directly to ${provider.name} with your own key. You can switch to a free review in Review options.`;
+    ? (sponsor ? "This site sends your draft, your question, any audience note and attached reporting to " + sponsor.provider + (sponsor.reviewer?.model ? " (" + sponsor.reviewer.model + ")" : "") + ". No personal API key required." : "This site hasn’t yet confirmed which reviewer will receive your draft and attached reporting.")
+    : `Your browser sends your draft, your question, any audience note and attached reporting directly to ${provider.name} with your own key. Your selected model is ${el.model.value || provider.defaultModel}.`;
 }
 
 function updateSourceControls(hasPublisher) {
+  document.querySelector('input[name="tier"][value="chat"]').disabled = hasPublisher;
   document.querySelector('input[name="tier"][value="byok"]').disabled = hasPublisher;
   el.byokOnlyEls.forEach(node => {
     node.style.display = !hasPublisher && currentTier === "byok" ? "" : "none";
@@ -379,7 +416,7 @@ function updateSourceControls(hasPublisher) {
 }
 
 function populateModelOptions() {
-  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
+  const provider = browserProviders[el.provider.value];
   if (!provider) return;
   updateReviewRoute();
   el.model.innerHTML = "";
@@ -402,13 +439,16 @@ function populateModelOptions() {
     el.model.value = eligibleModels.find(m => m.id === provider.defaultModel)?.id || eligibleModels[0].id;
   }
 
-  if (el.modelHelp) el.modelHelp.textContent = "";
+  if (el.modelHelp) el.modelHelp.textContent = "For a revised draft, use the same model to see how the writing changed. For a difficult passage, another model can offer an independent reading.";
+  updateReviewRoute();
 }
 
 function setupModelSelect() {
+  $("chatgpt-model").addEventListener("change",()=>{abandonReview();updateReviewRoute();});
   el.model.addEventListener("change", () => {
     abandonReview();
     localStorage.setItem(STORAGE.model, el.model.value);
+    updateReviewRoute();
   });
 }
 
@@ -519,6 +559,7 @@ function abandonReview() {
   $("private-review").hidden = true;
   $("compare-reviewed").hidden = true;
   $("compare-reviewed").onclick = null;
+  $("reading-reviewer").hidden = true;
   $("reading-record").hidden = true;
   $("reading-record").open = false;
   $("record-miss").value = "";
@@ -611,6 +652,17 @@ async function runAnalysis(kind) {
   }
 
   const tier = currentTier;
+  const personal = tier === "hosted" && sponsor?.installation === "personal-chatgpt";
+  if(personal && (!sponsor.account?.sharing || !$("chatgpt-model").value)) {
+    if (sponsor.account?.sharing) {
+      $("chatgpt-reload-models").focus();
+      setStatus("Choose Refresh models to see which reviewers your ChatGPT account offers.");
+    } else {
+      $("chatgpt-browser-tab").focus();
+      setStatus("Choose Connect ChatGPT above your draft. OpenAI will ask whether this editor can use your plan.");
+    }
+    return;
+  }
   if (kind === "detailed" && tier !== "byok") {
     el.settings.open = true;
     setStatus("Choose your own provider key for a detailed editorial report.", true);
@@ -619,7 +671,7 @@ async function runAnalysis(kind) {
   let reporting;
   try { reporting = reportingIntake.input(); }
   catch (error) { setStatus(error.message,true); return; }
-  const provider = window.SLOPCHECK_PROVIDERS[el.provider.value];
+  const provider = browserProviders[el.provider.value];
   const model = el.model.value;
   const apiKey = tier === "byok" ? el.apiKey.value.trim() : "";
   const mode = document.querySelector('input[name="mode"]:checked').value;
@@ -648,7 +700,7 @@ async function runAnalysis(kind) {
   const run = new AbortController();
   activeRun = run;
   el.analyzeButton.disabled = el.detailedButton.disabled = true;
-  let deadline = setTimeout(() => run.abort(), 90000);
+  let deadline = tier === "chat" ? null : setTimeout(() => run.abort(), 90000);
   let sentSponsoredReview = false;
   const analyze = async request => {
     run.signal.throwIfAborted();
@@ -665,6 +717,7 @@ async function runAnalysis(kind) {
     let reviewer = tier === "byok" ? {provider:el.provider.value,model,settings:{}} : null;
     let privateCopy = null;
     const review = await readArticle(input, async request => {
+      if (!publisher && tier === "chat") return chat.manual(input,request,run.signal);
       if (!publisher && tier === "byok") return analyze(request);
       const config = await refreshSponsor();
       run.signal.throwIfAborted();
@@ -697,6 +750,7 @@ async function runAnalysis(kind) {
       }
       sentSponsoredReview = true;
       const headers = {"Content-Type":"application/json","X-Turnstile-Token":token};
+      if (personal) headers["X-Story-Review-Model"]=$("chatgpt-model").value;
       if (publisher) headers["X-SlopCheck-Article-Source"] = publisher.receipt;
       const response = await fetch(reviewUrl,{method:"POST",signal:run.signal,headers,body:JSON.stringify(input)});
       if (!response.ok) {
@@ -704,6 +758,7 @@ async function runAnalysis(kind) {
         failure.status = response.status;
         const details = await response.json().catch(() => null);
         failure.code = details?.code;
+        if(personal && details?.code === "personal_account") failure.message=details.error;
         failure.fundingPausedUntil = details?.fundingPausedUntil;
         throw failure;
       }
@@ -718,6 +773,11 @@ async function runAnalysis(kind) {
     });
     if (activeRun !== run) return;
     el.resultSection.hidden = false;
+    const byline=$("reading-reviewer");
+    byline.textContent = tier==="chat" ? "Review brought back from your chat. The model used is unverified." :
+      reviewer?.model ? "Reviewed with " + reviewer.model + ". " : "The review service did not identify its model. ";
+    const modelGuide=document.createElement("a");modelGuide.href="faq.html#review-model";modelGuide.textContent="How model choice affects your review";
+    byline.append(" ",modelGuide);byline.hidden=false;
     if (kind === "detailed") {
       const rubric = await sharedEditorialRubric();
       if (activeRun !== run) return;
@@ -828,6 +888,7 @@ async function runAnalysis(kind) {
       if (error.code === "browser_check") notice = "The browser check stopped before your draft was sent. Try again once the check can load.";
       if (tier === "hosted" && error.status === 403) notice = "The service couldn’t verify the browser check. Try again to start a fresh check.";
       if (tier === "hosted" && error.status === 413) notice = "This draft is longer than the free service can review. Choose a shorter excerpt.";
+      if (personal && error.code==="personal_account") notice=error.message;
       if (error instanceof UnreadableReview) notice = "The reader couldn’t match its notes to your words. You can request a new reading.";
       if (run.signal.aborted || error.status === 504) notice = "The reading timed out. You can try again.";
       setStatus("");

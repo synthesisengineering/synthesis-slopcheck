@@ -10,6 +10,81 @@ import { chromium, devices, webkit } from "playwright-core";
 import { axes } from "../../article-review.mjs";
 import { libraryStory, libraryTrial } from "../../library-reading.mjs";
 
+test("a normal browser tab starts personal sign-in in place and leaves the original story open", async t => {
+  const {browser, url} = await openSite(t);
+  const context = await browser.newContext();
+  const draft = await context.newPage();
+  let signInRequests = 0, reviewSubmissions = 0, connected = false;
+  await context.route("**/api/review", route => {
+    if (route.request().method() === "POST") reviewSubmissions++;
+    return route.fulfill({json:{installation:"personal-chatgpt", provider:"OpenAI", maxCharacters:48000,
+      account:{models:connected ? [{id:"fixture-model",label:"Fixture model"}] : [],
+        registrations:[], sharing:connected, connected, label:"Fixture reader"}}});
+  });
+  await context.route("**/api/account/connect", route => {
+    assert.equal(route.request().method(), "POST");
+    signInRequests++;
+    return route.fulfill({json:{url:"https://auth.openai.com/api/accounts/authorize?fixture=1",pendingUntil:Date.now()+120000}});
+  });
+  await context.route("https://auth.openai.com/**", route => route.fulfill({contentType:"text/html",body:"<h1>Provider account choice</h1>"}));
+  await draft.goto(url);
+  await draft.locator("#content").fill(libraryStory.input.draft);
+  await draft.locator("#source-text").fill(libraryStory.input.source.text);
+  const link = draft.getByRole("link",{name:"Connect ChatGPT",exact:true});
+  await link.waitFor({timeout:3000});
+  assert.equal(await draft.getByRole("button",{name:"Continue with ChatGPT"}).count(),0);
+  const [signin] = await Promise.all([context.waitForEvent("page"),link.click()]);
+  const start = signin.getByRole("button",{name:"Continue with ChatGPT",exact:true});
+  await start.waitFor();
+  assert.equal(await signin.getByRole("textbox",{name:"Your draft",exact:true}).count(),0);
+  assert.equal(signInRequests,0);
+  await start.click();
+  await signin.getByRole("heading",{name:"Provider account choice"}).waitFor();
+  assert.equal(context.pages().length,2);
+  assert.equal(signInRequests,1);
+  assert.equal(reviewSubmissions,0);
+  connected = true;
+  await draft.getByRole("button",{name:"Check connection"}).click();
+  await draft.getByText("Using the ChatGPT plan for Fixture reader.").waitFor();
+  assert.equal(await link.isVisible(),false);
+  assert.equal(await draft.getByLabel("Review model").inputValue(),"fixture-model");
+  assert.equal(await draft.locator("#content").inputValue(),libraryStory.input.draft);
+  assert.equal(await draft.locator("#source-text").inputValue(),libraryStory.input.source.text);
+});
+
+test("a reporter can take the library story to a personal chat and return five ratings without a sponsored call", async t => {
+  const {browser,url}=await openSite(t);
+  const page=await browser.newPage();
+  let reviews=0;
+  await page.route("**/api/review", route=>{
+    if(route.request().method()==="POST") reviews++;
+    return route.fulfill({json:{installation:"public",provider:"OpenAI",reviewer:{provider:"openai",model:"fixture-public"},
+      maxCharacters:48000,allowance:{limit:10,remaining:6}}});
+  });
+  await page.goto(url);
+  await page.locator("#review-route").getByText(/fixture-public/).waitFor();
+  await page.locator("#content").fill(libraryStory.input.draft);
+  await page.getByLabel("Name of the record",{exact:true}).fill(libraryStory.input.source.name);
+  await page.getByLabel("Passage from the record",{exact:true}).fill(libraryStory.input.source.text);
+  await page.locator("#review-settings summary").first().click();
+  await page.getByLabel("Use my own ChatGPT, Claude or Gemini chat").check();
+  await page.locator("#chat-app").selectOption("claude");
+  await page.locator("#analyze-button").click();
+  await page.locator("#copy-chat-prompt").waitFor();
+  assert.equal(await page.locator("#open-chat").getAttribute("href"),"https://claude.ai/new");
+  const packet=await page.locator("#chat-prompt").inputValue();
+  assert.match(packet,/brass key/);assert.match(packet,/Branch desk log and board trial notice/);
+  const id=/reviewId exactly: ([0-9a-f]{64})/.exec(packet)[1];
+  await page.locator("#chat-return").fill(JSON.stringify({reviewId:"older",review:libraryStory.reply}));
+  await page.locator("#import-chat").click();await page.locator("#chat-status").getByText(/different draft/).waitFor();
+  await page.locator("#chat-return").fill(JSON.stringify({reviewId:id,review:libraryStory.reply}));
+  await page.locator("#import-chat").click();
+  await page.locator("#result .component-scores").waitFor();
+  assert.equal(await page.locator("#result .component-scores button").count(),5);
+  assert.match(await page.locator("#reading-reviewer").innerText(),/model used is unverified/);
+  assert.equal(reviews,0);
+});
+
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
 test("a detailed reading uses one pinned editorial review and the reporter's own record", async t => {
@@ -73,8 +148,8 @@ test("a first read shows change, keep and open reporting before a reporter choos
     }
     assert.ok(await desk.locator(".draft-edits").getByText("A reader who returned after dinner counted twice.",{exact:true}).isVisible());
     assert.ok(await page.locator(".review-profile").evaluate(node => node.open));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-      await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"library-"+viewport.width+".png"),animations:"disabled"});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+      await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"library-"+viewport.width+".png"),animations:"disabled"});
     }
     for (const row of libraryTrial.reply.profile) {
       const score = desk.locator(".component-scores button[data-axis='"+row.id+"']");
@@ -202,7 +277,7 @@ test("a reporter can share one finding and their own comment without sending the
   await first.getByRole("button",{name:"Copy note",exact:true}).click();
   await first.getByText("Note copied.",{exact:true}).waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()),edited+"\n\n"+comment);
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await first.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"single-finding.png")});
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await first.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"single-finding.png")});
 
   await desk.locator(".component-scores button[data-axis=clarity]").click();
   const evidence = page.getByRole("region",{name:"Passage behind the rating"});
@@ -240,14 +315,14 @@ test("a reporter can share one finding and their own comment without sending the
 
 async function openSite(t, env={}, engine=chromium) {
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../hosting/server.mjs", import.meta.url))], {
-    env: { PORT: "0", SLOPCHECK_LOCAL_MODEL: "fixture", ...env },
+    env: { PORT: "0", STORY_REVIEW_LOCAL_MODEL: "fixture", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => server.kill());
   const output = createInterface({ input: server.stdout });
   const { value: ready } = await output[Symbol.asyncIterator]().next();
   output.close();
-  const port = /^SlopCheck is listening on port (\d+)$/.exec(ready)?.[1];
+  const port = /^Synthesis Story Review is listening on port (\d+)$/.exec(ready)?.[1];
   assert.ok(port, "the application server started");
   const browser = await engine.launch();
   t.after(() => browser.close());
@@ -255,7 +330,7 @@ async function openSite(t, env={}, engine=chromium) {
 }
 
 test("the first editor screen explains who receives the text and who sees the review", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1280,height:900}});
   const requests = [];
@@ -276,9 +351,9 @@ test("the first editor screen explains who receives the text and who sees the re
   assert.doesNotMatch(visible,/save a private review|share a finding|signed-in account/i);
   assert.equal(await notice.evaluate(n=>!!n.closest("details:not([open])")),false);
   assert.ok((await page.locator("#analyze-button").getAttribute("aria-describedby")).split(/\s+/).includes("provider-disclosure"));
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     await notice.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,phone ? "phone.png" : "desktop.png")});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,phone ? "phone.png" : "desktop.png")});
   }
   await page.locator("#review-settings > summary").click();
   await page.getByLabel("Use my own provider key").check();
@@ -328,7 +403,7 @@ test("the submission notice describes only the private history available for thi
 });
 
 test("a reporter can see the real submit and worked example on the first editor screen", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
   t.after(() => page.close());
@@ -354,7 +429,7 @@ test("a reporter can see the real submit and worked example on the first editor 
 });
 
 test("a reporter asks about the lead from the first editor screen and can inspect both quotations", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
   const {draft,source} = libraryTrial.input;
@@ -413,7 +488,7 @@ test("a reporter asks about the lead from the first editor screen and can inspec
 });
 
 test("a reporter can file the full library story after two edits, a Keep and an independent Undo", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser, url} = await openSite(t, {}, phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
   t.after(() => page.close());
@@ -486,12 +561,12 @@ test("a reporter can file the full library story after two edits, a Keep and an 
   assert.equal(await page.getByLabel("Name of the record",{exact:true}).inputValue(),sources[0].name);
   assert.equal(await page.getByLabel("Name of record 2",{exact:true}).inputValue(),sources[1].name);
 
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     const device = phone ? "phone" : "desktop";
     await ledger.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"decisions-"+device+".png")});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"decisions-"+device+".png")});
     await change.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"passages-"+device+".png")});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"passages-"+device+".png")});
   }
   // The manual copy path is deterministic in both engines and exposes the exact outgoing text.
   await page.evaluate(() => Object.defineProperty(navigator,"clipboard",{configurable:true,value:undefined}));
@@ -517,7 +592,7 @@ test("a reporter can file the full library story after two edits, a Keep and an 
 });
 
 test("a phone tap shows both surrounding sentences without scrolling", async t => {
-  const engine = process.env.SLOPCHECK_TEST_BROWSER === "webkit" ? webkit : chromium;
+  const engine = process.env.STORY_REVIEW_TEST_BROWSER === "webkit" ? webkit : chromium;
   const {browser, url} = await openSite(t, {}, engine);
   const page = await browser.newPage(devices["iPhone 13"]);
   await page.goto(url + "/article-example.html");
@@ -713,7 +788,7 @@ test("a newsroom can identify its uncapped host and upstream project on a direct
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jrgoAAAAASUVORK5CYII=","base64");
   await writeFile(join(dir,"desk.png"),png);
   await writeFile(config,JSON.stringify({displayName:"Harbor Copy Desk",organization:"Harbor & Field",logo:"desk.png"}));
-  const {browser,url} = await openSite(t,{SLOPCHECK_INSTALLATION_CONFIG:config});
+  const {browser,url} = await openSite(t,{STORY_REVIEW_INSTALLATION_CONFIG:config});
   const page = await browser.newPage({viewport:{width:375,height:800}});
   await page.goto(url + "/faq.html#quality");
   const banner = page.getByRole("banner");
@@ -860,6 +935,7 @@ test("the direct quality question defines the rubric and leads to the illustrate
   assert.match(opening.split(/[.!?]/, 1)[0], /quality.*readers/i);
   const explanation = await answer.innerText();
   for (const { label } of axes) assert.ok(explanation.toLowerCase().includes(label.toLowerCase()), label);
+  assert.match(explanation, /how long they stayed.*audience data/i);
   assert.match(explanation, /passage/i);
   assert.match(explanation, /fact check/i);
   assert.match(explanation, /center.*farther|farther.*center/is);
@@ -875,6 +951,7 @@ test("the direct quality question defines the rubric and leads to the illustrate
     assert.equal(await dimension.getByRole("heading").innerText(), label);
     assert.match(await dimension.locator(".axis-question").innerText(), /\?$/);
   }
+  assert.match(await page.locator("article#engagement").innerText(), /page views.*audience analytics/i);
 });
 
 test("a reader can follow a direct textGrain link and understand what Synthesis Story Review checks", async t => {
@@ -951,10 +1028,11 @@ test("the editor's full-article example opens a usable offline reading without r
   const point = chart.locator('.radar-dot[data-axis="reader-value"]');
   await point.click();
   assert.match(await evidence.locator("h4").innerText(), /Reader value/);
-  const engagement = page.getByRole("button", {name:"Engagement Standout (94/100)"});
+  const engagement = page.getByRole("button", {name:"Engaging writing Standout (94/100)"});
   await engagement.focus();
   await page.keyboard.press("Enter");
   assert.equal(await engagement.getAttribute("aria-pressed"), "true");
+  assert.match(await evidence.innerText(), /page views and time spent come from audience analytics/i);
   assert.match(await evidence.locator(".quality-action").innerText(), /key/);
   await evidence.getByRole("button",{name:"Edit in draft"}).click();
   assert.match(await selection(), /brass key/);
@@ -1021,7 +1099,7 @@ test("a writer can keep a chart passage or edit its exact words without confirmi
   const before = await factStatus.innerText();
   assert.equal(await evidence.getByRole("button",{name:"Keep",exact:true}).count(),1);
   await evidence.getByRole("button",{name:"Keep",exact:true}).click();
-  await page.getByRole("button",{name:"Engagement Standout (94/100)"}).click();
+  await page.getByRole("button",{name:"Engaging writing Standout (94/100)"}).click();
   await page.getByRole("button",{name:"Clarity Developing (48/100)"}).click();
   assert.equal(await evidence.getByRole("button",{name:"Keep",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await factStatus.innerText(),before);
@@ -1116,7 +1194,8 @@ test("fresh reviews explain word ratings and missing points beside the story sco
 
 test("a word-rated review opens the editorial passages and keeps its five-axis chart readable on narrow screens", async t => {
   const {browser, url} = await openSite(t);
-  for (const viewport of [{width:621,height:854}, {width:390,height:844}, {width:1280,height:720}, {width:320,height:740}, {width:320,height:568}]) {
+  for (const viewport of [{width:320,height:568}, {width:320,height:740}, {width:360,height:800}, {width:390,height:844},
+    {width:621,height:854}, {width:768,height:1024}, {width:1280,height:720}, {width:1440,height:900}]) {
     const page = await browser.newPage({viewport});
     await page.route("**/api/review", async route => {
       if (route.request().method() !== "POST") return route.continue();
@@ -1143,6 +1222,14 @@ test("a word-rated review opens the editorial passages and keeps its five-axis c
       assert.ok(bounds && Math.round(bounds.y) >= 0 && Math.round(bounds.y + bounds.height) <= viewport.height,
         `The initial ${viewport.width}×${viewport.height} view must show ${await element.getAttribute("role") || await element.innerText()} (${JSON.stringify(bounds)}).`);
     }
+    for (const row of libraryStory.reply.profile) {
+      await page.locator(`.quality-row[data-axis="${row.id}"]`).click();
+      assert.equal(await quote.innerText(), row.quote);
+    }
+    assert.equal(await chart.getByText("Engaging writing", {exact:true}).evaluate(label => {
+      const bounds = label.getBBox();
+      return bounds.x >= 0 && bounds.x + bounds.width <= label.ownerSVGElement.viewBox.baseVal.width;
+    }), true, "The whole engagement label fits the radar");
     await page.close();
   }
 });
@@ -1259,7 +1346,7 @@ test("the introduction, walkthrough, rubric and FAQ are readable without scripts
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), file);
   }
   await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"Quality profile"}).click();
-  for (const label of ["Reader value","Contribution","Specificity","Clarity","Engagement"]) {
+  for (const label of ["Reader value","Contribution","Specificity","Clarity","Engaging writing"]) {
     assert.ok(await page.getByRole("heading", {name:label, exact:true}).isVisible(), label);
   }
   await page.getByRole("navigation", {name:"Synthesis Story Review"}).getByRole("link", {name:"Tutorial"}).click();
@@ -1382,7 +1469,7 @@ test("library article shows distinct ratings and a single decision for the openi
   const evidence = page.getByRole("region",{name:"Passage behind the rating"});
   await evidence.waitFor();
   const clarity = page.getByRole("button",{name:"Clarity Developing (48/100)"});
-  const strength = page.getByRole("button",{name:"Engagement Standout (94/100)"});
+  const strength = page.getByRole("button",{name:"Engaging writing Standout (94/100)"});
   assert.equal(await clarity.getAttribute("data-band"),"developing");
   assert.equal(await strength.getAttribute("data-band"),"strong");
   const color = row => row.locator(".quality-word").evaluate(el=>getComputedStyle(el).color);
@@ -1504,6 +1591,104 @@ test("a stopped link preview keeps the address and offers the next editorial ste
   assert.deepEqual(submissions, []);
 });
 
+test("a reporter can use a source from a formatted paste after a publisher declines an article", async t => {
+  const [matchedFacts] = JSON.parse(await readFile(new URL("../footbridge-facts.json",import.meta.url),"utf8"));
+  const {browser,url} = await openSite(t);
+  const context = await browser.newContext({permissions:["clipboard-read","clipboard-write"],viewport:{width:390,height:844}});
+  const page = await context.newPage();
+  const articleUrl = "https://news.example.org/footbridge";
+  const sourceUrl = "https://records.example.org/works-notice-14";
+  const imports = [], submissions = [];
+  await page.route("**/api/import", route => {
+    const requested = route.request().postDataJSON().url;
+    imports.push(requested);
+    if (requested === articleUrl) return route.fulfill({status:403,json:{code:"refused"}});
+    assert.equal(requested,sourceUrl);
+    return route.fulfill({json:{title:guide.input.source.name,text:guide.input.source.text,url:sourceUrl}});
+  });
+  await page.route("**/api/review", route => {
+    if (route.request().method() === "GET") return route.continue();
+    submissions.push(route.request().postDataJSON());
+    return route.fulfill({json:{text:JSON.stringify({...guide.reply,facts:matchedFacts})}});
+  });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  await draft.fill(articleUrl);
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  const recovery = page.getByRole("region",{name:"The publisher declined the request"});
+  await recovery.waitFor();
+  assert.equal(await recovery.getByRole("link",{name:"Open the publisher’s page"}).getAttribute("href",{timeout:2000}),articleUrl);
+  await recovery.getByRole("button",{name:"Paste article text"}).click();
+  const plain = guide.input.draft;
+  const html = '<p>' + plain.replace('signed route','<a href="' + sourceUrl + '">signed route</a>') + '</p>';
+  await page.evaluate(async ({plain,html}) => navigator.clipboard.write([new ClipboardItem({
+    'text/plain':new Blob([plain],{type:'text/plain'}),'text/html':new Blob([html],{type:'text/html'})
+  })]),{plain,html});
+  await draft.press('ControlOrMeta+v');
+  await page.waitForFunction(expected => document.getElementById('content').value===expected,plain,{timeout:3000});
+  const links = page.getByRole("region",{name:"Links in your draft"});
+  assert.equal(await links.getByRole("link",{name:/signed route/}).getAttribute("href",{timeout:2000}),sourceUrl);
+  assert.deepEqual(imports,[articleUrl]);
+  assert.deepEqual(submissions,[]);
+  await links.getByRole("button",{name:"Add as reporting"}).click();
+  await page.waitForFunction(text => document.getElementById('source-text').value===text,guide.input.source.text);
+  assert.deepEqual(imports,[articleUrl,sourceUrl]);
+  assert.deepEqual(submissions,[]);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByRole("heading",{name:"Your second read"}).waitFor();
+  assert.equal(submissions.length,1);
+  assert.equal(submissions[0].draft,plain);
+  assert.deepEqual(submissions[0].source,{...guide.input.source,url:sourceUrl});
+  await page.locator(".fact-panel > summary").click();
+  await page.locator(".fact-panel").getByRole("button",{name:/step-free|Dock Street/i}).first().click();
+  const evidence = page.locator(".writing-note:visible .note-passage");
+  assert.equal(await evidence.locator("mark").last().innerText(),"The signed route along Dock Street is step-free.");
+  assert.equal(await evidence.getByRole("link",{name:/Open source/}).getAttribute("href",{timeout:3000}),sourceUrl);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  await context.close();
+});
+
+test("a linked record can be pasted after a public refusal while a managed edition keeps its access policy",async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const article = "https://news.example.org/mill-street";
+  const notice = "https://works.example.org/notice";
+  const edition = "https://edition.example.org/briefing";
+  const requests = [];
+  await page.route("**/api/import",route => {
+    const link = route.request().postDataJSON().url;
+    requests.push(link);
+    if (link === article) return route.fulfill({json:{url:article,title:"Mill Street",text:guide.input.draft,
+      links:[{label:"signed route",url:notice},{label:"Dock Street",url:edition}]}});
+    return route.fulfill({status:403,json:{code:link===notice ? "subscriber_only" : "publisher_access"}});
+  });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  await draft.fill(article);
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  const links = page.getByRole("region",{name:"Links in your draft"});
+  const managed = links.getByRole("listitem").filter({hasText:"Dock Street"});
+  await managed.getByRole("button",{name:"Add as reporting"}).click();
+  await managed.getByText(/installation manages access/).waitFor();
+  assert.equal(await managed.getByRole("button",{name:"Paste a source passage"}).count(),0);
+  const published = links.getByRole("listitem").filter({hasText:"signed route"});
+  await published.getByRole("button",{name:"Add as reporting"}).click();
+  await published.getByRole("button",{name:"Paste a source passage"}).click();
+  const passage = page.getByLabel("Passage from the record");
+  assert.equal(await passage.inputValue(),"");
+  assert.equal(await passage.evaluate(node=>node===document.activeElement),true);
+  await passage.fill(guide.input.source.text);
+  await published.getByRole("button",{name:"Show reporting passage"}).click();
+  assert.deepEqual(requests,[article,edition,notice]);
+  assert.equal(await page.locator("[data-record-origin] a").getAttribute("href"),notice);
+  await draft.fill("A different story.");
+  await links.waitFor({state:"hidden"});
+  assert.equal(await passage.inputValue(),guide.input.source.text);
+  await page.getByRole("button",{name:"Remove source link"}).click();
+  assert.equal(await page.locator("[data-record-origin] a").getAttribute("href"),null);
+  assert.equal(await passage.inputValue(),guide.input.source.text);
+});
+
 test("link recovery preserves the reporter's work and can review a selected passage on a phone", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage({viewport:{width:390,height:844}});
@@ -1535,8 +1720,8 @@ test("link recovery preserves the reporter's work and can review a selected pass
   assert.equal(await page.getByLabel("Passage from the record").inputValue(),guide.input.source.text);
   assert.equal(submissions.length,0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-phone.png"),animations:"disabled"});
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"link-recovery-phone.png"),animations:"disabled"});
   }
   await feedback.getByRole("button",{name:"Paste a passage",exact:true}).press("Enter");
   assert.deepEqual(await draft.evaluate(node => [document.activeElement === node,node.selectionStart,node.selectionEnd]),
@@ -1588,8 +1773,8 @@ test("link recovery explains the failure and retries into an explicitly incomple
     }
   }
   const last = page.getByRole("region",{name:failures.at(-1)[1]});
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-desktop.png"),animations:"disabled"});
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"link-recovery-desktop.png"),animations:"disabled"});
   }
   cause = null;
   await last.getByRole("button",{name:"Retry link",exact:true}).press("Enter");
@@ -1658,9 +1843,9 @@ test("a publisher edition keeps its source and sends an edited passage only to t
   assert.equal(imports.length,1);
   assert.equal(reviews.length,0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     await source.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"publisher-phone.png"),animations:"disabled"});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"publisher-phone.png"),animations:"disabled"});
   }
   await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
   await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
@@ -1694,9 +1879,9 @@ test("a refreshed publisher edition lets the reporter keep their draft before ch
   assert.match(await fresh.innerText(),/r2/);
   assert.match(await fresh.getByRole("textbox").inputValue(),/Crews have reopened/);
   assert.equal(await draft.inputValue(),myWords);
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     await fresh.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"publisher-desktop.png"),animations:"disabled"});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"publisher-desktop.png"),animations:"disabled"});
   }
   await fresh.getByRole("button",{name:"Keep my draft",exact:true}).press("Enter");
   assert.equal(await draft.inputValue(),myWords);
@@ -1921,7 +2106,7 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     await page.waitForFunction(()=>document.activeElement?.id==="review-heading" || document.querySelector(".editor-desk")?.getBoundingClientRect().top < innerHeight);
     const originalBox=await desk.locator(".review-change blockquote").boundingBox();
     assert.ok(originalBox.y>=-1 && originalBox.y+originalBox.height<=viewport.height,JSON.stringify({viewport,originalBox}));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"editor-"+viewport.width+".png")});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"editor-"+viewport.width+".png")});
     await first.getByRole("button",{name:"Keep",exact:true}).click();
     assert.equal(await field.inputValue(),draft);
     await first.getByRole("button",{name:"Use",exact:true}).click();
@@ -1945,8 +2130,8 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     assert.equal(await placement.locator("blockquote").textContent(),revisedParagraphs[2]);
     assert.equal(requests.length,1);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await placement.screenshot({
-      path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"move-preview-"+viewport.width+".png")
+    if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) await placement.screenshot({
+      path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"move-preview-"+viewport.width+".png")
     });
     await page.getByRole("button",{name:"Undo this change"}).click();
     assert.equal(await field.inputValue(),draft);
@@ -1958,13 +2143,13 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     await desk.getByText("Previous draft 78.8/100").waitFor();
     assert.match(await desk.innerText(),/82\/100/);
     assert.match(await desk.locator(".component-scores").innerText(),/Clarity 68\/100\s*was 48/);
-    assert.match(await desk.locator(".component-scores").innerText(),/Engagement 90\/100\s*was 94/);
+    assert.match(await desk.locator(".component-scores").innerText(),/Engaging writing 90\/100\s*was 94/);
     const comparison=desk.getByRole("region",{name:"Your revision comparison"});
     assert.deepEqual(await comparison.locator(".revision-pair blockquote").allTextContents(),[
       libraryTrial.reply.plan[0].quote,"The gate counted entries, including repeat visits."]);
-    assert.match(await comparison.innerText(),/Clarity rose\. Engagement fell/);
+    assert.match(await comparison.innerText(),/Clarity rose\. Engaging writing fell/);
     assert.equal(await desk.locator(".component-scores").getByText("unchanged",{exact:true}).count(),3);
-    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await comparison.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-tradeoffs-"+viewport.width+".png")});
+    if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) await comparison.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-tradeoffs-"+viewport.width+".png")});
     assert.equal(requests.length,2);
     await page.close();
   }
@@ -2014,10 +2199,10 @@ test("the full library revision shows the actual repair with flat scores and req
     await change.getByRole("button",{name:"Keep this wording"}).click();
     assert.equal(await field.inputValue(),revised);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-      await change.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-passage-"+viewport.width+".png")});
+    if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+      await change.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-passage-"+viewport.width+".png")});
       await page.locator(".draft-score-summary").evaluate(node=>node.scrollIntoView({block:"start"}));
-      await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-screen-"+viewport.width+".png")});
+      await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-screen-"+viewport.width+".png")});
     }
     await change.getByRole("button",{name:"Restore earlier wording"}).click();
     assert.equal(await field.inputValue(),draft);assert.equal(await change.count(),0);assert.equal(requests.length,2);
@@ -2056,7 +2241,7 @@ test("revision retry preserves the text pair, while changed reporting withholds 
   assert.equal(await page.locator(".component-scores small").count(),0);
   assert.match(await change.innerText(),/no source match/);
   assert.doesNotMatch(await change.innerText(),/confirmed support|scores stayed the same/i);
-  if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await change.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-changed-source.png")});
+  if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) await change.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-changed-source.png")});
   const revised=await field.inputValue();
   await field.fill(revised+"\n\nA new closing sentence.");
   assert.equal(await change.count(),0);assert.ok((await field.inputValue()).endsWith("A new closing sentence."));
@@ -2128,7 +2313,7 @@ test("a reporter retries a paragraph move, compares the available dimensions and
   assert.match(await change.innerText(),/End of paragraph 2/);
   assert.match(await change.innerText(),/no source match for the moved passage/);
   assert.equal(await change.locator("blockquote").first().textContent(),draft.split(/\n\s*\n/u)[4]);
-  assert.equal(await page.locator(".component-scores li").filter({hasText:"Engagement"}).locator("small").textContent(),"no paired point score");
+  assert.equal(await page.locator(".component-scores li").filter({hasText:"Engaging writing"}).locator("small").textContent(),"no paired point score");
   assert.equal(await page.locator(".story-average").count(),0);
   await change.getByRole("button",{name:"Keep this order"}).click();
   assert.equal(await input.inputValue(),moved);
@@ -2145,7 +2330,7 @@ test("the optional drafting check runs inside its own page and leaves the writin
     language:"English",genre:"Report",linear:{center:Array(8).fill(0),weights:Array(8).fill(0),cuts:[-4,-3,-2,-1]},calibration:counts,test:counts};
   const path=join(dir,"reference.json");
   await writeFile(path,JSON.stringify(config));
-  const {browser,url}=await openSite(t,{SLOPCHECK_INVOLVEMENT_PROFILE:path});
+  const {browser,url}=await openSite(t,{STORY_REVIEW_INVOLVEMENT_PROFILE:path});
   const page=await browser.newPage();
   const article="The reporter waited at the door until it opened. ".repeat(21);
   let referenceRequests=0;
@@ -2210,7 +2395,7 @@ test("a reporter can volunteer an editorial correction without including private
 });
 test("self-hosted feedback uses the operator's destination and defaults to private handoff", async t => {
   for(const feedbackUrl of ["","https://feedback.example.org/editor"]) {
-    const {browser,url}=await openSite(t,{SLOPCHECK_FEEDBACK_URL:feedbackUrl});
+    const {browser,url}=await openSite(t,{STORY_REVIEW_FEEDBACK_URL:feedbackUrl});
     const page=await browser.newPage();
     await page.route("**/api/review",route=>route.request().method()==="POST" ?
       route.fulfill({json:{text:JSON.stringify(libraryTrial.reply)}}) : route.continue());
@@ -2258,7 +2443,7 @@ test("a reporter can read a source table in a sidebar and see what to do when it
       }
       assert.equal(reviews,0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"sidebar-"+placement+"-"+width+".png")});
+      if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"sidebar-"+placement+"-"+width+".png")});
     }
     await page.close();
   }
@@ -2292,7 +2477,7 @@ test("a reporter can read the middle departure under the right day when a timeta
         assert.match(text,/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
       }
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-      if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"timetable-"+index+"-"+width+".png")});
+      if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"timetable-"+index+"-"+width+".png")});
     }
     assert.equal(requests,2);
     await page.close();
@@ -2300,7 +2485,7 @@ test("a reporter can read the middle departure under the right day when a timeta
 });
 
 test("the reporter sees which words came through from an embedded post and can check the original", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const {postCredit,postFrame,postWording,quotedPost,socialPostPage} = await import("../interactive-feature.mjs");
   const {extractArticle} = await import("../../article-input/extract.mjs");
@@ -2329,7 +2514,7 @@ test("the reporter sees which words came through from an embedded post and can c
       assert.ok(!words.includes(postWording));
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await entry.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await entry.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,
       "post-"+(phone?"phone":"desktop")+"-"+index+".png")});
   }
   assert.equal(imports,examples.length);
@@ -2368,7 +2553,7 @@ test("a reader's ballot invitation stays visible from a link preview to the pass
     await page.getByLabel("Name of the record").fill(choiceNote.name);
     await page.getByLabel("Passage from the record").fill(choiceNote.text);
     assert.match(await panel.innerText(),/Reporter’s ballot observation/);
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await panel.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"poll-preview-"+width+".png")});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await panel.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"poll-preview-"+width+".png")});
     await page.getByRole("button",{name:"Review my draft",exact:true}).click();
     const passages = page.locator("#article-passages");
     await passages.locator(".writing-note").waitFor();
@@ -2378,7 +2563,7 @@ test("a reader's ballot invitation stays visible from a link preview to the pass
     assert.equal(reviews,1);
     assert.equal(await page.locator(".component-scores button").count(),5);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await passages.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"poll-finding-"+width+".png")});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await passages.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"poll-finding-"+width+".png")});
     await draft.fill(boardVote);
     await draft.press("Tab");
     assert.equal(await panel.innerText(),"");

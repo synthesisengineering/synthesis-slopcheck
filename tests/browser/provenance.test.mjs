@@ -4,7 +4,7 @@ import {libraryTrial} from "../../library-reading.mjs";
 import {localFixture,origin} from "./provenance-fixture.mjs";
 
 test("a reporter chooses separate evidence; empty, human and model declarations leave the actual editorial request and five ratings identical",async t=>{
-  const {visit,modelInputs,issuerInputs}=await localFixture(t,{SLOPCHECK_INVOLVEMENT_PROFILE:"/example/missing-private-reference.json"});
+  const {visit,modelInputs,issuerInputs}=await localFixture(t,{STORY_REVIEW_INVOLVEMENT_PROFILE:"/example/missing-private-reference.json"});
   const {page,requests}=await visit();
   const article=libraryTrial.input.draft;
   const ratings=[];
