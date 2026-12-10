@@ -1736,6 +1736,44 @@ test("link recovery preserves the reporter's work and can review a selected pass
   assert.equal(await page.locator(".quality-row").count(),5);
 });
 
+test("public preview explains subscription access before a refusal, after a lost connection and for an excerpt", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage();
+  const address = "https://gazette.example/late-library-hours";
+  const signIn = "Your subscription sign-in stays in your browser.";
+  let failure = "refused";
+  await page.route("**/api/review", route => route.fulfill({json:{installation:"public",provider:"Test reviewer",
+    maxCharacters:48000,allowance:{limit:100,remaining:83}}}));
+  await page.route("**/api/import", route => failure
+    ? route.fulfill({status:failure === "temporary" ? 503 : 403,json:{code:failure}})
+    : route.fulfill({json:{url:address,text:guide.input.draft,excerpt:true,warning:"Only the opening was available."}}));
+  await page.goto(url);
+  await page.locator("#allowance-summary").getByText(/83 of 100/).waitFor();
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  await draft.fill(address);
+  const preview = page.getByRole("button",{name:"Preview article",exact:true});
+  assert.ok(await page.locator("#link-explanation").isVisible());
+  assert.ok((await page.locator("#link-explanation").innerText()).includes(signIn));
+  assert.ok((await preview.getAttribute("aria-describedby")).split(/\s+/).includes("link-explanation"));
+  for (const [cause,heading] of [["refused","The publisher declined the request"],["temporary","The page did not finish loading"]]) {
+    failure = cause;
+    await preview.click();
+    const panel = page.getByRole("region",{name:heading});
+    await panel.waitFor();
+    assert.ok((await panel.innerText()).includes(signIn));
+    assert.equal(await panel.getByRole("button",{name:"Retry link"}).isVisible(),cause === "temporary");
+    assert.equal(await draft.inputValue(),address);
+  }
+  failure = null;
+  await page.getByRole("button",{name:"Retry link"}).click();
+  await page.getByRole("button",{name:"Review this excerpt"}).waitFor();
+  const excerpt = await page.locator("#import-guidance").innerText();
+  assert.match(excerpt,/Only the opening was available/);
+  assert.match(excerpt,/ending/);
+  assert.match(excerpt,/permission/);
+  assert.ok((await draft.inputValue()).includes(guide.input.draft));
+});
+
 test("link recovery explains the failure and retries into an explicitly incomplete preview", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage({viewport:{width:1280,height:800}});
