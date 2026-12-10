@@ -15,8 +15,8 @@ const require=createRequire(new URL("../../hosting/package.json",import.meta.url
 const {generateKeyPair,exportJWK,EncryptJWT,SignJWT}=await import(pathToFileURL(require.resolve("jose")));
 
 test("the private editor checks the permitted text, original file and signed revision with each destination disclosed",async t=>{
-  const dir=await mkdtemp(join(tmpdir(),"private-provenance-")),python=process.env.SLOPCHECK_TEST_C2PA_PYTHON;
-  const db=process.env.SLOPCHECK_TEST_DATABASE_URL;
+  const dir=await mkdtemp(join(tmpdir(),"private-provenance-")),python=process.env.STORY_REVIEW_TEST_C2PA_PYTHON;
+  const db=process.env.STORY_REVIEW_TEST_DATABASE_URL;
   assert.ok(python && db && new URL(db).pathname==="/slopcheck_test","Use the pinned verifier and the disposable database.");
   const exec=promisify(execFile);
   await exec(python,[fileURLToPath(new URL("../../hosting/tests/provenance-file-cases.py",import.meta.url)),dir]);
@@ -38,14 +38,14 @@ test("the private editor checks the permitted text, original file and signed rev
     "globalThis.fetch=(url,init)=>{const target=new URL(url instanceof Request?url.url:url);",
     "if(target.href==='https://api.mistral.ai/v1/watermarking/detect'){",
     "if(init.redirect!=='error'||init.headers.Authorization!=='Bearer fixture-only') throw new Error('Unexpected transport');",
-    "return real(process.env.SLOPCHECK_TEST_ISSUER_RECEIVER,{method:'POST',headers:{'Content-Type':'application/json'},body:init.body});}",
+    "return real(process.env.STORY_REVIEW_TEST_ISSUER_RECEIVER,{method:'POST',headers:{'Content-Type':'application/json'},body:init.body});}",
     "if(target.hostname!=='127.0.0.1') throw new Error('Test prohibits external calls');return real(url,init);};"
   ].join("\n"));
   const secret=randomBytes(32), client="example.apps.googleusercontent.com";
-  const fixture=await localFixture(t,{SLOPCHECK_AUTH_MODE:"google",SLOPCHECK_AUTH_CLIENT_ID:client,SLOPCHECK_AUTH_ORIGIN:origin,
-    SLOPCHECK_AUTH_ALLOWED_DOMAINS:"example.org",SLOPCHECK_AUTH_SESSION_SECRET:secret.toString("base64url"),
-    SLOPCHECK_PROVENANCE_CONFIG:file,SLOPCHECK_INVOLVEMENT_PROFILE:referenceFile,SLOPCHECK_MISTRAL_DETECTOR_KEY:"fixture-only",SLOPCHECK_PROVENANCE_DATABASE_URL:db,
-    SLOPCHECK_C2PA_PYTHON:python,SLOPCHECK_C2PA_ANCHORS:join(dir,"anchors.pem")},preload);
+  const fixture=await localFixture(t,{STORY_REVIEW_AUTH_MODE:"google",STORY_REVIEW_AUTH_CLIENT_ID:client,STORY_REVIEW_AUTH_ORIGIN:origin,
+    STORY_REVIEW_AUTH_ALLOWED_DOMAINS:"example.org",STORY_REVIEW_AUTH_SESSION_SECRET:secret.toString("base64url"),
+    STORY_REVIEW_PROVENANCE_CONFIG:file,STORY_REVIEW_INVOLVEMENT_PROFILE:referenceFile,STORY_REVIEW_MISTRAL_DETECTOR_KEY:"fixture-only",STORY_REVIEW_PROVENANCE_DATABASE_URL:db,
+    STORY_REVIEW_C2PA_PYTHON:python,STORY_REVIEW_C2PA_ANCHORS:join(dir,"anchors.pem")},preload);
   async function cookie(sub) {
     return "__Host-slopcheck-session="+await new EncryptJWT({sub,email:sub+"@example.org",hd:"example.org"})
       .setProtectedHeader({alg:"dir",enc:"A256GCM"}).setIssuer(origin).setAudience(client+"/session")
@@ -94,12 +94,12 @@ test("the private editor checks the permitted text, original file and signed rev
   assert.deepEqual(posted[2].body,await readFile(join(dir,"original.png")));
   assert.ok(posted.every(r=>!r.body.includes(Buffer.from(receipt))));
   assert.equal(fixture.modelInputs.length,0);
-  if(process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     const evidence=page.locator("#p-results");
-    await evidence.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"provenance-private.png")});
+    await evidence.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"provenance-private.png")});
     await page.setViewportSize({width:390,height:844});
     await page.getByRole("heading",{name:"Evidence for this version"}).scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"provenance-phone.png")});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"provenance-phone.png")});
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
   }
   await page.getByLabel("Exact words to check").fill(library+" Amendment.");

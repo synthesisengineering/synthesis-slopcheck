@@ -27,28 +27,28 @@ function list(value, pattern, name) {
 }
 
 function accessSettings(env) {
-  const mode = env.SLOPCHECK_AUTH_MODE ?? "off";
-  if (!["off","google","iap"].includes(mode)) throw new Error("Choose off, google or iap for SLOPCHECK_AUTH_MODE.");
+  const mode = env.STORY_REVIEW_AUTH_MODE ?? "off";
+  if (!["off","google","iap"].includes(mode)) throw new Error("Choose off, google or iap for STORY_REVIEW_AUTH_MODE.");
   if (mode === "off") {
-    if (Object.keys(env).some(key => (key.startsWith("SLOPCHECK_AUTH_") && key !== "SLOPCHECK_AUTH_MODE") || key === "SLOPCHECK_IAP_AUDIENCE")) throw new Error("Set SLOPCHECK_AUTH_MODE when configuring sign-in.");
+    if (Object.keys(env).some(key => (key.startsWith("STORY_REVIEW_AUTH_") && key !== "STORY_REVIEW_AUTH_MODE") || key === "STORY_REVIEW_IAP_AUDIENCE")) throw new Error("Set STORY_REVIEW_AUTH_MODE when configuring sign-in.");
     return {mode};
   }
-  const emails = list(env.SLOPCHECK_AUTH_ALLOWED_EMAILS, /^[^\s,@*]+@[a-z0-9.-]+\.[a-z0-9-]+$/i, "SLOPCHECK_AUTH_ALLOWED_EMAILS");
-  const domains = list(env.SLOPCHECK_AUTH_ALLOWED_DOMAINS, /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i, "SLOPCHECK_AUTH_ALLOWED_DOMAINS");
-  const policy = env.SLOPCHECK_AUTH_POLICY_URL ? httpsURL(env.SLOPCHECK_AUTH_POLICY_URL, "SLOPCHECK_AUTH_POLICY_URL") : null;
+  const emails = list(env.STORY_REVIEW_AUTH_ALLOWED_EMAILS, /^[^\s,@*]+@[a-z0-9.-]+\.[a-z0-9-]+$/i, "STORY_REVIEW_AUTH_ALLOWED_EMAILS");
+  const domains = list(env.STORY_REVIEW_AUTH_ALLOWED_DOMAINS, /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/i, "STORY_REVIEW_AUTH_ALLOWED_DOMAINS");
+  const policy = env.STORY_REVIEW_AUTH_POLICY_URL ? httpsURL(env.STORY_REVIEW_AUTH_POLICY_URL, "STORY_REVIEW_AUTH_POLICY_URL") : null;
   if (!emails.size && !domains.size && !policy) throw new Error("Configure allowed accounts, Workspace domains or an IAP access policy.");
   if (mode === "iap") {
-    if (!env.SLOPCHECK_IAP_AUDIENCE?.trim()) throw new Error("Set SLOPCHECK_IAP_AUDIENCE to the protected service's signed-header audience.");
-    return {mode,emails,domains,policy,audience:env.SLOPCHECK_IAP_AUDIENCE};
+    if (!env.STORY_REVIEW_IAP_AUDIENCE?.trim()) throw new Error("Set STORY_REVIEW_IAP_AUDIENCE to the protected service's signed-header audience.");
+    return {mode,emails,domains,policy,audience:env.STORY_REVIEW_IAP_AUDIENCE};
   }
   if (policy) throw new Error("A signed IAP policy lookup requires iap mode.");
-  const origin = httpsURL(env.SLOPCHECK_AUTH_ORIGIN, "SLOPCHECK_AUTH_ORIGIN");
-  if (origin.pathname !== "/" || origin.search) throw new Error("Set SLOPCHECK_AUTH_ORIGIN to the installation's HTTPS origin.");
-  const clientId = env.SLOPCHECK_AUTH_CLIENT_ID;
-  if (!/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(clientId ?? "")) throw new Error("Set SLOPCHECK_AUTH_CLIENT_ID to a Google web client ID.");
-  const secret = env.SLOPCHECK_AUTH_SESSION_SECRET ?? "";
+  const origin = httpsURL(env.STORY_REVIEW_AUTH_ORIGIN, "STORY_REVIEW_AUTH_ORIGIN");
+  if (origin.pathname !== "/" || origin.search) throw new Error("Set STORY_REVIEW_AUTH_ORIGIN to the installation's HTTPS origin.");
+  const clientId = env.STORY_REVIEW_AUTH_CLIENT_ID;
+  if (!/^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$/.test(clientId ?? "")) throw new Error("Set STORY_REVIEW_AUTH_CLIENT_ID to a Google web client ID.");
+  const secret = env.STORY_REVIEW_AUTH_SESSION_SECRET ?? "";
   const key = Buffer.from(secret, "base64url");
-  if (key.length !== 32 || key.toString("base64url") !== secret) throw new Error("Use a 32-byte base64url SLOPCHECK_AUTH_SESSION_SECRET.");
+  if (key.length !== 32 || key.toString("base64url") !== secret) throw new Error("Use a 32-byte base64url STORY_REVIEW_AUTH_SESSION_SECRET.");
   return {mode,emails,domains,origin:origin.origin,clientId,key};
 }
 

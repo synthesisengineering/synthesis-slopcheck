@@ -6,13 +6,13 @@ import { Pool } from "pg";
 import { privateAdmissions } from "../private-usage.mjs";
 
 test("two servers share a cap while a separate usage scope counts independently", async () => {
-  const url = process.env.SLOPCHECK_TEST_DATABASE_URL;
+  const url = process.env.STORY_REVIEW_TEST_DATABASE_URL;
   assert.ok(url && new URL(url).pathname === "/slopcheck_test", "Use the disposable slopcheck_test database.");
   const db = new Pool({connectionString:url});
   const suffix = randomUUID();
   const scope = "test-" + suffix, other = "staff-" + suffix;
-  const connect = (scope, limit) => privateAdmissions({SLOPCHECK_USAGE_DATABASE_URL:url,
-    SLOPCHECK_USAGE_SCOPE:scope, SLOPCHECK_DAILY_LIMIT:limit});
+  const connect = (scope, limit) => privateAdmissions({STORY_REVIEW_USAGE_DATABASE_URL:url,
+    STORY_REVIEW_USAGE_SCOPE:scope, STORY_REVIEW_DAILY_LIMIT:limit});
   const [first,second,staff] = await Promise.all([connect(scope,"3"),connect(scope,"3"),connect(other)]);
   try {
     await db.query(await readFile(new URL("../quota.sql", import.meta.url), "utf8"));

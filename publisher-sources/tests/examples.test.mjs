@@ -138,8 +138,8 @@ test("the host spends zero reviews on a preview-only essay and admits one when t
   const server = createAdapterServer({token:callerToken,resolve});
   const origin = await listenLoopback(server);
   t.after(() => stopServer(server));
-  const sources = articleSources(config,{env:{SLOPCHECK_SOURCE_CALLER_TOKEN:callerToken,
-    SLOPCHECK_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url")},
+  const sources = articleSources(config,{env:{STORY_REVIEW_SOURCE_CALLER_TOKEN:callerToken,
+    STORY_REVIEW_ARTICLE_SOURCE_RECEIPT_SECRET:randomBytes(32).toString("base64url")},
     fetcher:(url,options) => {
       assert.equal(url,config.adapters[0].endpoint);
       return fetch(origin+new URL(url).pathname,options);

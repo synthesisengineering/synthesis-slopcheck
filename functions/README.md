@@ -17,10 +17,10 @@ Follow the [hosting guide](../hosting/README.md#public-sponsored-site) to config
 
 ## Configure the optional integrations proxy
 
-Use a KV namespace bound as `SLOPCHECK_KV`. Set the model allowlist and limits in the operator’s Pages configuration. Put secret values in the Pages project’s secret store. With Wrangler, `wrangler pages secret put NAME --project-name PROJECT` prompts for a value. Use the deployment’s actual project name.
+Use a KV namespace bound as `STORY_REVIEW_KV`. Set the model allowlist and limits in the operator’s Pages configuration. Put secret values in the Pages project’s secret store. With Wrangler, `wrangler pages secret put NAME --project-name PROJECT` prompts for a value. Use the deployment’s actual project name.
 
 - Set `TURNSTILE_SECRET_KEY` for browser checks and `IP_HASH_SALT` for daily network counters.
-- Configure dedicated provider credentials for the models the installation offers. The names are `SLOPCHECK_ANTHROPIC_KEY`, `SLOPCHECK_OPENAI_KEY` and `SLOPCHECK_GOOGLE_KEY`. The sponsored article endpoint uses its own `SLOPCHECK_REVIEW_KEY`.
+- Configure dedicated provider credentials for the models the installation offers. The names are `STORY_REVIEW_ANTHROPIC_KEY`, `STORY_REVIEW_OPENAI_KEY` and `STORY_REVIEW_GOOGLE_KEY`. The sponsored article endpoint uses its own `STORY_REVIEW_REVIEW_KEY`.
 - A trusted application that runs on your servers can use the installation’s `INTERNAL_PROXY_KEY`. Keep this secret in server-side configuration at both ends of that connection.
 - `ALLOWED_MODELS` lists permitted model IDs. `MAX_USER_CONTENT_CHARS` limits an integration’s supplied text. `PER_IP_DAILY_LIMIT` counts successful provider requests per network per UTC day. One detailed analysis may make more than one request.
 - `GLOBAL_DAILY_BUDGET_USD` is an estimate used to stop later requests. Compare actual usage with provider billing and configure the provider controls available to your account. [How the proxy accounts for use](../workers/hosted-tier-spec.md)

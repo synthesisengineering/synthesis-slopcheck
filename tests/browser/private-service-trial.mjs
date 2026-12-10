@@ -52,7 +52,7 @@ export async function runSavedBrowserTrial({t,serverUrl,origin,author,colleague,
   await privacy.getByRole("radio",{name:"Choose quoted excerpts"}).check();
   const chosen = "Money for a second staff member on those six evenings is approved.";
   await privacy.getByRole("checkbox",{name:new RegExp(chosen)}).check();
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await writer.page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"source-selection.png"),fullPage:true,animations:"disabled"});
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await writer.page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"source-selection.png"),fullPage:true,animations:"disabled"});
   await writer.page.getByRole("button",{name:"Save this reviewed revision"}).click();
   await writer.page.getByRole("link",{name:"Open saved review"}).click();
   await writer.page.getByRole("region",{name:"Saved findings"}).waitFor();
@@ -75,7 +75,7 @@ export async function runSavedBrowserTrial({t,serverUrl,origin,author,colleague,
   assert.ok(quotation.length>0 && input.draft.includes(quotation));
   assert.ok(!(await reader.page.locator("main").innerText()).includes(input.source.text));
   assert.equal(await reader.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  const screenshots = process.env.SLOPCHECK_TEST_SCREENSHOTS;
+  const screenshots = process.env.STORY_REVIEW_TEST_SCREENSHOTS;
   if (screenshots) {
     await writer.page.screenshot({path:join(screenshots,"private-saved-owner.png"),fullPage:true,animations:"disabled"});
     await reader.page.screenshot({path:join(screenshots,"private-shared-finding.png"),fullPage:true,animations:"disabled"});
@@ -97,7 +97,7 @@ export async function runStandaloneBrowserTrial({t,serverUrl,origin,author,colle
   const writer=await visit(author,{width:1280,height:800});
   const visitor=await visit(colleague,{width:390,height:844});
   const phone=await visit(author,{width:390,height:844});
-  const screenshots=process.env.SLOPCHECK_TEST_SCREENSHOTS;
+  const screenshots=process.env.STORY_REVIEW_TEST_SCREENSHOTS;
   await writer.page.goto(start);
   await writer.page.getByText(/save a private review before you have a newsroom story link/i).waitFor();
   await writer.page.getByRole("textbox",{name:"Your draft",exact:true}).fill(input.draft);

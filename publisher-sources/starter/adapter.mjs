@@ -1,3 +1,4 @@
+import { installationSettings } from "../../hosting/installation-settings.mjs";
 import { isEntryPoint, readBytes, serviceToken, startExample } from "../runtime.mjs";
 
 const publication = "https://news.example.org";
@@ -49,7 +50,7 @@ export function createStarterResolver({origin,token,fetchSource=fetch}) {
 }
 
 if (isEntryPoint(import.meta.url)) {
-  if (process.env.SLOPCHECK_SOURCE_CALLER_TOKEN === process.env.PUBLISHER_SOURCE_TOKEN) {
+  if (installationSettings(process.env).STORY_REVIEW_SOURCE_CALLER_TOKEN === process.env.PUBLISHER_SOURCE_TOKEN) {
     throw new Error("Use separate credentials for the caller and the publisher source.");
   }
   startExample(createStarterResolver({origin:process.env.PUBLISHER_SOURCE_ORIGIN,token:process.env.PUBLISHER_SOURCE_TOKEN}));

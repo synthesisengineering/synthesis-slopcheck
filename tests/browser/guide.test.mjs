@@ -73,8 +73,8 @@ test("a first read shows change, keep and open reporting before a reporter choos
     }
     assert.ok(await desk.locator(".draft-edits").getByText("A reader who returned after dinner counted twice.",{exact:true}).isVisible());
     assert.ok(await page.locator(".review-profile").evaluate(node => node.open));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-      await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"library-"+viewport.width+".png"),animations:"disabled"});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+      await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"library-"+viewport.width+".png"),animations:"disabled"});
     }
     for (const row of libraryTrial.reply.profile) {
       const score = desk.locator(".component-scores button[data-axis='"+row.id+"']");
@@ -202,7 +202,7 @@ test("a reporter can share one finding and their own comment without sending the
   await first.getByRole("button",{name:"Copy note",exact:true}).click();
   await first.getByText("Note copied.",{exact:true}).waitFor();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()),edited+"\n\n"+comment);
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await first.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"single-finding.png")});
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await first.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"single-finding.png")});
 
   await desk.locator(".component-scores button[data-axis=clarity]").click();
   const evidence = page.getByRole("region",{name:"Passage behind the rating"});
@@ -240,14 +240,14 @@ test("a reporter can share one finding and their own comment without sending the
 
 async function openSite(t, env={}, engine=chromium) {
   const server = spawn(process.execPath, [fileURLToPath(new URL("../../hosting/server.mjs", import.meta.url))], {
-    env: { PORT: "0", SLOPCHECK_LOCAL_MODEL: "fixture", ...env },
+    env: { PORT: "0", STORY_REVIEW_LOCAL_MODEL: "fixture", ...env },
     stdio: ["ignore", "pipe", "inherit"],
   });
   t.after(() => server.kill());
   const output = createInterface({ input: server.stdout });
   const { value: ready } = await output[Symbol.asyncIterator]().next();
   output.close();
-  const port = /^SlopCheck is listening on port (\d+)$/.exec(ready)?.[1];
+  const port = /^Synthesis Story Review is listening on port (\d+)$/.exec(ready)?.[1];
   assert.ok(port, "the application server started");
   const browser = await engine.launch();
   t.after(() => browser.close());
@@ -255,7 +255,7 @@ async function openSite(t, env={}, engine=chromium) {
 }
 
 test("the first editor screen explains who receives the text and who sees the review", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1280,height:900}});
   const requests = [];
@@ -276,9 +276,9 @@ test("the first editor screen explains who receives the text and who sees the re
   assert.doesNotMatch(visible,/save a private review|share a finding|signed-in account/i);
   assert.equal(await notice.evaluate(n=>!!n.closest("details:not([open])")),false);
   assert.ok((await page.locator("#analyze-button").getAttribute("aria-describedby")).split(/\s+/).includes("provider-disclosure"));
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     await notice.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,phone ? "phone.png" : "desktop.png")});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,phone ? "phone.png" : "desktop.png")});
   }
   await page.locator("#review-settings > summary").click();
   await page.getByLabel("Use my own provider key").check();
@@ -328,7 +328,7 @@ test("the submission notice describes only the private history available for thi
 });
 
 test("a reporter can see the real submit and worked example on the first editor screen", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
   t.after(() => page.close());
@@ -354,7 +354,7 @@ test("a reporter can see the real submit and worked example on the first editor 
 });
 
 test("a reporter asks about the lead from the first editor screen and can inspect both quotations", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
   const {draft,source} = libraryTrial.input;
@@ -413,7 +413,7 @@ test("a reporter asks about the lead from the first editor screen and can inspec
 });
 
 test("a reporter can file the full library story after two edits, a Keep and an independent Undo", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser, url} = await openSite(t, {}, phone ? webkit : chromium);
   const page = await browser.newPage(phone ? devices["iPhone 13"] : {viewport:{width:1440,height:900}});
   t.after(() => page.close());
@@ -486,12 +486,12 @@ test("a reporter can file the full library story after two edits, a Keep and an 
   assert.equal(await page.getByLabel("Name of the record",{exact:true}).inputValue(),sources[0].name);
   assert.equal(await page.getByLabel("Name of record 2",{exact:true}).inputValue(),sources[1].name);
 
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     const device = phone ? "phone" : "desktop";
     await ledger.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"decisions-"+device+".png")});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"decisions-"+device+".png")});
     await change.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"passages-"+device+".png")});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"passages-"+device+".png")});
   }
   // The manual copy path is deterministic in both engines and exposes the exact outgoing text.
   await page.evaluate(() => Object.defineProperty(navigator,"clipboard",{configurable:true,value:undefined}));
@@ -517,7 +517,7 @@ test("a reporter can file the full library story after two edits, a Keep and an 
 });
 
 test("a phone tap shows both surrounding sentences without scrolling", async t => {
-  const engine = process.env.SLOPCHECK_TEST_BROWSER === "webkit" ? webkit : chromium;
+  const engine = process.env.STORY_REVIEW_TEST_BROWSER === "webkit" ? webkit : chromium;
   const {browser, url} = await openSite(t, {}, engine);
   const page = await browser.newPage(devices["iPhone 13"]);
   await page.goto(url + "/article-example.html");
@@ -713,7 +713,7 @@ test("a newsroom can identify its uncapped host and upstream project on a direct
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jrgoAAAAASUVORK5CYII=","base64");
   await writeFile(join(dir,"desk.png"),png);
   await writeFile(config,JSON.stringify({displayName:"Harbor Copy Desk",organization:"Harbor & Field",logo:"desk.png"}));
-  const {browser,url} = await openSite(t,{SLOPCHECK_INSTALLATION_CONFIG:config});
+  const {browser,url} = await openSite(t,{STORY_REVIEW_INSTALLATION_CONFIG:config});
   const page = await browser.newPage({viewport:{width:375,height:800}});
   await page.goto(url + "/faq.html#quality");
   const banner = page.getByRole("banner");
@@ -1645,8 +1645,8 @@ test("link recovery preserves the reporter's work and can review a selected pass
   assert.equal(await page.getByLabel("Passage from the record").inputValue(),guide.input.source.text);
   assert.equal(submissions.length,0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-phone.png"),animations:"disabled"});
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"link-recovery-phone.png"),animations:"disabled"});
   }
   await feedback.getByRole("button",{name:"Paste a passage",exact:true}).press("Enter");
   assert.deepEqual(await draft.evaluate(node => [document.activeElement === node,node.selectionStart,node.selectionEnd]),
@@ -1698,8 +1698,8 @@ test("link recovery explains the failure and retries into an explicitly incomple
     }
   }
   const last = page.getByRole("region",{name:failures.at(-1)[1]});
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"link-recovery-desktop.png"),animations:"disabled"});
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"link-recovery-desktop.png"),animations:"disabled"});
   }
   cause = null;
   await last.getByRole("button",{name:"Retry link",exact:true}).press("Enter");
@@ -1768,9 +1768,9 @@ test("a publisher edition keeps its source and sends an edited passage only to t
   assert.equal(imports.length,1);
   assert.equal(reviews.length,0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     await source.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"publisher-phone.png"),animations:"disabled"});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"publisher-phone.png"),animations:"disabled"});
   }
   await page.getByRole("button",{name:"Review my draft",exact:true}).press("Enter");
   await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
@@ -1804,9 +1804,9 @@ test("a refreshed publisher edition lets the reporter keep their draft before ch
   assert.match(await fresh.innerText(),/r2/);
   assert.match(await fresh.getByRole("textbox").inputValue(),/Crews have reopened/);
   assert.equal(await draft.inputValue(),myWords);
-  if (process.env.SLOPCHECK_TEST_SCREENSHOTS) {
+  if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
     await fresh.scrollIntoViewIfNeeded();
-    await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"publisher-desktop.png"),animations:"disabled"});
+    await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"publisher-desktop.png"),animations:"disabled"});
   }
   await fresh.getByRole("button",{name:"Keep my draft",exact:true}).press("Enter");
   assert.equal(await draft.inputValue(),myWords);
@@ -2031,7 +2031,7 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     await page.waitForFunction(()=>document.activeElement?.id==="review-heading" || document.querySelector(".editor-desk")?.getBoundingClientRect().top < innerHeight);
     const originalBox=await desk.locator(".review-change blockquote").boundingBox();
     assert.ok(originalBox.y>=-1 && originalBox.y+originalBox.height<=viewport.height,JSON.stringify({viewport,originalBox}));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"editor-"+viewport.width+".png")});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"editor-"+viewport.width+".png")});
     await first.getByRole("button",{name:"Keep",exact:true}).click();
     assert.equal(await field.inputValue(),draft);
     await first.getByRole("button",{name:"Use",exact:true}).click();
@@ -2055,8 +2055,8 @@ test("a reporter sees the story score and first change, owns the wording, and ca
     assert.equal(await placement.locator("blockquote").textContent(),revisedParagraphs[2]);
     assert.equal(requests.length,1);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await placement.screenshot({
-      path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"move-preview-"+viewport.width+".png")
+    if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) await placement.screenshot({
+      path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"move-preview-"+viewport.width+".png")
     });
     await page.getByRole("button",{name:"Undo this change"}).click();
     assert.equal(await field.inputValue(),draft);
@@ -2074,7 +2074,7 @@ test("a reporter sees the story score and first change, owns the wording, and ca
       libraryTrial.reply.plan[0].quote,"The gate counted entries, including repeat visits."]);
     assert.match(await comparison.innerText(),/Clarity rose\. Engaging writing fell/);
     assert.equal(await desk.locator(".component-scores").getByText("unchanged",{exact:true}).count(),3);
-    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await comparison.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-tradeoffs-"+viewport.width+".png")});
+    if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) await comparison.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-tradeoffs-"+viewport.width+".png")});
     assert.equal(requests.length,2);
     await page.close();
   }
@@ -2124,10 +2124,10 @@ test("the full library revision shows the actual repair with flat scores and req
     await change.getByRole("button",{name:"Keep this wording"}).click();
     assert.equal(await field.inputValue(),revised);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-    if(process.env.SLOPCHECK_TEST_SCREENSHOTS) {
-      await change.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-passage-"+viewport.width+".png")});
+    if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) {
+      await change.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-passage-"+viewport.width+".png")});
       await page.locator(".draft-score-summary").evaluate(node=>node.scrollIntoView({block:"start"}));
-      await page.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-screen-"+viewport.width+".png")});
+      await page.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-screen-"+viewport.width+".png")});
     }
     await change.getByRole("button",{name:"Restore earlier wording"}).click();
     assert.equal(await field.inputValue(),draft);assert.equal(await change.count(),0);assert.equal(requests.length,2);
@@ -2166,7 +2166,7 @@ test("revision retry preserves the text pair, while changed reporting withholds 
   assert.equal(await page.locator(".component-scores small").count(),0);
   assert.match(await change.innerText(),/no source match/);
   assert.doesNotMatch(await change.innerText(),/confirmed support|scores stayed the same/i);
-  if(process.env.SLOPCHECK_TEST_SCREENSHOTS) await change.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"revision-changed-source.png")});
+  if(process.env.STORY_REVIEW_TEST_SCREENSHOTS) await change.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"revision-changed-source.png")});
   const revised=await field.inputValue();
   await field.fill(revised+"\n\nA new closing sentence.");
   assert.equal(await change.count(),0);assert.ok((await field.inputValue()).endsWith("A new closing sentence."));
@@ -2255,7 +2255,7 @@ test("the optional drafting check runs inside its own page and leaves the writin
     language:"English",genre:"Report",linear:{center:Array(8).fill(0),weights:Array(8).fill(0),cuts:[-4,-3,-2,-1]},calibration:counts,test:counts};
   const path=join(dir,"reference.json");
   await writeFile(path,JSON.stringify(config));
-  const {browser,url}=await openSite(t,{SLOPCHECK_INVOLVEMENT_PROFILE:path});
+  const {browser,url}=await openSite(t,{STORY_REVIEW_INVOLVEMENT_PROFILE:path});
   const page=await browser.newPage();
   const article="The reporter waited at the door until it opened. ".repeat(21);
   let referenceRequests=0;
@@ -2320,7 +2320,7 @@ test("a reporter can volunteer an editorial correction without including private
 });
 test("self-hosted feedback uses the operator's destination and defaults to private handoff", async t => {
   for(const feedbackUrl of ["","https://feedback.example.org/editor"]) {
-    const {browser,url}=await openSite(t,{SLOPCHECK_FEEDBACK_URL:feedbackUrl});
+    const {browser,url}=await openSite(t,{STORY_REVIEW_FEEDBACK_URL:feedbackUrl});
     const page=await browser.newPage();
     await page.route("**/api/review",route=>route.request().method()==="POST" ?
       route.fulfill({json:{text:JSON.stringify(libraryTrial.reply)}}) : route.continue());
@@ -2368,7 +2368,7 @@ test("a reporter can read a source table in a sidebar and see what to do when it
       }
       assert.equal(reviews,0);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-      if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"sidebar-"+placement+"-"+width+".png")});
+      if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"sidebar-"+placement+"-"+width+".png")});
     }
     await page.close();
   }
@@ -2402,7 +2402,7 @@ test("a reporter can read the middle departure under the right day when a timeta
         assert.match(text,/7 a\.m\. \| 8 a\.m\. \| 9 a\.m\./);
       }
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-      if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"timetable-"+index+"-"+width+".png")});
+      if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await inventory.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"timetable-"+index+"-"+width+".png")});
     }
     assert.equal(requests,2);
     await page.close();
@@ -2410,7 +2410,7 @@ test("a reporter can read the middle departure under the right day when a timeta
 });
 
 test("the reporter sees which words came through from an embedded post and can check the original", async t => {
-  const phone = process.env.SLOPCHECK_TEST_BROWSER === "webkit";
+  const phone = process.env.STORY_REVIEW_TEST_BROWSER === "webkit";
   const {browser,url} = await openSite(t,{},phone ? webkit : chromium);
   const {postCredit,postFrame,postWording,quotedPost,socialPostPage} = await import("../interactive-feature.mjs");
   const {extractArticle} = await import("../../article-input/extract.mjs");
@@ -2439,7 +2439,7 @@ test("the reporter sees which words came through from an embedded post and can c
       assert.ok(!words.includes(postWording));
     }
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await entry.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await entry.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,
       "post-"+(phone?"phone":"desktop")+"-"+index+".png")});
   }
   assert.equal(imports,examples.length);
@@ -2478,7 +2478,7 @@ test("a reader's ballot invitation stays visible from a link preview to the pass
     await page.getByLabel("Name of the record").fill(choiceNote.name);
     await page.getByLabel("Passage from the record").fill(choiceNote.text);
     assert.match(await panel.innerText(),/Reporter’s ballot observation/);
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await panel.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"poll-preview-"+width+".png")});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await panel.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"poll-preview-"+width+".png")});
     await page.getByRole("button",{name:"Review my draft",exact:true}).click();
     const passages = page.locator("#article-passages");
     await passages.locator(".writing-note").waitFor();
@@ -2488,7 +2488,7 @@ test("a reader's ballot invitation stays visible from a link preview to the pass
     assert.equal(reviews,1);
     assert.equal(await page.locator(".component-scores button").count(),5);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
-    if (process.env.SLOPCHECK_TEST_SCREENSHOTS) await passages.screenshot({path:join(process.env.SLOPCHECK_TEST_SCREENSHOTS,"poll-finding-"+width+".png")});
+    if (process.env.STORY_REVIEW_TEST_SCREENSHOTS) await passages.screenshot({path:join(process.env.STORY_REVIEW_TEST_SCREENSHOTS,"poll-finding-"+width+".png")});
     await draft.fill(boardVote);
     await draft.press("Tab");
     assert.equal(await panel.innerText(),"");

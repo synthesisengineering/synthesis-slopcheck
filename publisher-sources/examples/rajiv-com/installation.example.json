@@ -8,7 +8,7 @@
     "endpoint": "https://essay-adapter.example.org/v1/articles/resolve",
     "auth": {
       "type": "bearer-env",
-      "env": "SLOPCHECK_SOURCE_CALLER_TOKEN"
+      "env": "STORY_REVIEW_SOURCE_CALLER_TOKEN"
     },
     "identity": "none"
   }]

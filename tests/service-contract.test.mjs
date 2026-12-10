@@ -30,7 +30,7 @@ function request(path, body, token, key) {
 
 async function localService(t, overrides = {}) {
   const dir = await mkdtemp(join(tmpdir(), "slopcheck-api-test-"));
-  const store = await openRequestStore({ SLOPCHECK_API_STATE_DIR: dir });
+  const store = await openRequestStore({ STORY_REVIEW_API_STATE_DIR: dir });
   t.after(async () => { await store.close(); await rm(dir, { recursive: true, force: true }); });
   const token = randomBytes(32).toString("hex");
   let calls = 0;
@@ -84,7 +84,7 @@ test("idempotent replay survives reopening storage and rejects a different revis
   const first = await service(request("/v1/reviews", input, token, "repeat"));
   const original = await first.json();
   assert.equal(first.status, 200);
-  const secondStore = await openRequestStore({ SLOPCHECK_API_STATE_DIR: dir });
+  const secondStore = await openRequestStore({ STORY_REVIEW_API_STATE_DIR: dir });
   t.after(() => secondStore.close());
   const restarted = machineService({ ...settings, store: secondStore });
   assert.deepEqual(await (await restarted(request("/v1/reviews", input, token, "repeat"))).json(), original);
@@ -150,9 +150,9 @@ test("the installed HTTP service and official MCP client use one reviewer and re
   await once(ollama,"listening");
   t.after(() => { ollama.closeAllConnections(); ollama.close(); });
   const app = spawn(process.execPath, [fileURLToPath(new URL("../hosting/server.mjs",import.meta.url))], {
-    env:{PATH:process.env.PATH, PORT:"0", SLOPCHECK_LOCAL_MODEL:"example-reader",
-      SLOPCHECK_OLLAMA_URL:"http://127.0.0.1:" + ollama.address().port,
-      SLOPCHECK_API_TOKEN:token, SLOPCHECK_API_STATE_DIR:dir},
+    env:{PATH:process.env.PATH, PORT:"0", STORY_REVIEW_LOCAL_MODEL:"example-reader",
+      STORY_REVIEW_OLLAMA_URL:"http://127.0.0.1:" + ollama.address().port,
+      STORY_REVIEW_API_TOKEN:token, STORY_REVIEW_API_STATE_DIR:dir},
     stdio:["ignore","pipe","pipe"],
   });
   t.after(async () => {
@@ -177,7 +177,7 @@ test("the installed HTTP service and official MCP client use one reviewer and re
   assert.equal(health.ready,true);
   const transport = new StdioClientTransport({
     command:process.execPath, args:[fileURLToPath(new URL("../hosting/mcp.mjs", import.meta.url))],
-    env:{PATH:process.env.PATH, SLOPCHECK_API_TOKEN:token, SLOPCHECK_API_URL:base},
+    env:{PATH:process.env.PATH, STORY_REVIEW_API_TOKEN:token, STORY_REVIEW_API_URL:base},
     stderr:"pipe",
   });
   const client = new Client({name:"slopcheck-integration-test",version:"1.0"});

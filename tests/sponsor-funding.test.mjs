@@ -57,8 +57,8 @@ function site(t,reviewer) {
   db.exec(readFileSync(new URL("../hosting/quota.sql",import.meta.url),"utf8"));
   const binding={prepare:sql=>({bind:(...args)=>({first:()=>db.prepare(sql).get(...args)})})};
   const kv=new Map(), writes=[];
-  const config={SLOPCHECK_REVIEW_PROVIDER:"openai",SLOPCHECK_REVIEW_KEY:"fixture",SLOPCHECK_SITE_KEY:"fixture-site",TURNSTILE_SECRET_KEY:"fixture-secret",SLOPCHECK_DAILY_LIMIT:"1000",SLOPCHECK_REVIEW_DB:binding,
-    SLOPCHECK_KV:{get:async k=>kv.get(k)??null,put:async(k,v,options)=>{writes.push([k,v,options]);kv.set(k,v);}}};
+  const config={STORY_REVIEW_REVIEW_PROVIDER:"openai",STORY_REVIEW_REVIEW_KEY:"fixture",STORY_REVIEW_SITE_KEY:"fixture-site",TURNSTILE_SECRET_KEY:"fixture-secret",STORY_REVIEW_DAILY_LIMIT:"1000",STORY_REVIEW_REVIEW_DB:binding,
+    STORY_REVIEW_KV:{get:async k=>kv.get(k)??null,put:async(k,v,options)=>{writes.push([k,v,options]);kv.set(k,v);}}};
   const calls={models:0,challenges:0};
   t.mock.method(globalThis,"fetch",async url=>{
     if(String(url).includes("challenges.cloudflare.com")){calls.challenges++;return Response.json({success:true});}
@@ -84,10 +84,10 @@ test("new public visitors can see a confirmed funding pause while daily slots re
   assert.equal(Date.parse(pause.fundingPausedUntil),now+300000);
   assert.equal(pause.fundingPausedUntil,rejection.fundingPausedUntil);
   const unavailableCounter={prepare(){throw new Error("private accounting error");}};
-  const unreadable=await get({...config,SLOPCHECK_REVIEW_DB:unavailableCounter});
+  const unreadable=await get({...config,STORY_REVIEW_REVIEW_DB:unavailableCounter});
   assert.equal(unreadable.allowance.remaining,null);assert.equal(unreadable.fundingPausedUntil,pause.fundingPausedUntil);
-  assert.equal((await get({...config,SLOPCHECK_USAGE_SCOPE:"partner"})).fundingPausedUntil,undefined);
-  assert.equal((await get({...config,SLOPCHECK_REVIEW_PROVIDER:"anthropic"})).fundingPausedUntil,undefined);
+  assert.equal((await get({...config,STORY_REVIEW_USAGE_SCOPE:"partner"})).fundingPausedUntil,undefined);
+  assert.equal((await get({...config,STORY_REVIEW_REVIEW_PROVIDER:"anthropic"})).fundingPausedUntil,undefined);
   assert.equal((await(await submit()).json()).code,"sponsor_funding_paused");
   assert.deepEqual([calls.models,calls.challenges,writes.length],[1,1,1]);
   const [key,value,options]=writes[0];
@@ -111,7 +111,7 @@ test("missing or failed advisory storage leaves the confirmed response and actua
   const {get,submit,config,calls}=site(t,()=>providerError("credit_balance_exhausted"));
   const broken=async()=>{throw new Error("private storage error");};
   for(const [index,kv] of [undefined,{get:broken,put:broken},{get:async()=>null,put:broken}].entries()){
-    const env={...config,SLOPCHECK_KV:kv};
+    const env={...config,STORY_REVIEW_KV:kv};
     const rejection=await submit(env);assert.equal(rejection.status,429);
     const body=await rejection.json();assert.equal(body.code,"sponsor_funding_paused");assert.ok(Date.parse(body.fundingPausedUntil)>Date.now());
     const status=await get(env);assert.equal(status.fundingPausedUntil,undefined);assert.equal(status.allowance.remaining,999-index);
@@ -123,11 +123,11 @@ test("missing or failed advisory storage leaves the confirmed response and actua
 test("corrupt or stale advisory data neither fabricates a pause nor consumes a daily slot",async t=>{
   const {get,submit,config,calls}=site(t,success);
   for(const value of ["bad date",{},new Date(Date.now()-1000).toISOString(),new Date(Date.now()+86400000).toISOString()]){
-    const env={...config,SLOPCHECK_KV:{get:async()=>value}};
+    const env={...config,STORY_REVIEW_KV:{get:async()=>value}};
     const status=await get(env);assert.equal(status.fundingPausedUntil,undefined);assert.equal(status.allowance.remaining,1000);
   }
   assert.equal(calls.models,0);
-  const exhausted={...config,SLOPCHECK_DAILY_LIMIT:"1"};
+  const exhausted={...config,STORY_REVIEW_DAILY_LIMIT:"1"};
   assert.equal((await submit(exhausted)).status,200);
   assert.equal((await(await submit(exhausted)).json()).code,"daily_allowance_exhausted");
   assert.equal((await get(exhausted)).allowance.remaining,0);assert.equal(calls.models,1);
@@ -150,4 +150,21 @@ test("a confirmed denial stops simultaneous new submissions even if an already a
   assert.equal((await first).status,200);
   const status=await get();assert.equal(status.allowance.remaining,998);assert.ok(Date.parse(status.fundingPausedUntil)>Date.now());
   assert.deepEqual([calls.models,calls.challenges,writes.length],[2,2,1]);
+});
+
+test("a funding pause and the day's spent review survive switching operator variable and binding names", async t => {
+  const {get,submit,config,calls}=site(t,()=>providerError("credit_balance_exhausted"));
+  const previous=Object.fromEntries(Object.entries(config).map(([key,value]) =>
+    [key.replace(/^STORY_REVIEW_/,"SLOPCHECK_"),value]));
+  const before=await get(previous);
+  assert.equal(before.allowance.remaining,1000);
+  assert.equal((await submit(previous)).status,429);
+  const during=await get({...previous,...config});
+  const after=await get(config);
+  assert.equal(after.allowance.remaining,999);
+  assert.equal(after.fundingPausedUntil,during.fundingPausedUntil);
+  assert.ok(after.fundingPausedUntil);
+  assert.equal((await submit({...config,SLOPCHECK_DAILY_LIMIT:"2000"})).status,503);
+  assert.equal((await submit({...config,SLOPCHECK_KV:{}})).status,503);
+  assert.deepEqual(calls,{models:1,challenges:1});
 });

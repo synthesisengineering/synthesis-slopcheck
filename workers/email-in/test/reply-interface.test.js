@@ -25,7 +25,7 @@ function fixture({subject='Résumé 😊',messageId='<source@example.net>',refer
       assert.ok(payload.raw.includes('\r\n\r\n'),'raw MIME header/body boundary');
       payloads.push(payload);
     },setReject(){throw new Error('Unexpected rejection');}};
-  const env={INTERNAL_PROXY_KEY:'local-fixture-key',SENDER_HASH_SALT:'fixture-salt',SLOPCHECK_KV:{async get(k){return store.get(k)||null;},async put(k,v,o){assert.equal(o.expirationTtl,90000);store.set(k,v);}}};
+  const env={INTERNAL_PROXY_KEY:'local-fixture-key',SENDER_HASH_SALT:'fixture-salt',STORY_REVIEW_KV:{async get(k){return store.get(k)||null;},async put(k,v,o){assert.equal(o.expirationTtl,90000);store.set(k,v);}}};
   return {message,env,payloads,errors,store};
 }
 
@@ -81,7 +81,7 @@ test('success and provider-error replies receive distinct outgoing IDs',async()=
 });
 test('200,000-character content reaches the actual hosted size gate without prefix inflation',async()=>{
  const f=fixture();const content='x'.repeat(200000);f.message.raw='From: author@example.net\r\nContent-Type: text/plain\r\n\r\n'+content;
- const pageEnv={...f.env,IP_HASH_SALT:'fixture-ip-salt',SLOPCHECK_ANTHROPIC_KEY:'fixture-provider-key',TURNSTILE_SECRET_KEY:'fixture-turnstile'};
+ const pageEnv={...f.env,IP_HASH_SALT:'fixture-ip-salt',STORY_REVIEW_ANTHROPIC_KEY:'fixture-provider-key',TURNSTILE_SECRET_KEY:'fixture-turnstile'};
  let hostedPayload,providerCalls=0;
  globalThis.fetch=async(url,opts)=>{
    if(url==='https://storyreview.synthesiswork.org/api/hosted/analyze'){

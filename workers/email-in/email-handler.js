@@ -2,13 +2,14 @@
 // proxy and returns the text report to the original sender. KV holds a daily
 // sender count. Mail services and the model provider have their own retention.
 
+import { installationSettings } from "../../hosting/installation-settings.mjs";
 import PostalMime, { decodeWords } from "postal-mime";
 import { EmailMessage } from "cloudflare:email";
 import passageReview from "../../integrations/passage-review.cjs";
 
 const MAX_INPUT_CHARS = 200000;
 const PER_SENDER_DAILY_LIMIT = 10;
-const SLOPCHECK_HOSTED_URL = "https://storyreview.synthesiswork.org/api/hosted/analyze";
+const STORY_REVIEW_HOSTED_URL = "https://storyreview.synthesiswork.org/api/hosted/analyze";
 
 const encoder = new TextEncoder();
 
@@ -31,14 +32,22 @@ function utcDateKey() {
 }
 
 export default {
-  async email(message, env, ctx) {
+  async email(message, bindings, ctx) {
+    let env;
+    try {
+      env = installationSettings(bindings);
+    } catch (error) {
+      console.error(error.message);
+      message.setReject("The review service is not configured. Contact the site operator.");
+      return;
+    }
     // Bindings expected:
-    //   env.SLOPCHECK_KV         — KV namespace for sender rate limiting
+    //   env.STORY_REVIEW_KV         — KV namespace for sender rate limiting
     //   env.SENDER_HASH_SALT     — secret salt for HMAC hashing of sender addresses
     //   env.INTERNAL_PROXY_KEY   — secret shared with the hosted-tier Function
     //                              (header used to bypass Turnstile from server-side)
-    if (!env.SLOPCHECK_KV) {
-      console.error("SLOPCHECK_KV binding missing");
+    if (!env.STORY_REVIEW_KV) {
+      console.error("STORY_REVIEW_KV binding missing");
       return;
     }
 
@@ -52,7 +61,7 @@ export default {
     const today = utcDateKey();
     const hashedSender = await hmacSha256Hex(env.SENDER_HASH_SALT || "default-salt", sender);
     const rlKey = `email_rl:${hashedSender}:${today}`;
-    const rlRaw = await env.SLOPCHECK_KV.get(rlKey);
+    const rlRaw = await env.STORY_REVIEW_KV.get(rlKey);
     const rlCount = rlRaw ? parseInt(rlRaw, 10) : 0;
     if (rlCount >= PER_SENDER_DAILY_LIMIT) {
       await replyWith(
@@ -89,7 +98,7 @@ export default {
 
     // Increment the rate-limit counter before doing the (longer) API call so
     // partial failures still consume quota and prevent retry abuse.
-    await env.SLOPCHECK_KV.put(rlKey, String(rlCount + 1), { expirationTtl: 90000 });
+    await env.STORY_REVIEW_KV.put(rlKey, String(rlCount + 1), { expirationTtl: 90000 });
 
     // Call the hosted-tier Function. We bypass Turnstile by sending the
     // internal proxy key in a header that only this Worker knows.
@@ -140,7 +149,7 @@ function buildEmailReply(analysisText) {
 }
 
 async function callHostedTier({ env, provider, model, systemPrompt, userPrompt, userContent, maxTokens }) {
-  const response = await fetch(env.SLOPCHECK_HOSTED_URL || SLOPCHECK_HOSTED_URL, {
+  const response = await fetch(env.STORY_REVIEW_HOSTED_URL || STORY_REVIEW_HOSTED_URL, {
     redirect: "error",
     method: "POST",
     headers: {

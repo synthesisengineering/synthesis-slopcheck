@@ -60,6 +60,31 @@ class DistributionTests(unittest.TestCase):
         for recipe in ("PKGBUILD", ".SRCINFO"):
             self.assertIn(command, (self.release / recipe).read_text())
 
+    def test_install_directory_names_agree_before_download(self):
+        canonical = self.home / "editor-bin"
+        legacy = self.env.pop("SLOPCHECK_INSTALL_DIR")
+        self.env["STORY_REVIEW_INSTALL_DIR"] = str(canonical)
+        self.env["SLOPCHECK_INSTALL_DIR"] = legacy
+        conflict = self.install()
+        self.assertNotEqual(conflict.returncode, 0)
+        self.assertIn("STORY_REVIEW_INSTALL_DIR", conflict.stderr)
+        self.assertNotIn(str(canonical), conflict.stderr)
+        self.assertFalse((self.base / "requested-url").exists())
+        self.env["SLOPCHECK_INSTALL_DIR"] = str(canonical)
+        self.assertEqual(self.install().returncode, 0)
+        del self.env["SLOPCHECK_INSTALL_DIR"]
+        self.assertEqual(self.install().returncode, 0)
+        self.assertTrue((canonical / "synthesis-story-review").is_file())
+        self.env["SLOPCHECK_INSTALL_DIR"] = legacy
+        explicit = self.base / "chosen"
+        result = subprocess.run(["sh", str(self.release / "install.sh"), "--prefix", str(explicit)],
+                                env=self.env, capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((explicit / "synthesis-story-review").is_file())
+        self.env.pop("SLOPCHECK_INSTALL_DIR")
+        self.env["STORY_REVIEW_INSTALL_DIR"] = ""
+        self.assertNotEqual(self.install().returncode, 0)
+
     def test_posix_and_pinned_acquisition(self):
         self.assertEqual((ROOT / "packages/curl/install.sh").read_text().splitlines()[0], "#!/bin/sh")
         result = self.install()

@@ -53,7 +53,7 @@ Both captures sent the same review prompt directly to local Ollama with a 32,768
 
 ## Review your own articles
 
-Configure the [self-hosted article review service](../hosting/README.md) with your provider or a local model, an operator token and a persistent state directory. Set `SLOPCHECK_API_TOKEN` in the batch process environment through your secret manager. The public sponsored editor is for individual browser reviews.
+Configure the [self-hosted article review service](../hosting/README.md) with your provider or a local model, an operator token and a persistent state directory. Set `STORY_REVIEW_API_TOKEN` in the batch process environment through your secret manager. The public sponsored editor is for individual browser reviews.
 
 ```sh
 node evaluation/batch.mjs run --input library-worked/input.jsonl --out library-live \
