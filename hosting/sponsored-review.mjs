@@ -49,7 +49,7 @@ export async function readReviewJson(request,byteLimit=maximumBytes) {
   return JSON.parse(text + decoder.decode());
 }
 
-async function readInput(request) {
+export async function readArticleInput(request) {
   const raw = await readReviewJson(request);
   if (!raw || Object.keys(raw).some(k => !["draft","source","sources","genre","assignment","question","excerpt","coverage"].includes(k))) throw new Error("Unexpected input.");
   const input = articleInput(raw);
@@ -67,7 +67,7 @@ export async function sponsoredReview(request, settings) {
   if (request.method !== "POST") return json({error:"Use POST to review a draft."},405);
   if (!settings || (!settings.key && !settings.generate) || !settings.reserve) return json({error:"Sponsored review is unavailable."},503);
   let input;
-  try { input = await readInput(request); }
+  try { input = await readArticleInput(request); }
   catch (error) {
     return error instanceof RangeError ? json({error:"This draft exceeds the hosted length limit."},413)
       : json({error:"Provide a draft, a listed genre and, optionally, a named independent record."},400);

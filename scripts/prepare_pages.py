@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "integrations"))
 from installation_settings import installation_setting
 
 PUBLIC = ("index.html", "estimate.html", "involvement.mjs", "involvement-view.mjs", "faq.html", "about.html", "tutorial.html", "article-example.html", "library-reading.mjs", "quality-profile.html",
-          "style.css", "learn.css", "tutorial.mjs", "footbridge-reading.mjs", "_headers", "LICENSE", "app.js", "providers.js",
+          "style.css", "learn.css", "tutorial.mjs", "footbridge-reading.mjs", "_headers", "LICENSE", "app.js", "account-review.mjs", "providers.js",
           "editorial-rubric.json", "editorial-report.mjs", "writer-view.mjs", "writer-review.mjs", "article-view.mjs", "game-listings.mjs",
           "article-review.mjs", "article-edits.mjs", "model-api.mjs", "developers.html", "compare.html", "compare.css", "compare.mjs",
           "comparison-core.mjs", "compare-transfer.mjs", "review-contract.mjs", "evaluation/library-pair.mjs",

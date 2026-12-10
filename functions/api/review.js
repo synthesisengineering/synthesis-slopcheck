@@ -35,7 +35,7 @@ export async function onRequest({request, env: bindings}) {
       return row?.used ?? 0;
     };
     const [allowance, fundingPausedUntil] = await Promise.all([reviewAllowance(limit,readUsed),currentFundingPause(kv,key)]);
-    return json({provider:settings.label, siteKey:env.STORY_REVIEW_SITE_KEY, maxCharacters, installation:"public", allowance, fundingPausedUntil});
+    return json({provider:settings.label, reviewer:{provider:settings.provider,model:settings.model}, siteKey:env.STORY_REVIEW_SITE_KEY, maxCharacters, installation:"public", allowance, fundingPausedUntil});
   }
   if (request.method === "POST") {
     const until = await currentFundingPause(kv,key);
