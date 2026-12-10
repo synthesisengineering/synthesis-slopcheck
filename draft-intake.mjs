@@ -8,6 +8,8 @@ export function isArticleLink(value) {
   return /^https?:\/\/[^\s]+$/i.test(value.trim());
 }
 
+const publicPreviewAccess = "The public editor reads public pages. Your subscription sign-in stays in your browser.";
+
 const previewFailures = new Map([
   ["subscriber_only", ["The publisher marks this story as subscriber-only", "If you can share the article with this editor, paste the text or select a passage to review."]],
   ["refused", ["The publisher declined the request", "The site may limit automated readers. Open the link in your own browser to check what you can read."]],
@@ -122,9 +124,12 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
   }
 
   function syncInstallation() {
-    const connected = configuration()?.publisherSources?.configured === true;
+    const settings = configuration();
+    const connected = settings?.publisherSources?.configured === true;
     byId("link-explanation").textContent = connected
       ? "This installation checks matching links with its publisher sources. Other links use public pages. Previewing sends nothing for scoring."
+      : settings?.installation === "public"
+      ? publicPreviewAccess + " You can edit the preview before sending it for review."
       : "Preview fetches the publisher’s public page. You can edit the article before sending it for review.";
     renderPublisher();
   }
@@ -152,6 +157,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
   const refresh = () => {
     const linked = !sourceResult && isArticleLink(draft.value);
     submit.textContent = linked ? "Preview article" : excerpt ? "Review this excerpt" : "Review my draft";
+    submit.setAttribute("aria-describedby",linked ? "link-explanation" : "provider-disclosure allowance-summary");
     document.getElementById("link-explanation").hidden = !linked;
     document.getElementById("provider-disclosure").hidden = linked;
   };
@@ -236,6 +242,9 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
     knownIncompleteText = result.knownIncomplete === true ? draft.value.trim() : null;
     guidance.textContent = excerpt ? "Excerpt. " + (result.warning || "The review will cover only the text shown here.")
       : "Check the opening and ending below. You can edit the text before review.";
+    if (excerpt && !sourceResult && configuration()?.installation === "public") {
+      guidance.textContent += " Compare the ending here with the publisher’s. You can paste missing text you have permission to share or review just this excerpt.";
+    }
     showCoverage(result.coverage);
     excerptHelp.hidden = !excerpt;
     excerptHelp.href = sourceResult ? "faq.html#publisher-edition-help" : "faq.html#link-preview-help";
@@ -320,7 +329,7 @@ export function setupArticleIntake({draft,submit,status,fetchPreview,configurati
           : configuration()?.publisherSources?.configured
           ? "This installation uses approved publisher sources for matching links. Ask your operator which publications are connected."
           : host === "public"
-          ? "The public editor reads public pages. If your newsroom offers publisher access, look for its editor in your internal tools directory."
+          ? publicPreviewAccess + " If your newsroom offers publisher access, look for its editor in your internal tools directory."
           : host === "self-hosted"
           ? "This installation’s link reader requests public pages. Ask your operator which newsroom tools have publisher access."
           : "The link reader requests public pages. Your newsroom’s tools directory can tell you whether it offers publisher access.";
