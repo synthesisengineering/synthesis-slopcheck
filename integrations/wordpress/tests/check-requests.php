@@ -4,6 +4,8 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
     $fixture = $args[0];
 } elseif ( PHP_SAPI === 'cli' && isset( $argv[1], $argv[2] ) ) {
     define( 'ABSPATH', __DIR__ . '/' );
+    // The standalone package test runs without WordPress. Its record fixtures all use absolute URLs.
+    function wp_parse_url( $url ) { return parse_url( $url ); }
     require $argv[1] . '/includes/input.php';
     $fixture = $argv[2];
 } else { exit( 1 ); }
