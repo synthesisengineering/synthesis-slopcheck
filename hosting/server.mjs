@@ -1,3 +1,4 @@
+import { publicEditorAssets } from "./public-editor-assets.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -9,13 +10,7 @@ import { provenanceService } from "./provenance-service.mjs";
 import { dailyLimit } from "./usage.mjs";
 
 // Serve only public UI assets. Configuration, source records and host files are private.
-const assets = new Set(["index.html","estimate.html","involvement.mjs","involvement-view.mjs","faq.html","about.html","tutorial.html","article-example.html","library-reading.mjs","quality-profile.html",
-  "provenance.html","provenance.mjs","provenance-view.mjs",
-  "style.css","learn.css","tutorial.mjs","footbridge-reading.mjs","app.js","article-review.mjs","article-edits.mjs","article-view.mjs",
-  "writer-review.mjs","writer-view.mjs","reporting-intake.mjs","reporting-sources.mjs","game-listings.mjs","providers.js","model-api.mjs","editorial-rubric.json","editorial-report.mjs","LICENSE",
-  "review-contract.mjs","compare.html","compare.mjs","compare.css","comparison-core.mjs","compare-transfer.mjs",
-  "evaluation/library-pair.mjs","evaluation/recorded-pair.mjs","evaluation/recordings/library-before.json",
-  "evaluation/recordings/library-after.json","developers.html","draft-intake.mjs","page-capture.mjs","article-coverage.mjs","material-view.mjs"]);
+const assets = new Set(publicEditorAssets);
 const headersFile = await readFile(new URL("../_headers",import.meta.url),"utf8");
 const headers = Object.fromEntries(headersFile.split("\n").filter(line=>line.startsWith("  ")).map(line=>{
   const at=line.indexOf(":"); return [line.slice(0,at).trim().toLowerCase(),line.slice(at+1).trim()];
@@ -130,8 +125,8 @@ const server=createServer(async (req,res)=>{
     }
     else if (path === "/api/review" && req.method === "GET") {
       response = json({provider:settings.label,siteKey:null,maxCharacters,timeoutMs:articleTimeout,
-        installation:"self-hosted",allowance:await admissions.allowance(),
-        ...(sources?.enabled ? {publisherSources:{configured:true},reviewer:{provider:settings.provider,model:settings.model}} : {}),
+        installation:"self-hosted",reviewer:{provider:settings.provider,model:settings.model},allowance:await admissions.allowance(),
+        ...(sources?.enabled ? {publisherSources:{configured:true}} : {}),
         ...(feedbackUrl ? {feedbackUrl} : {}),
         ...(history ? {history:{enabled:true,retentionDays:historyConfig.retentionDays,allowFullSource:historyConfig.allowFullSource,
           ...(historyConfig.mode==="standalone"?{mode:"standalone"}:{})}} : {})});

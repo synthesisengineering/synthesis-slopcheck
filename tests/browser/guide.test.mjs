@@ -10,6 +10,81 @@ import { chromium, devices, webkit } from "playwright-core";
 import { axes } from "../../article-review.mjs";
 import { libraryStory, libraryTrial } from "../../library-reading.mjs";
 
+test("a normal browser tab starts personal sign-in in place and leaves the original story open", async t => {
+  const {browser, url} = await openSite(t);
+  const context = await browser.newContext();
+  const draft = await context.newPage();
+  let signInRequests = 0, reviewSubmissions = 0, connected = false;
+  await context.route("**/api/review", route => {
+    if (route.request().method() === "POST") reviewSubmissions++;
+    return route.fulfill({json:{installation:"personal-chatgpt", provider:"OpenAI", maxCharacters:48000,
+      account:{models:connected ? [{id:"fixture-model",label:"Fixture model"}] : [],
+        registrations:[], sharing:connected, connected, label:"Fixture reader"}}});
+  });
+  await context.route("**/api/account/connect", route => {
+    assert.equal(route.request().method(), "POST");
+    signInRequests++;
+    return route.fulfill({json:{url:"https://auth.openai.com/api/accounts/authorize?fixture=1",pendingUntil:Date.now()+120000}});
+  });
+  await context.route("https://auth.openai.com/**", route => route.fulfill({contentType:"text/html",body:"<h1>Provider account choice</h1>"}));
+  await draft.goto(url);
+  await draft.locator("#content").fill(libraryStory.input.draft);
+  await draft.locator("#source-text").fill(libraryStory.input.source.text);
+  const link = draft.getByRole("link",{name:"Connect ChatGPT",exact:true});
+  await link.waitFor({timeout:3000});
+  assert.equal(await draft.getByRole("button",{name:"Continue with ChatGPT"}).count(),0);
+  const [signin] = await Promise.all([context.waitForEvent("page"),link.click()]);
+  const start = signin.getByRole("button",{name:"Continue with ChatGPT",exact:true});
+  await start.waitFor();
+  assert.equal(await signin.getByRole("textbox",{name:"Your draft",exact:true}).count(),0);
+  assert.equal(signInRequests,0);
+  await start.click();
+  await signin.getByRole("heading",{name:"Provider account choice"}).waitFor();
+  assert.equal(context.pages().length,2);
+  assert.equal(signInRequests,1);
+  assert.equal(reviewSubmissions,0);
+  connected = true;
+  await draft.getByRole("button",{name:"Check connection"}).click();
+  await draft.getByText("Using the ChatGPT plan for Fixture reader.").waitFor();
+  assert.equal(await link.isVisible(),false);
+  assert.equal(await draft.getByLabel("Review model").inputValue(),"fixture-model");
+  assert.equal(await draft.locator("#content").inputValue(),libraryStory.input.draft);
+  assert.equal(await draft.locator("#source-text").inputValue(),libraryStory.input.source.text);
+});
+
+test("a reporter can take the library story to a personal chat and return five ratings without a sponsored call", async t => {
+  const {browser,url}=await openSite(t);
+  const page=await browser.newPage();
+  let reviews=0;
+  await page.route("**/api/review", route=>{
+    if(route.request().method()==="POST") reviews++;
+    return route.fulfill({json:{installation:"public",provider:"OpenAI",reviewer:{provider:"openai",model:"fixture-public"},
+      maxCharacters:48000,allowance:{limit:10,remaining:6}}});
+  });
+  await page.goto(url);
+  await page.locator("#review-route").getByText(/fixture-public/).waitFor();
+  await page.locator("#content").fill(libraryStory.input.draft);
+  await page.getByLabel("Name of the record",{exact:true}).fill(libraryStory.input.source.name);
+  await page.getByLabel("Passage from the record",{exact:true}).fill(libraryStory.input.source.text);
+  await page.locator("#review-settings summary").first().click();
+  await page.getByLabel("Use my own ChatGPT, Claude or Gemini chat").check();
+  await page.locator("#chat-app").selectOption("claude");
+  await page.locator("#analyze-button").click();
+  await page.locator("#copy-chat-prompt").waitFor();
+  assert.equal(await page.locator("#open-chat").getAttribute("href"),"https://claude.ai/new");
+  const packet=await page.locator("#chat-prompt").inputValue();
+  assert.match(packet,/brass key/);assert.match(packet,/Branch desk log and board trial notice/);
+  const id=/reviewId exactly: ([0-9a-f]{64})/.exec(packet)[1];
+  await page.locator("#chat-return").fill(JSON.stringify({reviewId:"older",review:libraryStory.reply}));
+  await page.locator("#import-chat").click();await page.locator("#chat-status").getByText(/different draft/).waitFor();
+  await page.locator("#chat-return").fill(JSON.stringify({reviewId:id,review:libraryStory.reply}));
+  await page.locator("#import-chat").click();
+  await page.locator("#result .component-scores").waitFor();
+  assert.equal(await page.locator("#result .component-scores button").count(),5);
+  assert.match(await page.locator("#reading-reviewer").innerText(),/model used is unverified/);
+  assert.equal(reviews,0);
+});
+
 const guide = JSON.parse(await readFile(new URL("../footbridge-guide.json", import.meta.url), "utf8"));
 
 test("a detailed reading uses one pinned editorial review and the reporter's own record", async t => {
