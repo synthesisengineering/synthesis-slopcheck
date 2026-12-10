@@ -57,7 +57,7 @@ function validate_input( $value ) {
             // The editor sends a normalized web address. Keep it with the named record.
             // Only the supplied passage is sent to the model; this server never fetches the link.
             $url = trim( text_field( $record['url'], 4096 ) );
-            $parts = parse_url( $url );
+            $parts = wp_parse_url( $url );
             if ( ! preg_match( '~^https?://~i', $url ) || preg_match( '/[\x00-\x20\x7f]/', $url ) || strpos( $url, '\\' ) !== false ||
                 empty( $parts['host'] ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
                 throw new \InvalidArgumentException( 'Use a full web address for the reporting record.' );
