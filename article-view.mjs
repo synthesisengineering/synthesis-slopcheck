@@ -631,9 +631,30 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
     element.focus({preventScroll:true});
     element.scrollIntoView({block:"start"});
   }
+  // A host editor commits the same decision to its native document. Keep both
+  // histories together if a block was locked or edited since the review.
+  let hostIssue = "";
+  function changeDraft(action, item, value, destination) {
+    hostIssue = "";
+    const bridge = options.editorBridge?.commit ? options.editorBridge : null;
+    const before = draft.text;
+    const previous = bridge && {edits:new Map(draft.edits), keeps:new Map(draft.keeps), range:draft.range(item)};
+    const updated = action === "undo" ? draft.undo(textarea.value, item) : draft.apply(textarea.value, item, value, destination);
+    if (!updated || !bridge) return updated;
+    try {
+      bridge.commit({action, item, before, after:draft.text, range:previous.range, destination, wording:value});
+      return true;
+    } catch (error) {
+      draft.edits = previous.edits;
+      draft.keeps = previous.keeps;
+      draft.rebuild();
+      hostIssue = error.message || "The editor could not change this passage.";
+      return false;
+    }
+  }
   function undoEdit(item, focus) {
-    if (!draft.undo(textarea.value, item)) {
-      const message = el("p", "Your draft has newer wording. Undo would replace it.");
+    if (!changeDraft("undo", item)) {
+      const message = el("p", hostIssue || "Your draft has newer wording. Undo would replace it.");
       message.setAttribute("role", "status");
       focus.after(message);
       return;
@@ -643,7 +664,7 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
     focusAt(focus.isConnected ? focus : heading);
   }
   function apply(item, value, destination, owner) {
-    if (!draft.apply(textarea.value, item, value, destination)) return false;
+    if (!changeDraft("apply", item, value, destination)) return false;
     receipt?.remove();
     changed();
     const change = draft.changes.at(-1);
@@ -719,8 +740,8 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
     cancel.addEventListener("click", () => toggle(false));
     function applyHere(text, destination) {
       if (!apply(item, text, destination, host)) {
-        status.textContent = textarea.value !== draft.text ? "Your draft has newer wording. Review it again before applying this edit." :
-          "The passage already has this wording or position, or another edit covers it.";
+        status.textContent = hostIssue || (textarea.value !== draft.text ? "Your draft has newer wording. Review it again before applying this edit." :
+          "The passage already has this wording or position, or another edit covers it.");
       } else {
         composer.hidden = true;
         adapt.setAttribute("aria-expanded", "false");
@@ -765,7 +786,7 @@ function editingWorkflow(reading, textarea, onEdit, options, onUpdate) {
   }
   const find = item => {
     const range = draft.range(anchors.get(item) ?? item);
-    if (range && textarea.value === draft.text) findPassage(textarea, range);
+    if (range && textarea.value === draft.text && !options.editorBridge?.find(range)) findPassage(textarea, range);
   };
   updateNotes();
   return {draft, ledger, controls, find, refresh};

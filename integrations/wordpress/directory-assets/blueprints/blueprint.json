@@ -1,0 +1,13 @@
+{
+  "$schema": "https://playground.wordpress.net/blueprint-schema.json",
+  "landingPage": "/wp-admin/tools.php?page=synthesis-story-review",
+  "preferredVersions": { "wp": "7.2", "php": "8.4" },
+  "login": true,
+  "steps": [
+    {
+      "step": "installPlugin",
+      "pluginData": { "resource": "wordpress.org/plugins", "slug": "synthesis-story-review" },
+      "options": { "activate": true }
+    }
+  ]
+}

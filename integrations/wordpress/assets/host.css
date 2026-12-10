@@ -1,0 +1,8 @@
+#synthesis-story-review-practice { max-width: 74rem; margin: 1.25rem auto 3rem; }
+body .interface-complementary-area:has(.story-review-panel),
+body .editor-sidebar:has(.story-review-panel) { width: clamp(355px, 34vw, 580px); max-width: 100vw; }
+@media (max-width: 782px) {
+  #synthesis-story-review-practice { margin: .5rem 0 2rem; }
+  body .interface-complementary-area:has(.story-review-panel),
+  body .editor-sidebar:has(.story-review-panel) { width: 100%; }
+}

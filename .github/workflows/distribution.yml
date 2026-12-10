@@ -51,6 +51,12 @@ jobs:
           node --test tests/article-input.test.mjs tests/service-contract.test.mjs tests/batch-compare.test.mjs
           node --test tests/article-sources.test.mjs tests/publisher-host.test.mjs publisher-sources/tests/*.test.mjs
           node publisher-sources/conformance.mjs
+      - name: Build and read the WordPress plugin
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
+        run: |
+          node --test integrations/wordpress/tests/package.test.mjs
+          python3 integrations/wordpress/package.py "$RUNNER_TEMP/synthesis-story-review.zip"
+          unzip -tq "$RUNNER_TEMP/synthesis-story-review.zip"
       - name: Journalist guide in Chromium
         if: matrix.os == 'ubuntu-latest' && matrix.python == '3.12'
         working-directory: tests/browser
