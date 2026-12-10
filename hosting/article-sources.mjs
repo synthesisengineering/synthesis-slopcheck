@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { checkedUrl } from "../article-input/import.mjs";
 import { ImportProblem } from "../article-input/errors.mjs";
 import { checkedCoverage } from "../article-coverage.mjs";
+import { reportingLink } from "../reporting-sources.mjs";
 import { createSourceClient } from "./article-source-client.mjs";
 import { validSourceInstallation } from "./article-source-protocol.mjs";
 
@@ -157,6 +158,13 @@ export function articleSources(manifest,{env=installationSettings(process.env),n
           ![canonical,...alternates].some(link=>editionAddress(link)===editionAddress(url))) throw unavailable();
       article.canonicalUrl = canonical.href;
       if (article.coverage) article.coverage = checkedCoverage(article.coverage);
+      if (article.links) {
+        const visibleText = article.blocks.map(block=>block.text.trim().replace(/\s+/gu," ")).join("\n");
+        const links = article.links.map(({url,label})=>reportingLink(url,label,canonical.href))
+          .filter(link=>link && visibleText.includes(link.label));
+        if (links.length) article.links = links;
+        else delete article.links;
+      }
       return result;
     } catch { throw unavailable(); }
   }
@@ -167,7 +175,7 @@ export function articleSources(manifest,{env=installationSettings(process.env),n
     if (!adapter.enabled) throw unavailable();
     const principal = verifiedPrincipal(adapter,identity);
     const {article,rights} = await retrieve(adapter,url,principal,null,signal);
-    const {canonicalUrl,alternateUrls,title,blocks,coverage,completeness,missing,...edition} = article;
+    const {canonicalUrl,alternateUrls,title,blocks,coverage,completeness,missing,links,...edition} = article;
     const editionHash = digestArticle(article);
     const reader = mac("reader",JSON.stringify(principal));
     const editionFingerprint = mac("edition",JSON.stringify([adapter.id,adapter.version,reader,editionHash]));
@@ -178,7 +186,7 @@ export function articleSources(manifest,{env=installationSettings(process.env),n
       : incomplete ? "The publisher could not confirm the ending of this edition." : "";
     return {title,site:article.publication || url.hostname,url:canonicalUrl,text:editorialText(blocks),
       warning,...(incomplete ? {excerpt:true} : {}),...(completeness==="partial" ? {knownIncomplete:true} : {}),
-      ...(coverage ? {coverage} : {}),publisher:{id:adapter.id,version:adapter.version,...edition,completeness,
+      ...(links ? {links} : {}),...(coverage ? {coverage} : {}),publisher:{id:adapter.id,version:adapter.version,...edition,completeness,
         ...(missing?.length ? {missing} : {}),...rights,editionFingerprint,receipt}};
   }
 

@@ -1814,6 +1814,45 @@ async function installedPreview(page, imported, reviewResponse) {
   return {imports,reviews};
 }
 
+test("a reporter chooses which links from a publisher edition to attach as reporting", async t => {
+  const {browser,url} = await openSite(t);
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  const minutes = {url:"https://example.org/minutes",label:"board minutes"};
+  const restricted = {url:"https://news.example.org/staff",label:"staff edition"};
+  const text = guide.input.draft+"\n\nThe board minutes describe the detour. The staff edition covers the repairs.";
+  const preview = {...publisherPreview(),text,links:[minutes,restricted]};
+  const record = {url:minutes.url,title:"Works board minutes",text:"The signed route along Dock Street is step-free."};
+  const {imports,reviews} = await installedPreview(page,count => {
+    if (count === 1) return {json:preview};
+    if (count === 2) return {json:record};
+    return {json:{...publisherPreview({reviewers:[]}),url:restricted.url}};
+  });
+  await page.goto(url);
+  const draft = page.getByRole("textbox",{name:"Your draft",exact:true});
+  await draft.fill(publisherLink);
+  await page.getByRole("button",{name:"Preview article",exact:true}).click();
+  const links = page.getByRole("region",{name:"Links in your draft"});
+  const minutesRow = links.getByRole("listitem").filter({hasText:minutes.label});
+  assert.equal(await minutesRow.getByRole("link").getAttribute("href",{timeout:3000}),minutes.url);
+  assert.equal(await draft.inputValue(),text);
+  assert.equal(await page.getByLabel("Passage from the record").inputValue(),"");
+  assert.deepEqual(imports.map(item=>item.url),[publisherLink]);
+  assert.equal(reviews.length,0);
+  await minutesRow.getByRole("button",{name:"Add as reporting"}).click();
+  await minutesRow.getByText(/Source attached/).waitFor();
+  const restrictedRow = links.getByRole("listitem").filter({hasText:restricted.label});
+  await restrictedRow.getByRole("button",{name:"Add as reporting"}).click();
+  await restrictedRow.getByText(/installation manages access/).waitFor();
+  assert.deepEqual(imports.map(item=>item.url),[publisherLink,minutes.url,restricted.url]);
+  assert.equal(await page.getByLabel("Passage from the record").inputValue(),record.text);
+  assert.equal(reviews.length,0);
+  await page.getByRole("button",{name:"Review my draft",exact:true}).click();
+  await page.getByRole("heading",{name:"Your article review",exact:true}).waitFor();
+  assert.equal(reviews.length,1);
+  assert.equal(reviews[0].headers["x-slopcheck-article-source"],preview.publisher.receipt);
+  assert.deepEqual(reviews[0].body.source,{name:record.title,text:record.text,url:minutes.url});
+});
+
 test("a publisher edition keeps its source and sends an edited passage only to the installation reviewer", async t => {
   const {browser,url} = await openSite(t);
   const page = await browser.newPage({viewport:{width:390,height:844}});
