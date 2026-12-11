@@ -7,6 +7,7 @@ import {captionLocations, pageComponents, restorePhotoCaptions, retainSidebarTab
 
 const blocks = new Set(["ARTICLE","SECTION","DIV","P","H1","H2","H3","H4","H5","H6","LI","BLOCKQUOTE","FIGCAPTION","TR","PRE"]);
 const compact = value => (value || "").replace(/\s+/gu," ").trim();
+const hiddenStyle = /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i;
 
 function articleMetadata(doc) {
   const articles = [];
@@ -53,7 +54,7 @@ function visibleAccessCode(body) {
     if (depth > 220) return false;
     if (node.nodeType === 3) { line += node.nodeValue; return false; }
     if (node.nodeType !== 1 || node.matches("script,style,template,noscript,nav,footer,aside,blockquote,q,figure,pre,code,[hidden],[inert],[aria-hidden=true],dialog:not([open])") ||
-        /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute("style") || "")) return false;
+        hiddenStyle.test(node.getAttribute("style") || "")) return false;
     const block = blocks.has(node.tagName) || ["BODY","MAIN","DIALOG","BUTTON","FORM","BR"].includes(node.tagName);
     if (block && flush()) return true;
     for (const child of node.childNodes) if (visit(child,depth+1)) return true;
@@ -131,6 +132,23 @@ function headlineBreadcrumb(heading, pageUrl) {
   if (/^[\s/›»→>·|–—-]*$/u.test(prefix.textContent)) return paragraphsFrom(trail);
 }
 
+function isolateMainArticleBody(doc) {
+  const bodies = [...doc.body.querySelectorAll('[itemprop~="articleBody"]')].filter(body => {
+    const owner = body.parentElement?.closest("[itemscope]");
+    if (!owner?.matches('[itemprop~="mainEntity"]') || !body.textContent.trim()) return false;
+    if (body.closest("aside,nav,footer,form,script,style,template,noscript,[hidden],[inert],[aria-hidden=true],dialog:not([open])")) return false;
+    for (let node = body; node; node = node.parentElement) {
+      if (hiddenStyle.test(node.getAttribute("style") || "")) return false;
+    }
+    return true;
+  });
+  if (bodies.length !== 1) return;
+  // Keep the body's ancestors so that normal visibility and article cleanup still apply.
+  for (let node = bodies[0]; node !== doc.body; node = node.parentElement) {
+    node.parentElement.replaceChildren(node);
+  }
+}
+
 export function extractArticle(html, url, partialResponse=false) {
   const {document:doc} = parseHTML(html);
   if (!doc.documentElement || !doc.body) throw new ImportProblem("unreadable");
@@ -139,8 +157,9 @@ export function extractArticle(html, url, partialResponse=false) {
   if (accessCode) throw new ImportProblem(accessCode);
   const site = compact(doc.querySelector('meta[property="og:site_name"]')?.getAttribute("content")) || new URL(url).hostname;
   const title = compact(doc.querySelector("h1")?.textContent || doc.querySelector('meta[property="og:title"]')?.getAttribute("content") || doc.title);
-  const lead = compact(doc.querySelector('main .gem-c-lead-paragraph, article [itemprop="description"], main .standfirst, main .article-deck, article .dek')?.textContent);
   const continued = !!doc.querySelector('link[rel~="next"], article a[rel~="next"]');
+  isolateMainArticleBody(doc);
+  const lead = compact(doc.querySelector('main .gem-c-lead-paragraph, article [itemprop="description"], main .standfirst, main .article-deck, article .dek')?.textContent);
   const heading = doc.querySelector("h1");
   const breadcrumb = headlineBreadcrumb(heading, url);
   const article = heading?.closest("article") || doc.querySelector('[itemprop="articleBody"]') ||

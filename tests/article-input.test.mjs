@@ -6,6 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {onRequest as pagesPreview} from "../functions/api/import.js";
 import {extractArticle} from "../article-input/extract.mjs";
+import {libraryStory} from "../library-reading.mjs";
 
 import {importResponse, previewArticle, checkedUrl, isPublicAddress, readBounded} from "../article-input/import.mjs";
 import {readFile} from "node:fs/promises";
@@ -167,6 +168,43 @@ const quote = "“The same person can enter twice,” the clerk said.";
 const end = "Before locking the door, the librarian put the brass key in her cardigan pocket.";
 const content = `<!doctype html><html><head><title>Thursday after six</title><meta property="og:site_name" content="Example Gazette"></head><body><nav>Section directory. Newsletter. Subscribe.</nav><main><h1>Thursday after six</h1><p class="standfirst">A six-week trial gives readers two more hours.</p><article><p>${start}</p><blockquote><p>${quote}</p></blockquote><h2>The closing shift</h2><p>${end}</p></article></main><footer>Weather and advertising</footer></body></html>`;
 const response = (body=content, options={}) => new Response(body,{headers:{"Content-Type":"text/html; charset=utf-8"},...options});
+
+test("the worked library page attaches only the nine story paragraphs", async () => {
+  const page = await readFile(new URL("../article-example.html", import.meta.url), "utf8");
+  const url = "https://weekly.example.org/features/late-opening";
+  const result = await importResponse(importRequest(url), async () => response(page));
+  assert.equal(result.status, 200);
+  const article = await result.json();
+  const expected = libraryStory.input.draft;
+  assert.equal(expected.split("\n\n").length, 9);
+  assert.equal(expected.split(/\s+/u).length, 553);
+  assert.equal(article.text, expected);
+  assert.equal(article.title, "Thursday after six");
+  assert.equal(article.warning, "");
+  assert.equal(article.links, undefined);
+});
+
+test("an empty or hidden main-entity body does not displace the visible story", () => {
+  const expected = extractArticle(content, address).text;
+  for (const body of [
+    '<meta itemprop="articleBody" content="A machine-readable summary.">',
+    '<div style="display: none"><div itemprop="articleBody"><p>Unpublished alternate layout.</p></div></div>'
+  ]) {
+    const emptyEdition = '<section itemscope itemprop="mainEntity">' + body + '</section>';
+    const html = content.replace("</main>", emptyEdition + "</main>");
+    assert.equal(extractArticle(html, address).text, expected);
+  }
+});
+
+test("a declared article body keeps its links and the page's continuation warning", () => {
+  const marked = content.replace("<article>", '<article itemscope itemprop="mainEntity"><div itemprop="articleBody">')
+    .replace(start, '<a href="/gate">' + start + '</a>')
+    .replace("</article>", '</div><a rel="next" href="/page-2">Next page</a></article>');
+  const result = extractArticle(marked, address);
+  assert.deepEqual(result.text.split("\n\n"), [start, quote, "The closing shift", end]);
+  assert.deepEqual(result.links, [{url: "https://news.example.org/gate", label: start}]);
+  assert.equal(result.knownIncomplete, true);
+});
 
 function importRequest(url=address) {
   return new Request("https://desk.example.org/api/import",{method:"POST",
